@@ -1,6 +1,6 @@
 import {Audio} from '@remotion/media';
 import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
-import React, {useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {useId, useLayoutEffect, useMemo, useRef, useContext, useState} from 'react';
 import {
 	cancelRender,
 	Interactive,
@@ -8,6 +8,9 @@ import {
 	useCurrentFrame,
 	useDelayRender,
 	useVideoConfig,
+	Internals,
+	useBufferState,
+	useRemotionEnvironment,
 	type InteractivitySchema,
 } from 'remotion';
 
@@ -164,10 +167,31 @@ function hasCompleteAudioWindow(audioData: MediaUtilsAudioData, offset: number, 
 		audioData.channelWaveforms[0].length >= Math.round((end - start) * audioData.sampleRate) - 2
 	);
 }
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
 function useVisualizerAudio(src: string, time: number, fps: number) {
+	const {isRendering} = useRemotionEnvironment();
+	const [duration, setDuration] = useState<number | null>(null);
+	const audioFrame = Math.max(0, time) * fps;
 	const result = useWindowedAudioData({
 		src,
-		frame: Math.max(0, time) * fps,
+		// EXTERNAL: audioData is null while loading and past the end, so learn the duration first.
+		frame: duration === null && !isRendering ? 0 : audioFrame,
 		fps,
 		windowInSeconds: decodeWindowSeconds,
 	});
@@ -188,6 +212,12 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 		const handle = delayRender('Waiting for complete Neuron audio history');
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
+	const loadedDuration = result.audioData?.durationInSeconds;
+	useLayoutEffect(() => {
+		if (loadedDuration !== undefined) setDuration(loadedDuration);
+	}, [loadedDuration]);
+	const pending = audioData === null && (duration === null || audioFrame / fps < duration);
+	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
 type RealFftPlan = {

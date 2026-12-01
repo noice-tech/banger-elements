@@ -1,6 +1,6 @@
 import {Audio} from '@remotion/media';
 import {useAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
-import React, {useRef, useMemo, useLayoutEffect, useState} from 'react';
+import React, {useRef, useMemo, useLayoutEffect, useState, useContext} from 'react';
 import {
 	Interactive,
 	Sequence,
@@ -8,6 +8,8 @@ import {
 	useVideoConfig,
 	useDelayRender,
 	cancelRender,
+	Internals,
+	useBufferState,
 	type InteractiveTransformProps,
 	type InteractivitySchema,
 } from 'remotion';
@@ -899,6 +901,23 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
 type AudioLayerProps = {
 	readonly src: string;
 	readonly enabled: boolean;
@@ -956,6 +975,7 @@ const HaloContent: React.FC<Required<HaloOptions>> = (props) => {
 	const audioData = useAudioData(props.audioSrc, {
 		sampleRate: ANALYSIS_SAMPLE_RATE,
 	});
+	usePlaybackBuffer(audioData === null);
 	const image = useArtwork(props.centerMode === 'transparent' ? '' : props.artworkSrc);
 	const trailDepth = clamp(Math.round(props.trailDepth), 1, 9);
 	const data = useMemo(

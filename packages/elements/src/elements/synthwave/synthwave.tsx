@@ -4,7 +4,7 @@ import {
 	visualizeAudio,
 	type MediaUtilsAudioData,
 } from '@remotion/media-utils';
-import React, {useRef, useId, useMemo, useLayoutEffect, useState} from 'react';
+import React, {useRef, useId, useMemo, useLayoutEffect, useContext, useState} from 'react';
 import {
 	Interactive,
 	Sequence,
@@ -12,6 +12,9 @@ import {
 	useVideoConfig,
 	useDelayRender,
 	cancelRender,
+	Internals,
+	useBufferState,
+	useRemotionEnvironment,
 	type InteractivitySchema,
 } from 'remotion';
 
@@ -163,10 +166,31 @@ function hasCompleteAudioWindow(audioData: MediaUtilsAudioData, offset: number, 
 	);
 }
 
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
 function useVisualizerAudio(src: string, time: number, fps: number) {
+	const {isRendering} = useRemotionEnvironment();
+	const [duration, setDuration] = useState<number | null>(null);
+	const audioFrame = Math.max(0, time) * fps;
 	const result = useWindowedAudioData({
 		src,
-		frame: Math.max(0, time) * fps,
+		// EXTERNAL: audioData is null while loading and past the end, so learn the duration first.
+		frame: duration === null && !isRendering ? 0 : audioFrame,
 		fps,
 		windowInSeconds: decodeWindowSeconds,
 	});
@@ -190,6 +214,12 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 		const handle = delayRender('Waiting for complete visualizer audio history');
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
+	const loadedDuration = result.audioData?.durationInSeconds;
+	useLayoutEffect(() => {
+		if (loadedDuration !== undefined) setDuration(loadedDuration);
+	}, [loadedDuration]);
+	const pending = audioData === null && (duration === null || audioFrame / fps < duration);
+	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
 
