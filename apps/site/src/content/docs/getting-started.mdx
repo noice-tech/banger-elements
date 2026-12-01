@@ -111,6 +111,7 @@ Use only audio you have permission to use. This site does not distribute any aud
 - `inputGainDb` sets the analysis gain. It does not change playback volume.
 - Analysis reads the first channel. Playback keeps all of the source channels.
 - `audioOffsetInSeconds` sets the source time where the Element starts, rounded to the nearest composition frame. Moving an Element on the timeline does not change the offset. Trimming its start moves the source time forward.
+- In Remotion Studio, the track is an Audio layer inside the Element. Mute it there, or move it and trim its start, and the visuals follow. Studio saves these edits in the Element's file, so they apply to every copy of that Element in the project. Trimming the end stops the sound but not the visuals.
 - Analysis runs at a fixed 60 Hz and decodes audio in 20-second chunks. Each Element decodes its own chunks and waits until the chunks around the current frame are ready, so more instances use more memory.
 - After the source ends, the audio is silent. Shader motion can continue.
 

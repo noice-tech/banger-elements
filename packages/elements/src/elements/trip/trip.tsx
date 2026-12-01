@@ -4,7 +4,7 @@ import {
 	visualizeAudio,
 	type MediaUtilsAudioData,
 } from '@remotion/media-utils';
-import React, {useRef, useId, useMemo, useLayoutEffect} from 'react';
+import React, {useRef, useId, useMemo, useLayoutEffect, useState} from 'react';
 import {
 	Interactive,
 	useCurrentFrame,
@@ -223,11 +223,17 @@ function bounded(value: number, min: number, max: number, fallback: number) {
 	return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
-function tripTiming(frame: number, fps: number, audioOffset: number, timeOffset: number) {
+function tripTiming(
+	frame: number,
+	fps: number,
+	audioOffset: number,
+	timeOffset: number,
+	audioShift: number,
+) {
 	const offsetFrames = Math.round(bounded(audioOffset, 0, 86400, 0) * fps);
 	return {
 		offsetFrames,
-		sourceTime: (frame + offsetFrames) / fps,
+		sourceTime: (frame + offsetFrames + audioShift) / fps,
 		time: frame / fps + bounded(timeOffset, 0, 86400, 0),
 	};
 }
@@ -641,14 +647,57 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+type AudioLayerProps = {
+	readonly src: string;
+	readonly enabled: boolean;
+	readonly offsetFrames: number;
+	readonly onShift: (frames: number) => void;
+	readonly name?: string;
+	readonly from?: number;
+	readonly trimBefore?: number;
+	readonly durationInFrames?: number;
+	readonly hidden?: boolean;
+};
+
+const AudioLayer = Interactive.withSchema({
+	componentName: '<Audio>',
+	schema: {
+		durationInFrames: Interactive.baseSchema.durationInFrames,
+		from: Interactive.baseSchema.from,
+		trimBefore: Interactive.baseSchema.trimBefore,
+		hidden: Interactive.baseSchema.hidden,
+	},
+	supportsEffects: false,
+	Component: ({
+		src,
+		enabled,
+		offsetFrames,
+		onShift,
+		from = 0,
+		trimBefore = 0,
+		...layer
+	}: AudioLayerProps) => {
+		const shift = trimBefore - from;
+		useLayoutEffect(() => {
+			onShift(shift);
+			return () => onShift(0);
+		}, [onShift, shift]);
+		return enabled ? (
+			<Audio {...layer} src={src} from={from} trimBefore={trimBefore + offsetFrames} />
+		) : null;
+	},
+});
+
 const TripContent: React.FC<Required<TripOptions>> = (props) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
+	const [audioShift, setAudioShift] = useState(0);
 	const {offsetFrames, sourceTime, time} = tripTiming(
 		frame,
 		fps,
 		props.audioOffsetInSeconds,
 		props.timeOffsetInSeconds,
+		audioShift,
 	);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
 	const bars = spectrumBars({
@@ -659,9 +708,13 @@ const TripContent: React.FC<Required<TripOptions>> = (props) => {
 	});
 	return (
 		<>
-			{props.playAudio ? (
-				<Audio src={props.audioSrc} trimBefore={offsetFrames} showInTimeline={false} />
-			) : null}
+			<AudioLayer
+				name="Audio"
+				src={props.audioSrc}
+				enabled={props.playAudio}
+				offsetFrames={offsetFrames}
+				onShift={setAudioShift}
+			/>
 			<TripCanvas {...props} time={time} bands={tripBands(bars, props.inputGainDb)} />
 		</>
 	);
