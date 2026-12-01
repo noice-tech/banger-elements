@@ -4,7 +4,6 @@ import type {PageHandle} from './lib/site';
 import './styles/tokens.css';
 import './styles/components.css';
 import './styles/showcase.css';
-import './styles/docs.css';
 
 const studioMode = `if (new URLSearchParams(location.search).get('remotion-studio') === 'true' || window.parent !== window) {
 	document.documentElement.dataset.studio = '';
