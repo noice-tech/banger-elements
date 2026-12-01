@@ -12,6 +12,7 @@
 	"type": "module",
 	"scripts": {
 		"studio": "remotion studio",
+		"lab": "remotion studio src/lab/satellite-jump-root.tsx",
 		"typecheck": "tsc --noEmit",
 		"smoke": "node scripts/smoke.mjs",
 		"render": "remotion render src/fixtures/render-root.tsx HaloAndParticles ../../out/halo.mp4 --public-dir=../../public --gl=angle --concurrency=1"
