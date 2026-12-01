@@ -3,6 +3,7 @@ import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-ut
 import React, {useLayoutEffect, useMemo, useContext, useState} from 'react';
 import {
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 	useDelayRender,
@@ -342,6 +343,54 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+type AudioLayerProps = {
+	readonly src: string;
+	readonly enabled: boolean;
+	readonly offsetFrames: number;
+	readonly onShift: (frames: number) => void;
+	readonly name?: string;
+	readonly from?: number;
+	readonly trimBefore?: number;
+	readonly durationInFrames?: number;
+	readonly hidden?: boolean;
+};
+
+const AudioLayer = Interactive.withSchema({
+	componentName: '<Audio>',
+	schema: {
+		durationInFrames: Interactive.baseSchema.durationInFrames,
+		from: Interactive.baseSchema.from,
+		trimBefore: Interactive.baseSchema.trimBefore,
+		hidden: Interactive.baseSchema.hidden,
+	},
+	supportsEffects: false,
+	Component: ({
+		src,
+		enabled,
+		offsetFrames,
+		onShift,
+		from = 0,
+		trimBefore = 0,
+		...layer
+	}: AudioLayerProps) => {
+		const shift = trimBefore - from;
+		useLayoutEffect(() => {
+			onShift(shift);
+			return () => onShift(0);
+		}, [onShift, shift]);
+		return enabled ? (
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
+		) : null;
+	},
+});
+
 const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	width,
 	height,
@@ -358,7 +407,8 @@ const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const offsetFrames = Math.round(audioOffsetInSeconds * fps);
-	const sourceTime = (frame + offsetFrames) / fps;
+	const [audioShift, setAudioShift] = useState(0);
+	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(
 		audioSrc,
 		sourceTime,
@@ -385,7 +435,13 @@ const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	});
 	return (
 		<>
-			{playAudio ? <Audio src={audioSrc} trimBefore={offsetFrames} showInTimeline={false} /> : null}
+			<AudioLayer
+				name="Audio"
+				src={audioSrc}
+				enabled={playAudio}
+				offsetFrames={offsetFrames}
+				onShift={setAudioShift}
+			/>
 			<svg
 				width={width}
 				height={height}
