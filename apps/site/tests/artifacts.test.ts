@@ -4,7 +4,6 @@ import path from 'node:path';
 import test from 'node:test';
 import {ELEMENT_PAYLOAD_MIME_TYPE, StudioProtocolInternals} from '@remotion/studio-protocol';
 import sharp from 'sharp';
-import {recipes} from '../src/components/recipes/recipes';
 import {sceneClip, sceneTimings, tracks} from '../src/components/scenes/timing';
 
 const workspace = path.resolve(import.meta.dirname, '..');
@@ -59,7 +58,7 @@ test('each element page embeds only its own Studio payload, so `remotion element
 	}
 });
 
-test('every catalog entry has a downloadable detail page, poster and gallery preview', async () => {
+test('every catalog entry has a detail page with a source link, poster and gallery preview', async () => {
 	const galleries = (
 		await Promise.all(
 			['visualizers', 'shaders', 'effects'].map((category) =>
@@ -70,7 +69,6 @@ test('every catalog entry has a downloadable detail page, poster and gallery pre
 	const overview = await readFile(path.join(dist, 'index.html'), 'utf8');
 	for (const {slug} of catalog) {
 		const html = await readFile(path.join(dist, elementPage(slug)), 'utf8');
-		assert.ok(html.includes(`/elements/${slug}.tsx`), `${slug}: missing download`);
 		assert.ok(
 			html.includes(
 				`https://github.com/noice-tech/banger-elements/blob/main/packages/elements/src/elements/${slug}/${slug}.tsx`,
@@ -156,27 +154,10 @@ test('static navigation, assets and fragment targets resolve without a backend',
 	}
 });
 
-test('each example plays its rendered clip in a native video with controls', async () => {
-	const html = await readFile(path.join(dist, 'examples.html'), 'utf8');
-	for (const {id} of recipes) {
-		const card = new RegExp(`<article[^>]*id="${id}"[^>]*>([\\s\\S]*?)</article>`).exec(html)?.[1];
-		assert.ok(card, id);
-		const video = /<video[^>]*>/.exec(card)?.[0] ?? '';
-		assert.ok(/\scontrols[\s>=]/.test(video), id);
-		assert.ok(card.includes(`/recipes/${id}.webm`), id);
-		assert.ok(card.includes(`/recipes/${id}.webp`), id);
-		const clip = await readFile(path.join(dist, 'recipes', `${id}.webm`));
-		const poster = await readFile(path.join(dist, 'recipes', `${id}.webp`));
-		assert.deepEqual([...clip.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3], id);
-		assert.equal(poster.toString('ascii', 8, 12), 'WEBP', id);
-	}
-});
-
 test('static output includes only the intentional demo audio and video assets', async () => {
 	const files = await readdir(dist, {recursive: true});
 	const clips = [
 		...sceneTimings.map((timing) => sceneClip(timing).src.slice(1)),
-		...new Set(recipes.flatMap(({audioFile}) => (audioFile ? [audioFile] : []))),
 		...Object.values(tracks).map((track) => track.asset),
 		'audio/tuner.mp3',
 	];
@@ -230,9 +211,6 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 		assert.ok(markdown.includes('| Prop | Type | Default |'), slug);
 		assert.ok(llms.includes(`](${site}/elements/${slug}.md)`), `${slug}: listed in llms.txt`);
 	}
-	const guide = await readFile(path.join(dist, 'getting-started.md'), 'utf8');
-	assert.ok(guide.startsWith('# Getting started\n'));
-	assert.ok(!guide.includes('](/'), 'guide links are absolute');
 	const markdownFiles = (await readdir(dist)).filter((name) => name.endsWith('.md'));
 	for (const file of [...markdownFiles, 'llms.txt']) {
 		const text = await readFile(path.join(dist, file), 'utf8');
@@ -261,8 +239,11 @@ test('old flat Element URLs redirect to their /elements/ pages', async () => {
 		await access(path.join(dist, elementPage(slug)));
 	}
 	for (const [from, to] of [
-		['/examples.html', '/examples'],
-		['/getting-started.html', '/getting-started'],
+		['/examples', '/'],
+		['/examples.html', '/'],
+		['/getting-started', '/'],
+		['/getting-started.html', '/'],
+		['/getting-started.md', '/llms.txt'],
 	])
 		assert.equal(rules.get(from), to, from);
 });

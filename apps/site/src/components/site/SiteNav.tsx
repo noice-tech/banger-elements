@@ -22,8 +22,6 @@ export const SiteNav = ({
 			label: category.title,
 			active: activeCategory === category.id,
 		})),
-		{href: '/examples', label: 'Examples', active: current === '/examples'},
-		{href: '/getting-started', label: 'Docs', active: current === '/getting-started'},
 	];
 	return (
 		<nav className={className} aria-label={label}>

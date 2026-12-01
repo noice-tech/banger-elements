@@ -33,8 +33,6 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /wrap/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/recipes/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /reel/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /hero/*
