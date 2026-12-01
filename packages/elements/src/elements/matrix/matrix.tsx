@@ -4,6 +4,7 @@ import React, {useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
 	cancelRender,
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useDelayRender,
 	useVideoConfig,
@@ -793,7 +794,14 @@ const AudioLayer = Interactive.withSchema({
 			return () => onShift(0);
 		}, [onShift, shift]);
 		return enabled ? (
-			<Audio {...layer} src={src} from={from} trimBefore={trimBefore + offsetFrames} />
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
 		) : null;
 	},
 });

@@ -3,6 +3,7 @@ import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-ut
 import React, {useRef, useId, useMemo, useLayoutEffect, useState} from 'react';
 import {
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 	useDelayRender,
@@ -1106,7 +1107,14 @@ const AudioLayer = Interactive.withSchema({
 			return () => onShift(0);
 		}, [onShift, shift]);
 		return enabled ? (
-			<Audio {...layer} src={src} from={from} trimBefore={trimBefore + offsetFrames} />
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
 		) : null;
 	},
 });
