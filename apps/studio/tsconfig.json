@@ -1,4 +1,4 @@
 {
 	"extends": "../../tsconfig.base.json",
-	"include": ["remotion.config.ts", "src/fixtures", "../../packages/elements/dist"]
+	"include": ["remotion.config.ts", "src/fixtures", "src/lab", "../../packages/elements/dist"]
 }
