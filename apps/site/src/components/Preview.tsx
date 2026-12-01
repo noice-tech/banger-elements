@@ -19,11 +19,13 @@ export default function Preview({
 	editable = false,
 	controlsTargetId,
 	installTargetId,
+	remotionNew,
 }: {
 	slug: PreviewKind;
 	editable?: boolean;
 	controlsTargetId?: string;
 	installTargetId?: string;
+	remotionNew?: boolean;
 }) {
 	const selected = slug;
 	const playerRef = useRef<PlayerRef>(null);
@@ -82,6 +84,7 @@ export default function Preview({
 							slug={selected}
 							previewProps={inputProps}
 							assetPending={Boolean(artworkFile)}
+							remotionNew={remotionNew}
 						/>,
 						installTarget,
 					)

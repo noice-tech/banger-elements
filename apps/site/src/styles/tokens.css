@@ -20,7 +20,7 @@
 	font-display: swap;
 }
 
-/* Shared by the showcase and docs. Reserve purple for focus, live states and prose links. */
+/* Reserve purple for focus, live states and prose links. */
 :root {
 	color-scheme: dark;
 	--bg: #07080c;

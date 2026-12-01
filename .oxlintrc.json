@@ -136,12 +136,6 @@
 				"@remotion/warn-native-media-tag": "off",
 				"@remotion/no-string-assets": "off"
 			}
-		},
-		{
-			"files": ["apps/site/src/components/recipes/**"],
-			"rules": {
-				"comments/no-comments": "off"
-			}
 		}
 	]
 }
