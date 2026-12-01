@@ -81,7 +81,7 @@ const usage = (element: Element) => {
 		`<${element.name} audioSrc={staticFile('my-track.mp3')} />`,
 		'```',
 		'',
-		'When you stack several audio Elements on one track, set `playAudio={false}` on all but one. `inputGainDb` changes how strongly the visuals react, not the playback volume. `audioOffsetInSeconds` sets where in the track the Element starts.',
+		'When you stack several audio Elements on one track, set `playAudio={false}` on all but one. `inputGainDb` changes how strongly the visuals react, not the playback volume. `audioOffsetInSeconds` sets where in the track the Element starts. In Studio, the track is an Audio layer inside the Element that you can mute, move and trim.',
 	].join('\n');
 };
 
