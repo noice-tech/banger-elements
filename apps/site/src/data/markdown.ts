@@ -25,13 +25,6 @@ const or = (values: readonly string[]) =>
 		? values.join('')
 		: `${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`;
 
-export const absoluteLinks = (markdown: string) =>
-	markdown.replace(/\]\((\/[^)\s]*)\)/g, (_, href: string) => {
-		const [pathname, hash = ''] = href.split('#');
-		const clean = pathname!.replace(/\.html$/, '').replace(/^\/$/, '');
-		return `](${SITE}${clean}${hash ? `#${hash}` : ''})`;
-	});
-
 const sizeNote = (element: Element) => {
 	if (fillsComposition(element))
 		return 'Fills the composition and is opaque. Pass `width` and `height` for a fixed size.';
@@ -233,10 +226,8 @@ export function indexMarkdown() {
 			...list(category.id),
 			'',
 		]),
-		'## Docs',
+		'## More',
 		'',
-		`- [Getting started](${SITE}/getting-started.md): installing, audio setup, timing, effects and rendering`,
-		`- [Examples](${SITE}/examples): finished compositions built from the collection, with their code`,
 		`- [Source on GitHub](https://github.com/noice-tech/banger-elements)`,
 		'',
 	].join('\n');

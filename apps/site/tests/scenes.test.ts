@@ -28,7 +28,6 @@ import {
 	sceneTimings,
 	tracks,
 } from '../src/components/scenes/timing';
-import {DEMO_SONG} from '../src/components/recipes/recipes';
 import waves from '../src/components/scenes/waves.json';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,11 +178,10 @@ test('each scene plays an excerpt that keeps the track timeline and holds the wh
 	}
 });
 
-test('the full tracks are site files, and the recipes use the same demo song', () => {
+test('the full tracks are site files', () => {
 	for (const track of Object.values(tracks)) {
 		assert.ok(existsSync(path.join(site, 'static', track.asset)), track.asset);
 	}
-	assert.equal(DEMO_SONG, tracks.demo.asset);
 });
 
 test('the tuner has its excerpt and a waveform that needs no decoding', () => {

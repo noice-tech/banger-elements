@@ -24,10 +24,7 @@ export const SiteFooter = () => (
 					))}
 				</div>
 				<div>
-					<p>Docs</p>
-					<Link to="/getting-started">Getting started</Link>
-					<Link to="/examples">Examples</Link>
-					<Link to="/getting-started#audio-setup">Audio setup</Link>
+					<p>Resources</p>
 					<a href="/llms.txt">llms.txt for agents</a>
 				</div>
 				<div>
