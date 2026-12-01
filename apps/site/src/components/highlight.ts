@@ -5,7 +5,7 @@ const tokenClasses = ['tm', 'ts', 'tk', 'tc', 'tp', 'tp', 'tn', 'tf'];
 const tokenPattern =
 	/(\/\/.*$)|('[^']*'|"[^"]*"|`[^`]*`)|\b(import|from|export|const|return)\b|(?<=<\/?)([A-Z]\w*)|\b([a-z]\w*)(?==)|(?<=<[A-Z][^>]*\s)([a-z]\w*)(?=\s*\/?>|\s+[a-z])|\b(\d+(?:\.\d+)?|true|false)\b|\b(\w+)(?=\(| = \()/g;
 
-export const highlightLine = (line: string) => {
+const highlightLine = (line: string) => {
 	let html = '';
 	let last = 0;
 	for (const match of line.matchAll(tokenPattern)) {

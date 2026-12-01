@@ -1,18 +1,10 @@
-import {Composition, registerRoot, staticFile} from 'remotion';
+import {Composition, registerRoot} from 'remotion';
 import {Root} from '../Root';
 import {FisheyePreview} from '../../../site/src/components/preview/fisheye';
 import {VhsPreview} from '../../../site/src/components/preview/vhs';
 import {WetGlassPreview} from '../../../site/src/components/preview/wet-glass';
 import {Reel} from '../../../site/src/components/reel/reel';
 import {REEL_FPS, REEL_FRAMES} from '../../../site/src/components/reel/scenes';
-import {DEMO_SONG, RECIPE_FPS, recipes} from '../../../site/src/components/recipes/recipes';
-import {EpisodeClip} from '../../../site/src/components/recipes/episode-clip';
-import {LyricVideo} from '../../../site/src/components/recipes/lyric-video';
-import {MusicVisualizer} from '../../../site/src/components/recipes/music-visualizer';
-import {ReleaseReel} from '../../../site/src/components/recipes/release-reel';
-import {ReleaseTeaser} from '../../../site/src/components/recipes/release-teaser';
-import {VerticalCanvas} from '../../../site/src/components/recipes/vertical-canvas';
-import {RainyStream} from '../../../site/src/components/recipes/rainy-stream';
 import {SceneVideo} from '../../../site/src/components/scenes/SceneVideo';
 import {sceneFrames, SCENE_FPS, sceneTimings} from '../../../site/src/components/scenes/timing';
 import {WrapDemo} from '../../../site/src/components/wrap/WrapDemo';
@@ -27,15 +19,6 @@ import {withSiteFonts} from './site-fonts';
 
 const SiteScene = withSiteFonts(SceneVideo);
 const SiteWrap = withSiteFonts(WrapDemo);
-const recipeComponents: Record<string, React.FC<{audioSrc?: string}>> = {
-	EpisodeClip: withSiteFonts(EpisodeClip),
-	LyricVideo: withSiteFonts(LyricVideo),
-	MusicVisualizer: withSiteFonts(MusicVisualizer),
-	ReleaseReel: withSiteFonts(ReleaseReel),
-	ReleaseTeaser: withSiteFonts(ReleaseTeaser),
-	VerticalCanvas: withSiteFonts(VerticalCanvas),
-	RainyStream: withSiteFonts(RainyStream),
-};
 
 registerRoot(() => (
 	<>
@@ -64,18 +47,6 @@ registerRoot(() => (
 			width={1280}
 			height={720}
 		/>
-		{recipes.map((recipe) => (
-			<Composition
-				key={recipe.id}
-				id={recipe.component}
-				component={recipeComponents[recipe.component]!}
-				durationInFrames={recipe.durationInFrames}
-				fps={RECIPE_FPS}
-				width={recipe.width}
-				height={recipe.height}
-				defaultProps={{audioSrc: staticFile(recipe.audioFile ?? DEMO_SONG)}}
-			/>
-		))}
 		{wrapDemos.map((demo) => (
 			<Composition
 				key={demo.slug}
