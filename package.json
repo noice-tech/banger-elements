@@ -35,7 +35,7 @@
 		"lint": "oxlint && knip --no-progress",
 		"typecheck": "node scripts/turbo.mjs run typecheck",
 		"test": "node scripts/turbo.mjs run test",
-		"check": "oxfmt --check --ignore-path=.oxfmtignore . && oxlint && knip --no-progress && node scripts/turbo.mjs run typecheck test",
+		"check": "oxfmt --check --ignore-path=.oxfmtignore . && oxlint && node scripts/turbo.mjs run typecheck test && knip --no-progress",
 		"smoke": "node scripts/turbo.mjs run smoke --filter=@banger-elements/studio",
 		"render": "node scripts/turbo.mjs run render --filter=@banger-elements/studio",
 		"previews": "node scripts/turbo.mjs run previews --filter=@banger-elements/site",
