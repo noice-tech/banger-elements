@@ -1,5 +1,6 @@
 import type {Config} from '@react-router/dev/config';
 import {elementCategories, elements} from './src/data/elements';
+import {transitions} from './src/data/transitions';
 
 export default {
 	appDirectory: 'src',
@@ -15,5 +16,7 @@ export default {
 		'/llms.txt',
 		...elementCategories.flatMap(({id}) => [`/${id}`, `/${id}.md`]),
 		...elements.flatMap(({slug}) => [`/elements/${slug}`, `/elements/${slug}.md`]),
+		'/transitions',
+		...transitions.map(({slug}) => `/transitions/${slug}`),
 	],
 } satisfies Config;

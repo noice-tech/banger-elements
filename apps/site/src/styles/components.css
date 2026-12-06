@@ -200,6 +200,9 @@ summary {
 	background: var(--bg);
 	border: 1px solid var(--line);
 }
+.inspector-tabs[data-tabs='4'] {
+	grid-template-columns: repeat(4, 1fr);
+}
 .inspector-tabs button {
 	min-height: 32px;
 	padding: 0 0.5rem;

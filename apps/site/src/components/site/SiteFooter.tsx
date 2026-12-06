@@ -1,6 +1,7 @@
 import {Link} from 'react-router';
 import packageMetadata from '../../../package.json';
 import {elementCategories} from '../../data/elements';
+import {transitionsSection} from '../../data/transitions';
 import {GITHUB} from '../../lib/site';
 import {Brand} from './Brand';
 
@@ -22,6 +23,7 @@ export const SiteFooter = () => (
 							{category.title}
 						</Link>
 					))}
+					<Link to="/transitions">{transitionsSection.title}</Link>
 				</div>
 				<div>
 					<p>Docs</p>

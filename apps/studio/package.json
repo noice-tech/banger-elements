@@ -12,22 +12,28 @@
 	"type": "module",
 	"scripts": {
 		"studio": "remotion studio",
-		"lab": "remotion studio src/lab/satellite-jump-root.tsx",
+		"lab": "remotion studio src/lab/world-jump-root.tsx",
+		"lab:ends": "node scripts/world-jump-ends.mjs",
 		"typecheck": "tsc --noEmit",
 		"smoke": "node scripts/smoke.mjs",
 		"render": "remotion render src/fixtures/render-root.tsx HaloAndParticles ../../out/halo.mp4 --public-dir=../../public --gl=angle --concurrency=1"
 	},
 	"dependencies": {
 		"@remotion/cli": "4.0.547",
+		"@remotion/media": "4.0.547",
+		"@remotion/transitions": "4.0.547",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"remotion": "4.0.547"
 	},
 	"devDependencies": {
 		"@banger-elements/collection": "workspace:*",
+		"@remotion/bundler": "4.0.547",
+		"@remotion/renderer": "4.0.547",
 		"@types/node": "24.19.2",
 		"@types/react": "19.3.0",
 		"@types/react-dom": "19.3.0",
+		"sharp": "0.35.5",
 		"typescript": "6.0.3"
 	}
 }
