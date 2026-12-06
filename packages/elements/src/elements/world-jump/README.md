@@ -33,33 +33,35 @@ import {worldJump} from './world-jump';
 
 All options are optional.
 
-| Option                 | Default        | What it does                                                                                                                    |
-| ---------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `style`                | `'satellite'`  | `'satellite'` for aerial photography, `'digital'` for a neon map with contour lines and glowing streets.                        |
-| `environment`          | `'coast'`      | `'coast'`, `'islands'`, `'mountains'` or `'city'`.                                                                              |
-| `seed`                 | `1`            | Picks the world and the travel direction. The same seed always gives the same world.                                            |
-| `colors`               | per style      | Up to four CSS colors. Satellite: water, vegetation, rock, roofs. Digital: ground, lines, glow, water and air.                  |
-| `terrainScale`         | `1`            | Size of landmasses and mountains. Higher means bigger features.                                                                 |
-| `roughness`            | `0.5`          | Height of mountains and hills, 0 to 1.                                                                                          |
-| `detail`               | `0.6`          | Noise octaves, 0 to 1. Lower is softer and renders faster.                                                                      |
-| `clouds`               | `0.5`          | Cloud cover, 0 to 1.                                                                                                            |
-| `haze`                 | `0.5`          | Atmosphere at altitude, 0 to 1.                                                                                                 |
-| `distance`             | `8`            | How far the camera travels, measured in screen heights at the start.                                                            |
-| `zoom`                 | `[16, 12]`     | Map-style zoom levels for the ground view at both ends and the top of the climb. Each level lower shows twice as much.          |
-| `speed`                | `1`            | How fast each move happens, 0.5 to 2. The duration stays the same, so faster moves leave longer holds.                          |
-| `handoffInSeconds`     | `0.4`          | How long the outgoing scene takes to give way to the world, and the world to the incoming scene. At most 30% of the transition. |
-| `steps`                | `3`            | Zoom steps on the way up and down. `0` gives one smooth glide.                                                                  |
-| `rotation`             | `30`           | Degrees the camera turns over the whole move.                                                                                   |
-| `motionBlur`           | `0.75`         | Shutter length as a fraction of a frame. `0` turns it off.                                                                      |
-| `grade`                | `0.8`          | Color grade, vignette, flash and fringe, 0 to 1. Always zero on the first and last frame.                                       |
-| `tint`                 | `0.5`          | Strength of the color wash while the scene gives way to the world, and again before the landing, 0 to 1.                        |
-| `tintColor`            | `'#ff8a3d'`    | CSS color of that wash.                                                                                                         |
-| `images`               | `[]`           | Your own images placed in the world. See below.                                                                                 |
-| `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                                 |
-| `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                                      |
-| `audio`                | none           | URL of the song to react to. See below.                                                                                         |
-| `audioOffsetInSeconds` | `0`            | Seconds into the song at frame 0 of the composition, if your `<Audio>` trims the start.                                         |
-| `reactivity`           | `1`            | Strength of the audio reaction, 0 to 3.                                                                                         |
+| Option                 | Default        | What it does                                                                                                                                                                |
+| ---------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `style`                | `'satellite'`  | `'satellite'` for aerial photography, `'digital'` for a neon map with contour lines and glowing streets.                                                                    |
+| `environment`          | `'coast'`      | `'coast'`, `'islands'`, `'mountains'` or `'city'`.                                                                                                                          |
+| `seed`                 | `1`            | Picks the world and the travel direction. The same seed always gives the same world.                                                                                        |
+| `colors`               | per style      | Up to four CSS colors. Satellite: water, vegetation, rock, roofs. Digital: ground, lines, glow, water and air.                                                              |
+| `terrainScale`         | `1`            | Size of landmasses and mountains. Higher means bigger features.                                                                                                             |
+| `roughness`            | `0.5`          | Height of mountains and hills, 0 to 1.                                                                                                                                      |
+| `detail`               | `0.6`          | Noise octaves, 0 to 1. Lower is softer and renders faster.                                                                                                                  |
+| `clouds`               | `0.5`          | Cloud cover, 0 to 1.                                                                                                                                                        |
+| `haze`                 | `0.5`          | Atmosphere at altitude, 0 to 1.                                                                                                                                             |
+| `distance`             | `8`            | How far the camera travels, measured in screen heights at the start.                                                                                                        |
+| `zoom`                 | `[16, 12]`     | Map-style zoom levels for the ground view at both ends and the top of the climb. Each level lower shows twice as much. The top is at least one level above the ground view. |
+| `speed`                | `1`            | How fast each move happens, 0.5 to 2. The duration stays the same, so faster moves leave longer holds.                                                                      |
+| `handoffInSeconds`     | `0.4`          | How long the outgoing scene takes to give way to the world, and the world to the incoming scene. At most 30% of the transition.                                             |
+| `steps`                | `3`            | Zoom steps on the way up and down. `0` gives one smooth glide.                                                                                                              |
+| `rotation`             | `30`           | Degrees the camera turns over the whole move.                                                                                                                               |
+| `motionBlur`           | `0.75`         | Shutter length as a fraction of a frame. `0` turns it off.                                                                                                                  |
+| `grade`                | `0.8`          | Color grade, vignette, flash and fringe, 0 to 1. Always zero on the first and last frame.                                                                                   |
+| `tint`                 | `0.5`          | Strength of the color wash while the scene gives way to the world, and again before the landing, 0 to 1.                                                                    |
+| `tintColor`            | `'#ff8a3d'`    | CSS color of that wash.                                                                                                                                                     |
+| `bloom`                | `0.5`          | How much the picture brightens at the same moments, 0 to 1.                                                                                                                 |
+| `blur`                 | `0.5`          | How much the picture softens at the same moments, 0 to 1. `motionBlur` is separate.                                                                                         |
+| `images`               | `[]`           | Your own images placed in the world. See below.                                                                                                                             |
+| `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                                                                             |
+| `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                                                                                  |
+| `audio`                | none           | URL of the song to react to. See below.                                                                                                                                     |
+| `audioOffsetInSeconds` | `0`            | Seconds into the song at frame 0 of the composition, if your `<Audio>` trims the start.                                                                                     |
+| `reactivity`           | `1`            | Strength of the audio reaction, 0 to 3.                                                                                                                                     |
 
 ## Your own imagery
 

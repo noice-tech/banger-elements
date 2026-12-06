@@ -164,9 +164,11 @@ function Controls({
 					{id === 'camera' ? (
 						<p className="control-note">
 							Zoom works like map zoom levels. 16 is the default ground view, and each step lower
-							shows twice as much. The camera always climbs high enough to see both ends. Speed sets
-							how fast each move happens, and the duration stays the same. Scene to world sets how
-							long the scene takes to give way to the world, and the landing takes the same time.
+							shows twice as much. Zoom till sets the top of the climb, which is always at least one
+							step above zoom from. A high zoom till with a long distance makes a low, fast pass
+							between the ends. Speed sets how fast each move happens, and the duration stays the
+							same. Scene to world sets how long the scene takes to give way to the world, and the
+							landing takes the same time.
 						</p>
 					) : null}
 					{id === 'audio' ? (

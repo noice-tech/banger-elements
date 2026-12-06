@@ -54,6 +54,8 @@ export type WorldJumpProps = {
 	readonly grade?: number;
 	readonly tint?: number;
 	readonly tintColor?: string;
+	readonly bloom?: number;
+	readonly blur?: number;
 	readonly audio?: string;
 	readonly audioOffsetInSeconds?: number;
 	readonly reactivity?: number;
@@ -93,6 +95,8 @@ const HANDOFF_SECONDS = 0.4;
 const HANDOFF_MAX_SHARE = 0.3;
 const TINT = 0.5;
 const TINT_COLOR = '#ff8a3d';
+const BLOOM = 0.5;
+const BLUR = 0.5;
 const RISE_END = 0.36;
 const TRAVEL_END = 0.64;
 const TRAVEL_HALF = 0.16;
@@ -101,7 +105,6 @@ const GROUND_ZOOM = 16;
 const SCENE_BLUR_GAIN = 1.8;
 const SNAP_SHARE = 0.68;
 const HOLD_DRIFT = 0.08;
-const TRAVEL_SPAN = 0.8;
 const PLATE_MARGIN = 1.15;
 const PLATE_TEXEL = 1.1;
 const PLATE_SLOTS = 6;
@@ -180,18 +183,12 @@ function planRoute(
 	const fromLevel = Math.log2(from.size / short);
 	const toLevel = Math.log2(to.size / short);
 	const naturalLevel = Math.log2(Math.max(natural.from.size, natural.to.size) / short);
-	const distance = Math.hypot(to.x - from.x, to.y - from.y);
-	const fit = Math.log2(Math.max(distance, 1e-12) / (short * TRAVEL_SPAN));
 	return {
 		from,
 		to,
 		fromLevel,
 		toLevel,
-		topLevel: Math.max(
-			naturalLevel + GROUND_ZOOM - zoomTill,
-			Math.max(fromLevel, toLevel) + 1,
-			fit,
-		),
+		topLevel: Math.max(naturalLevel + GROUND_ZOOM - zoomTill, Math.max(fromLevel, toLevel) + 1),
 		steps,
 		rotation,
 		width,
@@ -249,6 +246,11 @@ function tintAt(route: Route, progress: number) {
 	const ends = Math.min(clamp01(progress), 1 - clamp01(progress));
 	const share = route.jumpShare;
 	return smooth(0, share, ends) * (1 - smooth(share, share * 2.5, ends));
+}
+
+function glareAt(route: Route, progress: number) {
+	const ends = Math.min(clamp01(progress), 1 - clamp01(progress)) / route.jumpShare;
+	return smooth(0, 0.6, ends) * (1 - smooth(0.6, 1.8, ends));
 }
 
 function footprint(camera: Camera, width: number, height: number, scale = camera.scale): Bounds {
@@ -422,6 +424,8 @@ type World = {
 	readonly grade: number;
 	readonly tint: number;
 	readonly tintColor: readonly [number, number, number];
+	readonly bloom: number;
+	readonly blur: number;
 	readonly reactivity: number;
 };
 
@@ -507,6 +511,8 @@ function resolveWorld(
 		grade: bounded(props.grade, 0, 1, 0.8),
 		tint: bounded(props.tint, 0, 1, TINT),
 		tintColor: linearColor(props.tintColor, TINT_COLOR),
+		bloom: bounded(props.bloom, 0, 1, BLOOM),
+		blur: bounded(props.blur, 0, 1, BLUR),
 		reactivity: bounded(props.reactivity, 0, 3, 1),
 	};
 	return {
@@ -1486,6 +1492,8 @@ uniform float haze;
 uniform float look;
 uniform float worldMix;
 uniform vec4 tint;
+uniform float glare;
+uniform float defocus;
 uniform float fringe;
 uniform float flash;
 uniform float punch;
@@ -1591,6 +1599,7 @@ void main() {
   vec2 pixel = frame * punch;
   float jitter = interleavedNoise(gl_FragCoord.xy);
   float spread = sampleCount > 1 ? max(0.0, log2(max(1.0, stride)) * 0.5) : 0.0;
+  spread += defocus > 0.0 ? max(0.0, log2(max(1.0, defocus * inversesqrt(float(sampleCount))))) : 0.0;
   vec2 screen = gl_FragCoord.xy / max(resolution.x, resolution.y);
   vec2 warp = audio.w > 0.0
     ? (vec2(textureLod(noiseMap, screen * 1.7 + phase, 0.0).r, textureLod(noiseMap, screen * 1.7 + vec2(0.37, 0.61) - phase, 0.0).r) - 0.5) * audio.w
@@ -1605,12 +1614,13 @@ void main() {
   for (int index = 0; index < sampleCount; index++) {
     float s = sampleCount > 1 ? (float(index) + jitter) / float(sampleCount) - 0.5 : 0.0;
     vec4 camera = pathAt(cameraOpen, cameraClose, s);
-    vec2 turned = turn(pixel, camera.w);
+    vec2 lens = defocus > 0.0 ? turn(vec2(defocus * sqrt((float(index) + 0.5) / float(sampleCount)), 0.0), float(index) * 2.39996 + jitter * 6.28318) : vec2(0.0);
+    vec2 turned = turn(pixel + lens, camera.w);
     vec2 ground = turned * camera.z + camera.xy;
     vec3 weight = vec3(1.0 - fringe * s, 1.0, 1.0 + fringe * s);
     total += sampleGround(ground + warp * camera.z, camera.z, spread, index == 0, glow) * weight;
     weights += weight;
-    if (sceneMix > 0.0) layer += sceneSample(frame, s, spread);
+    if (sceneMix > 0.0) layer += sceneSample(frame + lens, s, spread);
     if (index % skyInterval == 0 && cloudLayers.z + cloudLayers.w > 0.0) {
       vec2 high = cloudLayer(turned, camera, cloudHigh, cloudLayers.y, cloudLayers.w, 0.0);
       vec2 low = cloudLayer(turned, camera, cloudLow, cloudLayers.x, cloudLayers.z, 3.0);
@@ -1659,6 +1669,7 @@ void main() {
   float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
   vec3 blended = layer.rgb + color * worldMix * (1.0 - layer.a);
   vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0));
+  encoded = 1.0 - (1.0 - encoded) * (1.0 - glare * (0.3 + 0.5 * encoded));
   vec3 overlay = mix(2.0 * encoded * tint.rgb, 1.0 - 2.0 * (1.0 - encoded) * (1.0 - tint.rgb), step(0.5, encoded));
   encoded = mix(encoded, overlay, tint.a) + (jitter - 0.5) / 255.0 * look;
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
@@ -2096,7 +2107,16 @@ function drawWorld(
 		screenTravel(open, close, route),
 		sceneMix > 0 ? screenTravel(sceneOpen, sceneClose, route) : 0,
 	);
-	const samples = Math.round(bounded(Math.ceil(travel / 3.5), 1, MAX_SAMPLES, 1));
+	const glare = glareAt(route, progress);
+	const defocus = world.blur * glare * Math.min(width, height) * 0.04;
+	const samples = Math.round(
+		bounded(
+			Math.max(Math.ceil(travel / 3.5), defocus > 0.5 ? Math.ceil(4 + defocus * 0.5) : 1),
+			1,
+			MAX_SAMPLES,
+			1,
+		),
+	);
 
 	const images = imagePlates(world, passedProps.bitmaps);
 	const plates = selectPlates(
@@ -2194,6 +2214,8 @@ function drawWorld(
 		Math.sqrt(tintBlue),
 		world.tint * tintAt(route, progress),
 	);
+	gl.uniform1f(uniform('glare'), world.bloom * glare);
+	gl.uniform1f(uniform('defocus'), defocus);
 	gl.uniform1f(
 		uniform('fringe'),
 		(0.55 * smooth(4, 90, travel) + 0.3 * (high ?? 0) * drive) * look,

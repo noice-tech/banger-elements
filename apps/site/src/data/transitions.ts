@@ -18,7 +18,7 @@ export const transitions = [
 			'zoom sets how close the camera starts and how high it climbs. speed, distance, steps and rotation shape the rest of the path. The camera always lands on the incoming scene.',
 			'handoffInSeconds sets how long the outgoing scene takes to give way to the world, and how long the world takes to give way to the incoming scene.',
 			'clouds, haze, grade and motionBlur set the look. All of them are zero on the first and last frame.',
-			'tint and tintColor add a color wash, orange by default, while the scene gives way to the world and again before the landing.',
+			'tint and tintColor add a color wash, orange by default, while the scene gives way to the world and again before the landing. bloom brightens the picture at those moments and blur softens it.',
 			'colors replaces the palette with up to four CSS colors.',
 			'images places your own photos in the world, and from and to set where the camera starts and lands.',
 			'audio, audioOffsetInSeconds and reactivity make bass, mids and highs drive flashes, clouds and glow.',

@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	grade: 0.8,
 	tint: 0.5,
 	tintColor: '#ff8a3d',
+	bloom: 0.5,
+	blur: 0.5,
 	seconds: 4,
 	speed: 1,
 	handoffInSeconds: 0.4,
@@ -98,6 +100,8 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 		range('grade', 'Grade', 0, 1, 0.05),
 		range('tint', 'Tint', 0, 1, 0.05),
 		color('tintColor', 'Tint color'),
+		range('bloom', 'Bloom', 0, 1, 0.05),
+		range('blur', 'Blur', 0, 1, 0.05),
 		select('scenes', 'Demo scenes', [
 			{value: 'music', label: 'Synthwave to Rooftop'},
 			{value: 'cards', label: 'Title cards'},
@@ -108,7 +112,7 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 		range('speed', 'Speed', 0.5, 2, 0.1),
 		range('handoffInSeconds', 'Scene to world in seconds', 0.1, 1.2, 0.05),
 		range('zoomFrom', 'Zoom from', 13, 19, 0.5),
-		range('zoomTill', 'Zoom till', 6, 14, 0.5),
+		range('zoomTill', 'Zoom till', 6, 18, 0.5),
 		range('distance', 'Distance', 2, 30, 1),
 		range('steps', 'Zoom steps', 0, 5, 1),
 		range('rotation', 'Rotation', -180, 180, 5),
@@ -145,6 +149,8 @@ const OPTION_KEYS = [
 	'grade',
 	'tint',
 	'tintColor',
+	'bloom',
+	'blur',
 ] as const;
 
 type Option = {readonly key: string; readonly value: unknown; readonly code: string};
