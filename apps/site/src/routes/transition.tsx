@@ -162,9 +162,9 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 					</pre>
 					<p>
 						The aerial look comes from nested frames. Each frame shows the previous one from about
-						2.5 times higher, centered on the same spot, around both the start and the end. The
-						Geneva preset loads 8 such frames from the swisstopo map service, one request each.
-						Remote images need CORS, and most imagery needs a credit. Read the{' '}
+						2.5 times higher, centered on the same spot, around both the start and the end. About 8
+						frames are enough, and many map services return each one in a single request. Remote
+						images need CORS, and most imagery needs a credit. Read the{' '}
 						<a href={guide} target="_blank" rel="noreferrer">
 							full guide
 						</a>{' '}

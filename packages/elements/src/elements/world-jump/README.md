@@ -111,7 +111,7 @@ The transition reads the song at the composition's current frame, so it stays in
 - Mids move the clouds and the haze.
 - Highs drive glow, which is strongest in the digital style, and color fringing.
 
-Every reaction fades to zero over the first and last 12% of the transition. The camera path never depends on audio, so it always lands on the incoming scene.
+`reactivity` sets how strong these are, and `grade` doesn't change them. Every reaction fades to zero over the first and last 12% of the transition. The camera path never depends on audio, so it always lands on the incoming scene.
 
 ## Performance
 

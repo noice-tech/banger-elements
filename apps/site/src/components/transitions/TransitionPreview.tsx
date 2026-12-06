@@ -13,7 +13,6 @@ import {
 	DEMO_HEIGHT,
 	DEMO_TRACK,
 	DEMO_WIDTH,
-	GENEVA,
 	WorldJumpDemo,
 	demoDurationInFrames,
 	holdFrames,
@@ -155,12 +154,6 @@ function Controls({
 					tabIndex={0}
 				>
 					<div className="visual-controls">{CONTROLS[id].map(field)}</div>
-					{id === 'look' && settings.imagery === 'geneva' ? (
-						<p className="control-note">
-							Loads 8 aerial photos from the swisstopo map service, so the first play can take a few
-							seconds. Imagery © swisstopo.
-						</p>
-					) : null}
 					{id === 'camera' ? (
 						<p className="control-note">
 							Zoom works like map zoom levels. 16 is the default ground view, and each step lower
@@ -244,12 +237,10 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 					settings.style === 'digital' ? 'digital' : 'satellite',
 					settings.environment as 'coast' | 'islands' | 'mountains' | 'city',
 				),
-				{audio: DEMO_TRACK, images: GENEVA},
+				DEMO_TRACK,
 			),
 			seconds,
-			cards: settings.scenes === 'cards',
 			playAudio: Boolean(settings.playAudio),
-			credit: settings.imagery === 'geneva' ? '© swisstopo' : '',
 		}),
 		[settings, seconds],
 	);

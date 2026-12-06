@@ -1647,8 +1647,8 @@ void main() {
       color = mix(color, cloud, clouds * 0.94);
     }
   }
-  float bloomGain = (digital == 1 ? 0.6 : 0.1) * (1.0 + audio.z * 1.2);
-  color += glow * bloomGain * look;
+  float bloomGain = (digital == 1 ? 0.6 : 0.1) * look + audio.z * (digital == 1 ? 0.72 : 0.45);
+  color += glow * bloomGain;
   color = mix(color, airColor, haze * (0.06 + 0.14 * smoothstep(0.1, 1.0, radius)));
   color *= 1.0 + flash;
   vec3 graded;
@@ -1663,7 +1663,7 @@ void main() {
     float luminance = dot(graded, vec3(0.2126, 0.7152, 0.0722));
     graded *= mix(vec3(0.9, 1.0, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.03, 0.55, luminance));
   }
-  graded *= 1.0 - 0.5 * smoothstep(0.1, 1.1, radius) * (1.0 - audio.x * 0.3);
+  graded *= 1.0 - 0.5 * smoothstep(0.1, 1.1, radius) * (1.0 - audio.x * 0.5);
   color = mix(color, max(graded, 0.0), look);
   layer *= sceneMix / float(sampleCount);
   float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
@@ -2179,7 +2179,7 @@ function drawWorld(
 
 	const [low, mid, high] = passedProps.bands;
 	const drive = world.reactivity * envelope;
-	const pulse = Math.min(1.5, (low ?? 0) ** 1.5 * drive);
+	const pulse = Math.min(1.5, (low ?? 0) ** 3 * drive);
 	const short = Math.min(width, height);
 	const topScale = 2 ** route.topLevel;
 	const endScale = 2 ** (progress < 0.5 ? route.fromLevel : route.toLevel);
@@ -2203,7 +2203,7 @@ function drawWorld(
 		(middle.level - Math.min(route.fromLevel, route.toLevel)) /
 			Math.max(0.1, route.topLevel - Math.min(route.fromLevel, route.toLevel)),
 	);
-	gl.uniform1f(uniform('haze'), world.haze * altitude * 1.6 + (mid ?? 0) * drive * 0.15);
+	gl.uniform1f(uniform('haze'), world.haze * altitude * 1.6 + (mid ?? 0) * drive * 0.3);
 	gl.uniform1f(uniform('look'), look);
 	gl.uniform1f(uniform('worldMix'), smooth(0, 0.02, ends));
 	const [tintRed, tintGreen, tintBlue] = world.tintColor;
@@ -2216,21 +2216,18 @@ function drawWorld(
 	);
 	gl.uniform1f(uniform('glare'), world.bloom * glare);
 	gl.uniform1f(uniform('defocus'), defocus);
-	gl.uniform1f(
-		uniform('fringe'),
-		(0.55 * smooth(4, 90, travel) + 0.3 * (high ?? 0) * drive) * look,
-	);
+	gl.uniform1f(uniform('fringe'), 0.55 * smooth(4, 90, travel) * look + 0.6 * (high ?? 0) * drive);
 	gl.uniform1f(
 		uniform('flash'),
-		(0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) + 0.3 * pulse) * look,
+		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.5 * pulse,
 	);
-	gl.uniform1f(uniform('punch'), 1 - 0.035 * pulse);
+	gl.uniform1f(uniform('punch'), 1 - 0.07 * pulse);
 	gl.uniform4f(
 		uniform('audio'),
 		pulse,
 		(mid ?? 0) * drive,
 		(high ?? 0) * drive,
-		(low ?? 0) * drive * short * 0.012,
+		pulse * short * 0.012,
 	);
 	gl.uniform1f(uniform('phase'), progress * 0.6);
 	gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
