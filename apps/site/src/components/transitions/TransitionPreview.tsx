@@ -161,6 +161,13 @@ function Controls({
 							seconds. Imagery © swisstopo.
 						</p>
 					) : null}
+					{id === 'camera' ? (
+						<p className="control-note">
+							Zoom works like map zoom levels. 16 is the default ground view, and each step lower
+							shows twice as much. The camera always climbs high enough to see both ends. Speed sets
+							how fast each move happens, and the duration stays the same.
+						</p>
+					) : null}
 					{id === 'audio' ? (
 						<p className="control-note">
 							The demo plays the Banger Elements demo song. In your project, pass the URL of the

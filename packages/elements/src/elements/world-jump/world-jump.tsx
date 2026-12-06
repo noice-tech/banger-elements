@@ -37,7 +37,8 @@ export type WorldJumpProps = {
 	readonly clouds?: number;
 	readonly haze?: number;
 	readonly distance?: number;
-	readonly climb?: number;
+	readonly zoom?: readonly [from: number, till: number];
+	readonly speed?: number;
 	readonly steps?: number;
 	readonly rotation?: number;
 	readonly motionBlur?: number;
@@ -79,8 +80,10 @@ const environments = {
 const LAUNCH_END = 0.1;
 const RISE_END = 0.36;
 const TRAVEL_END = 0.64;
-const DESCENT_END = 0.9;
+const TRAVEL_HALF = 0.16;
 const LAUNCH_LIFT = 1.3;
+const GROUND_ZOOM = 16;
+const SCENE_BLUR_GAIN = 1.8;
 const SNAP_SHARE = 0.68;
 const HOLD_DRIFT = 0.08;
 const TRAVEL_SPAN = 0.8;
@@ -122,6 +125,9 @@ type Route = {
 	readonly rotation: number;
 	readonly width: number;
 	readonly height: number;
+	readonly jumpShare: number;
+	readonly stepMoveShare: number;
+	readonly travelHalfShare: number;
 };
 type Camera = {
 	readonly x: number;
@@ -138,51 +144,74 @@ type Bounds = {
 };
 
 function planRoute(
-	from: View,
-	to: View,
-	options: {climb: number; steps: number; rotation: number; width: number; height: number},
+	natural: {readonly from: View; readonly to: View},
+	options: {
+		zoom: readonly [number, number];
+		speed: number;
+		steps: number;
+		rotation: number;
+		width: number;
+		height: number;
+	},
 ): Route {
-	const short = Math.min(options.width, options.height);
+	const {width, height, steps, rotation, speed} = options;
+	const short = Math.min(width, height);
+	const [zoomFrom, zoomTill] = options.zoom;
+	const ground = 2 ** (GROUND_ZOOM - zoomFrom);
+	const from = {...natural.from, size: natural.from.size * ground};
+	const to = {...natural.to, size: natural.to.size * ground};
 	const fromLevel = Math.log2(from.size / short);
 	const toLevel = Math.log2(to.size / short);
+	const naturalLevel = Math.log2(Math.max(natural.from.size, natural.to.size) / short);
 	const distance = Math.hypot(to.x - from.x, to.y - from.y);
 	const fit = Math.log2(Math.max(distance, 1e-12) / (short * TRAVEL_SPAN));
-	const lowest = Math.max(fromLevel, toLevel);
+	const jumpShare = Math.min(0.18, Math.max(0.05, LAUNCH_END / speed));
 	return {
-		...options,
 		from,
 		to,
 		fromLevel,
 		toLevel,
-		topLevel: Math.max(lowest + options.climb, lowest + LAUNCH_LIFT + 0.6, fit),
+		topLevel: Math.max(
+			naturalLevel + GROUND_ZOOM - zoomTill,
+			Math.max(fromLevel, toLevel) + 1,
+			fit,
+		),
+		steps,
+		rotation,
+		width,
+		height,
+		jumpShare,
+		stepMoveShare: Math.min(1, Math.max(0.2, SNAP_SHARE / speed)),
+		travelHalfShare: Math.min(0.5 - jumpShare, Math.max(0.06, TRAVEL_HALF / speed)),
 	};
 }
 
-function snapped(t: number, steps: number) {
+function snapped(t: number, steps: number, share: number) {
 	const u = clamp01(t);
-	if (steps < 1) return glideEase(u);
+	if (steps < 1) return glideEase(clamp01(u / Math.min(1, share / SNAP_SHARE)));
 	const step = Math.min(steps - 1, Math.floor(u * steps));
-	const snap = snapEase(clamp01((u * steps - step) / SNAP_SHARE));
+	const snap = snapEase(clamp01((u * steps - step) / share));
 	return mix((step + snap) / steps, u, HOLD_DRIFT);
 }
 
 function cameraAt(route: Route, progress: number): Camera {
 	const t = clamp01(progress);
-	const launch = liftEase(clamp01(t / LAUNCH_END));
-	const rise = snapped((t - LAUNCH_END) / (RISE_END - LAUNCH_END), route.steps);
-	const descent = snapped((t - TRAVEL_END) / (DESCENT_END - TRAVEL_END), route.steps);
-	const landing = liftEase(clamp01((t - DESCENT_END) / (1 - DESCENT_END)));
-	const travel = glideEase(clamp01((t - RISE_END + 0.02) / (TRAVEL_END - RISE_END + 0.04)));
+	const {jumpShare: share, stepMoveShare, travelHalfShare: half} = route;
+	const launch = liftEase(clamp01(t / share));
+	const landing = liftEase(clamp01((t - 1 + share) / share));
+	const rise = snapped((t - share) / (RISE_END - share), route.steps, stepMoveShare);
+	const descent = snapped((t - TRAVEL_END) / (1 - share - TRAVEL_END), route.steps, stepMoveShare);
+	const travel = glideEase(clamp01((t - 0.5 + half) / (2 * half)));
 	const arc = Math.sin(Math.PI * travel) * 0.25;
 	const level =
 		t < 0.5
-			? route.fromLevel +
-				LAUNCH_LIFT * launch +
-				(route.topLevel - route.fromLevel - LAUNCH_LIFT) * rise +
+			? route.fromLevel -
+				LAUNCH_LIFT * (1 - launch) +
+				(route.topLevel - route.fromLevel) * rise +
 				arc
-			: route.toLevel +
-				LAUNCH_LIFT * (1 - landing) +
-				(route.topLevel - route.toLevel - LAUNCH_LIFT) * (1 - descent) +
+			: route.toLevel -
+				LAUNCH_LIFT * landing +
+				(route.topLevel - route.toLevel) * (1 - descent) +
 				arc;
 	return {
 		x: mix(route.from.x, route.to.x, travel),
@@ -191,6 +220,13 @@ function cameraAt(route: Route, progress: number): Camera {
 		level,
 		bearing: route.rotation * (0.25 * rise + 0.5 * travel + 0.25 * descent),
 	};
+}
+
+function sceneCoverAt(route: Route, progress: number) {
+	const t = clamp01(progress);
+	const share = route.jumpShare;
+	if (t < 0.5) return 1 - smooth(0.22, 0.7, liftEase(clamp01(t / share)));
+	return smooth(0.3, 0.78, liftEase(clamp01((t - 1 + share) / share)));
 }
 
 function footprint(camera: Camera, width: number, height: number, scale = camera.scale): Bounds {
@@ -251,7 +287,7 @@ function clusterFootprints(footprints: Bounds[]) {
 
 function planPlates(route: Route, maxSize: number): PlateSpec[] {
 	const cameras = Array.from({length: 241}, (_, index) => cameraAt(route, index / 240));
-	const base = Math.min(route.fromLevel, route.toLevel);
+	const base = Math.min(...cameras.map((camera) => camera.level));
 	const highest = Math.max(...cameras.map((camera) => camera.level));
 	const count = Math.ceil(highest - base) + 2;
 	return Array.from({length: count}, (_, index) => {
@@ -330,6 +366,8 @@ function linearColor(value: string | undefined, fallback: string) {
 type World = {
 	readonly key: string;
 	readonly route: Route;
+	readonly terrainUnit: number;
+	readonly routeKey: string;
 	readonly digital: boolean;
 	readonly procedural: boolean;
 	readonly palette: readonly (readonly [number, number, number])[];
@@ -361,13 +399,18 @@ function resolveWorld(props: ShaderProps, width: number, height: number): World 
 		? inscribedView(images[images.length - 1], aspect)
 		: {x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, size: 1};
 	const to = validView(props.to) ?? fallbackTo;
-	const route = planRoute(from, to, {
-		climb: bounded(props.climb, 1, 10, 4),
-		steps: Math.round(bounded(props.steps, 0, 5, 3)),
-		rotation: (bounded(props.rotation, -180, 180, 30) * Math.PI) / 180,
-		width,
-		height,
-	});
+	const zoomFrom = bounded(props.zoom?.[0], 12, 20, GROUND_ZOOM);
+	const route = planRoute(
+		{from, to},
+		{
+			zoom: [zoomFrom, bounded(props.zoom?.[1], 4, zoomFrom, 12)],
+			speed: bounded(props.speed, 0.5, 2, 1),
+			steps: Math.round(bounded(props.steps, 0, 5, 3)),
+			rotation: (bounded(props.rotation, -180, 180, 30) * Math.PI) / 180,
+			width,
+			height,
+		},
+	);
 	const defaults = worldJumpColors(style, environment);
 	const palette = defaults.map((color, index) => linearColor(props.colors?.[index], color));
 	const background = props.background ?? 'procedural';
@@ -382,6 +425,7 @@ function resolveWorld(props: ShaderProps, width: number, height: number): World 
 		: linearColor(background, '#101418');
 	const world = {
 		route,
+		terrainUnit: from.size,
 		digital: style === 'digital',
 		procedural,
 		palette,
@@ -407,8 +451,12 @@ function resolveWorld(props: ShaderProps, width: number, height: number): World 
 	};
 	return {
 		...world,
+		routeKey: JSON.stringify(route),
 		key: JSON.stringify([
-			world.route,
+			from.x,
+			from.y,
+			world.terrainUnit,
+			world.anchors,
 			world.digital,
 			world.procedural,
 			world.palette,
@@ -837,11 +885,10 @@ uniform vec4 plateTransform[${PLATE_SLOTS}];
 uniform vec4 plateInfo[${PLATE_SLOTS}];
 uniform int plateCount;
 uniform vec3 fallback;
-uniform sampler2D sceneA;
-uniform sampler2D sceneB;
-uniform vec4 sceneFrame[2];
-uniform vec4 sceneTurn[2];
-uniform vec4 sceneLook[2];
+uniform sampler2D scene;
+uniform float sceneMix;
+uniform vec4 sceneOpen;
+uniform vec4 sceneClose;
 uniform sampler2D noiseMap;
 uniform vec4 cameraOpen;
 uniform vec4 cameraMid;
@@ -868,9 +915,9 @@ out vec4 outputColor;
 float interleavedNoise(vec2 pixel) {
   return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
-vec4 cameraAt(float s) {
-  vec4 slope = cameraClose - cameraOpen;
-  vec4 curve = 2.0 * (cameraClose + cameraOpen - 2.0 * cameraMid);
+vec4 pathAt(vec4 open, vec4 close, float s) {
+  vec4 slope = close - open;
+  vec4 curve = 2.0 * (close + open - 2.0 * cameraMid);
   return cameraMid + s * slope + s * s * curve;
 }
 vec2 turn(vec2 point, float angle) {
@@ -886,48 +933,11 @@ vec4 plateTexel(int slot, vec2 uv, float lod) {
   if (slot == 4) return textureLod(plate4, uv, lod);
   return textureLod(plate5, uv, lod);
 }
-vec4 sceneTexel(int index, vec2 uv, float lod) {
-  return index == 0 ? textureLod(sceneA, uv, lod) : textureLod(sceneB, uv, lod);
-}
-void addScene(int index, vec2 ground, float scale, float spread, inout vec3 color, inout float remaining) {
-  vec4 state = sceneLook[index];
-  if (state.x <= 0.0 && state.z <= 0.0) return;
-  vec4 frame = sceneFrame[index];
-  vec4 rotation = sceneTurn[index];
-  vec2 offset = ground - frame.xy;
-  vec2 local = vec2(rotation.x * offset.x - rotation.y * offset.y, rotation.y * offset.x + rotation.x * offset.y);
-  vec2 uv = local * frame.zw + 0.5;
-  vec2 inside = (0.5 - abs(uv - 0.5)) / frame.zw;
-  float gap = min(inside.x, inside.y);
-  float shortSide = min(1.0 / frame.z, 1.0 / frame.w);
-  vec2 iso = local / shortSide;
-  float feather = state.y;
-  if (feather > 0.0) {
-    float ragged = textureLod(noiseMap, iso * 1.7 + vec2(rotation.w), 1.0).r - 0.5;
-    gap += ragged * feather * 1.1;
-  }
-  float lod = max(0.0, log2(scale * rotation.z) + spread);
-  if (gap > 0.0 && state.x > 0.0) {
-    float mask = feather > 0.0 ? smoothstep(0.0, feather, gap) : 1.0;
-    if (state.x < 1.0) {
-      float dissolve = 1.0 - state.x;
-      float erosion = gap / (0.5 * shortSide);
-      float grain = textureLod(noiseMap, iso * 0.85 + vec2(rotation.w * 2.0), 1.0).r - 0.5;
-      float threshold = dissolve * 1.45 - 0.05;
-      mask *= smoothstep(threshold - 0.1, threshold + 0.02, erosion + grain * 0.6 * smoothstep(0.0, 0.25, dissolve))
-        * smoothstep(0.0, 0.35, state.x);
-    }
-    vec4 texel = sceneTexel(index, uv, lod);
-    float weight = mask * texel.a;
-    color += remaining * weight * texel.rgb * texel.rgb;
-    remaining *= 1.0 - weight;
-  } else if (state.z > 0.0) {
-    float halo = state.z * exp(gap / max(state.w, 1e-3));
-    vec4 texel = sceneTexel(index, clamp(uv, 0.0, 1.0), max(lod, 6.0));
-    float weight = halo * texel.a;
-    color += remaining * weight * texel.rgb * texel.rgb;
-    remaining *= 1.0 - weight;
-  }
+vec4 sceneSample(vec2 pixel, float s, float lod) {
+  vec4 camera = pathAt(sceneOpen, sceneClose, s);
+  vec2 local = turn(turn(pixel, camera.w) * camera.z + camera.xy, -cameraMid.w);
+  vec4 texel = textureLod(scene, local / resolution + 0.5, lod);
+  return vec4(texel.rgb * texel.rgb * texel.a, texel.a);
 }
 void addPlate(int slot, vec2 ground, float scale, float spread, bool bloom, inout vec3 color, inout float remaining, inout vec3 glow) {
   vec4 transform = plateTransform[slot];
@@ -948,22 +958,14 @@ void addPlate(int slot, vec2 ground, float scale, float spread, bool bloom, inou
   color += remaining * weight * texel.rgb * texel.rgb;
   remaining *= 1.0 - weight;
 }
-vec3 sampleGround(vec2 ground, float scale, float spread, bool bloom, vec2 warp, out float sceneCover, inout vec3 glow) {
-  vec3 color = vec3(0.0);
-  float remaining = 1.0;
-  addScene(0, ground, scale, spread, color, remaining);
-  addScene(1, ground, scale, spread, color, remaining);
-  sceneCover = 1.0 - remaining;
-  if (remaining < 0.004) return color;
+vec3 sampleGround(vec2 ground, float scale, float spread, bool bloom, inout vec3 glow) {
   vec3 world = vec3(0.0);
   float open = 1.0;
-  vec2 shifted = ground + warp;
   for (int slot = 0; slot < plateCount; slot++) {
-    addPlate(slot, shifted, scale, spread, bloom, world, open, glow);
+    addPlate(slot, ground, scale, spread, bloom, world, open, glow);
     if (open < 0.004) break;
   }
-  world += fallback * open;
-  return color + world * remaining * worldMix;
+  return world + fallback * open;
 }
 float cloudShape(vec2 uv, float lod) {
   float broad = textureLod(noiseMap, uv, lod).r;
@@ -1000,7 +1002,8 @@ vec3 filmic(vec3 color) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 void main() {
-  vec2 pixel = (vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) - resolution * 0.5) * punch;
+  vec2 frame = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) - resolution * 0.5;
+  vec2 pixel = frame * punch;
   float jitter = interleavedNoise(gl_FragCoord.xy);
   float spread = sampleCount > 1 ? max(0.0, log2(max(1.0, stride)) * 0.5) : 0.0;
   vec2 screen = gl_FragCoord.xy / max(resolution.x, resolution.y);
@@ -1010,20 +1013,19 @@ void main() {
   vec3 total = vec3(0.0);
   vec3 weights = vec3(0.0);
   vec3 glow = vec3(0.0);
-  float cover = 0.0;
+  vec4 layer = vec4(0.0);
   vec4 sky = vec4(0.0);
   float skySamples = 0.0;
   int skyInterval = max(1, sampleCount / 6);
   for (int index = 0; index < sampleCount; index++) {
     float s = sampleCount > 1 ? (float(index) + jitter) / float(sampleCount) - 0.5 : 0.0;
-    vec4 camera = cameraAt(s);
+    vec4 camera = pathAt(cameraOpen, cameraClose, s);
     vec2 turned = turn(pixel, camera.w);
     vec2 ground = turned * camera.z + camera.xy;
     vec3 weight = vec3(1.0 - fringe * s, 1.0, 1.0 + fringe * s);
-    float hit;
-    total += sampleGround(ground, camera.z, spread, index == 0, warp * camera.z, hit, glow) * weight;
+    total += sampleGround(ground + warp * camera.z, camera.z, spread, index == 0, glow) * weight;
     weights += weight;
-    cover += hit;
+    if (sceneMix > 0.0) layer += sceneSample(frame, s, spread);
     if (index % skyInterval == 0 && cloudLayers.z + cloudLayers.w > 0.0) {
       vec2 high = cloudLayer(turned, camera, cloudHigh, cloudLayers.y, cloudLayers.w, 0.0);
       vec2 low = cloudLayer(turned, camera, cloudLow, cloudLayers.x, cloudLayers.z, 3.0);
@@ -1036,12 +1038,11 @@ void main() {
     }
   }
   vec3 color = total / max(weights, vec3(0.001));
-  float sceneCover = cover / float(sampleCount);
   vec2 centered = pixel / min(resolution.x, resolution.y);
   float radius = dot(centered, centered);
   if (skySamples > 0.0) {
     sky /= skySamples;
-    color *= 1.0 - sky.x * 0.5 * (1.0 - sceneCover);
+    color *= 1.0 - sky.x * 0.5;
     float clouds = clamp(sky.y, 0.0, 1.0);
     float light = sky.z / max(clouds, 0.001);
     vec3 cloud = mix(cloudShade, cloudLight, clamp(light, 0.0, 1.0));
@@ -1069,8 +1070,10 @@ void main() {
   }
   graded *= 1.0 - 0.5 * smoothstep(0.1, 1.1, radius) * (1.0 - audio.x * 0.3);
   color = mix(color, max(graded, 0.0), look);
-  float alpha = clamp(sceneCover + (1.0 - sceneCover) * worldMix, 0.0, 1.0);
-  vec3 encoded = sqrt(clamp(color / max(alpha, 0.001), 0.0, 1.0)) + (jitter - 0.5) / 255.0 * look;
+  layer *= sceneMix / float(sampleCount);
+  float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
+  vec3 blended = layer.rgb + color * worldMix * (1.0 - layer.a);
+  vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0)) + (jitter - 0.5) / 255.0 * look;
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
 }`;
 
@@ -1186,7 +1189,7 @@ type ShaderState = {
 	readonly buffer: WebGLBuffer;
 	readonly framebuffer: WebGLFramebuffer;
 	readonly noise: WebGLTexture;
-	readonly scenes: readonly [WebGLTexture, WebGLTexture];
+	readonly scene: WebGLTexture;
 	readonly cache: Map<string, CachedTexture>;
 	readonly maxSize: number;
 	plans: {key: string; plates: PlateSpec[]} | null;
@@ -1229,7 +1232,7 @@ function setup(canvas: OffscreenCanvas): ShaderState {
 		buffer,
 		framebuffer: gl.createFramebuffer(),
 		noise,
-		scenes: [linearTexture(gl, true, gl.CLAMP_TO_EDGE), linearTexture(gl, true, gl.CLAMP_TO_EDGE)],
+		scene: linearTexture(gl, true, gl.CLAMP_TO_EDGE),
 		cache: new Map(),
 		maxSize: Math.min(MAX_PLATE_SIZE, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number),
 		plans: null,
@@ -1260,18 +1263,19 @@ function generatePlate(state: ShaderState, world: World, plate: PlateSpec) {
 	gl.viewport(0, 0, plate.width, plate.height);
 	gl.useProgram(state.generator);
 	const {from} = world.route;
+	const unit = world.terrainUnit;
 	gl.uniform2f(
 		uniform('origin'),
-		(plate.bounds.minX - from.x) / from.size,
-		(plate.bounds.minY - from.y) / from.size,
+		(plate.bounds.minX - from.x) / unit,
+		(plate.bounds.minY - from.y) / unit,
 	);
 	gl.uniform2f(
 		uniform('span'),
-		(plate.bounds.maxX - plate.bounds.minX) / from.size,
-		(plate.bounds.maxY - plate.bounds.minY) / from.size,
+		(plate.bounds.maxX - plate.bounds.minX) / unit,
+		(plate.bounds.maxY - plate.bounds.minY) / unit,
 	);
 	gl.uniform2f(uniform('size'), plate.width, plate.height);
-	gl.uniform1f(uniform('texel'), (plate.bounds.maxX - plate.bounds.minX) / plate.width / from.size);
+	gl.uniform1f(uniform('texel'), (plate.bounds.maxX - plate.bounds.minX) / plate.width / unit);
 	gl.uniform2f(uniform('seedOffset'), ...world.seedOffset);
 	gl.uniform4f(uniform('shape'), ...world.shape);
 	gl.uniform4f(uniform('land'), world.land[0], world.land[1], world.land[2], world.land[3]);
@@ -1319,10 +1323,10 @@ function plateTexture(state: ShaderState, world: World, plate: AnyPlate) {
 	return plate.kind === 'image' ? imageTexture(state, plate) : generatePlate(state, world, plate);
 }
 
-function uploadScene(state: ShaderState, index: 0 | 1, image: OffscreenCanvas) {
+function uploadScene(state: ShaderState, image: OffscreenCanvas) {
 	const {gl} = state;
-	gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS + index);
-	gl.bindTexture(gl.TEXTURE_2D, state.scenes[index]);
+	gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS);
+	gl.bindTexture(gl.TEXTURE_2D, state.scene);
 	gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 	gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
 	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -1344,16 +1348,6 @@ function screenTravel(open: readonly number[], close: readonly number[], route: 
 	const zoom = Math.abs(close[2] - open[2]) * corner;
 	const turn = Math.abs(close[3] - open[3]) * corner;
 	return pan + zoom + turn;
-}
-
-function sceneLook(level: number, endLevel: number) {
-	const lift = Math.max(0, level - endLevel);
-	const opacity = 1 - smooth(0.5, 1.55, lift);
-	return {
-		opacity,
-		feather: Math.min(0.2, lift * 0.3),
-		halo: 0.45 * opacity * smooth(0, 0.35, lift),
-	};
 }
 
 function cloudTransform(middle: Camera, tile: number, seed: number) {
@@ -1384,20 +1378,28 @@ function drawWorld(
 			? 0
 			: clamp01(time * frames * frameLength);
 	const ends = Math.min(progress, 1 - progress);
-	const look = smooth(0, 0.06, ends) * world.grade;
+	const look = smooth(0, route.jumpShare * 0.3, ends) * world.grade;
 	const envelope = smooth(0, 0.12, ends);
-	const shutter = world.motionBlur * frameLength * smooth(0, 0.04, ends);
+	const shutter = world.motionBlur * frameLength * smooth(0, route.jumpShare * 0.4, ends);
 	const middle = cameraAt(route, progress);
 	const openCamera = cameraAt(route, progress - shutter / 2);
 	const closeCamera = cameraAt(route, progress + shutter / 2);
 	const open = relativeCamera(openCamera, middle);
 	const close = relativeCamera(closeCamera, middle);
-	const travel = screenTravel(open, close, route);
+	const sceneMix = sceneCoverAt(route, progress);
+	const sceneShutter = shutter * SCENE_BLUR_GAIN;
+	const sceneOpen = relativeCamera(cameraAt(route, progress - sceneShutter / 2), middle);
+	const sceneClose = relativeCamera(cameraAt(route, progress + sceneShutter / 2), middle);
+	const travel = Math.max(
+		screenTravel(open, close, route),
+		sceneMix > 0 ? screenTravel(sceneOpen, sceneClose, route) : 0,
+	);
 	const samples = Math.round(bounded(Math.ceil(travel / 3.5), 1, MAX_SAMPLES, 1));
 
-	if (!state.plans || state.plans.key !== world.key)
+	const planKey = `${world.key}|${world.routeKey}`;
+	if (!state.plans || state.plans.key !== planKey)
 		state.plans = {
-			key: world.key,
+			key: planKey,
 			plates: world.procedural ? planPlates(route, state.maxSize) : [],
 		};
 	const images = world.images.flatMap((image, order): ImagePlate[] => {
@@ -1426,18 +1428,6 @@ function drawWorld(
 			plates.map((plate) => (plate.kind === 'image' ? plate.key : `${world.key}|${plate.key}`)),
 		),
 	);
-
-	const exiting = sceneLook(middle.level, route.fromLevel);
-	const entering = sceneLook(middle.level, route.toLevel);
-	const scenes = [
-		{image: params.nextImage, view: route.from, bearing: 0, look: progress < 0.5 ? exiting : null},
-		{
-			image: params.prevImage,
-			view: route.to,
-			bearing: route.rotation,
-			look: progress >= 0.5 ? entering : null,
-		},
-	] as const;
 
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	gl.viewport(0, 0, width, height);
@@ -1473,47 +1463,20 @@ function drawWorld(
 	gl.uniform1i(uniform('plateCount'), plates.length);
 	gl.uniform3f(uniform('fallback'), ...world.fallback);
 
-	scenes.forEach((scene, index) => {
-		const visible =
-			scene.look && scene.image && (scene.look.opacity > 0 || scene.look.halo > 0)
-				? scene.look
-				: null;
-		if (visible && scene.image) uploadScene(state, index as 0 | 1, scene.image);
-		else {
-			gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS + index);
-			gl.bindTexture(gl.TEXTURE_2D, state.scenes[index]);
-		}
-		gl.uniform1i(uniform(index === 0 ? 'sceneA' : 'sceneB'), PLATE_SLOTS + index);
-		const sceneScale = scene.view.size / Math.min(width, height);
-		const sceneWidth = width * sceneScale;
-		const sceneHeight = height * sceneScale;
-		gl.uniform4f(
-			uniform(`sceneFrame[${index}]`),
-			(scene.view.x - middle.x) / middle.scale,
-			(scene.view.y - middle.y) / middle.scale,
-			middle.scale / sceneWidth,
-			middle.scale / sceneHeight,
-		);
-		gl.uniform4f(
-			uniform(`sceneTurn[${index}]`),
-			Math.cos(-scene.bearing),
-			Math.sin(-scene.bearing),
-			middle.scale / sceneScale,
-			index * 0.37,
-		);
-		const short = Math.min(sceneWidth, sceneHeight) / middle.scale;
-		gl.uniform4f(
-			uniform(`sceneLook[${index}]`),
-			visible ? visible.opacity : 0,
-			visible ? visible.feather * short : 0,
-			visible ? visible.halo : 0,
-			short * 0.1,
-		);
-	});
+	const scene = progress < 0.5 ? params.nextImage : params.prevImage;
+	if (sceneMix > 0 && scene) uploadScene(state, scene);
+	else {
+		gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS);
+		gl.bindTexture(gl.TEXTURE_2D, state.scene);
+	}
+	gl.uniform1i(uniform('scene'), PLATE_SLOTS);
+	gl.uniform1f(uniform('sceneMix'), scene ? sceneMix : 0);
+	gl.uniform4f(uniform('sceneOpen'), ...sceneOpen);
+	gl.uniform4f(uniform('sceneClose'), ...sceneClose);
 
-	gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS + 2);
+	gl.activeTexture(gl.TEXTURE0 + PLATE_SLOTS + 1);
 	gl.bindTexture(gl.TEXTURE_2D, state.noise);
-	gl.uniform1i(uniform('noiseMap'), PLATE_SLOTS + 2);
+	gl.uniform1i(uniform('noiseMap'), PLATE_SLOTS + 1);
 
 	const [low, mid, high] = passedProps.bands;
 	const drive = world.reactivity * envelope;
@@ -1590,7 +1553,7 @@ function worldJumpShader(canvas: OffscreenCanvas) {
 			for (const entry of state.cache.values()) gl.deleteTexture(entry.texture);
 			state.cache.clear();
 			gl.deleteTexture(state.noise);
-			state.scenes.forEach((texture) => gl.deleteTexture(texture));
+			gl.deleteTexture(state.scene);
 			gl.deleteFramebuffer(state.framebuffer);
 			gl.deleteBuffer(state.buffer);
 			gl.deleteVertexArray(state.vao);

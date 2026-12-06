@@ -25,8 +25,10 @@ export const DEFAULT_SETTINGS: Settings = {
 	haze: 0.5,
 	grade: 0.8,
 	seconds: 4,
+	speed: 1,
+	zoomFrom: 16,
+	zoomTill: 12,
 	distance: 8,
-	climb: 4,
 	steps: 3,
 	rotation: 30,
 	motionBlur: 0.75,
@@ -97,9 +99,11 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 		]),
 	],
 	camera: [
-		range('seconds', 'Length in seconds', 2, 6, 0.5),
+		range('seconds', 'Duration in seconds', 2, 8, 0.5),
+		range('speed', 'Speed', 0.5, 2, 0.1),
+		range('zoomFrom', 'Zoom from', 13, 19, 0.5),
+		range('zoomTill', 'Zoom till', 6, 14, 0.5),
 		range('distance', 'Distance', 2, 30, 1),
-		range('climb', 'Climb', 2, 7, 0.5),
 		range('steps', 'Zoom steps', 0, 5, 1),
 		range('rotation', 'Rotation', -180, 180, 5),
 		range('motionBlur', 'Motion blur', 0, 1, 0.05),
@@ -127,7 +131,7 @@ const OPTION_KEYS = [
 	'clouds',
 	'haze',
 	'distance',
-	'climb',
+	'speed',
 	'steps',
 	'rotation',
 	'motionBlur',
@@ -146,6 +150,13 @@ function options(
 	const result: Option[] = OPTION_KEYS.filter((key) => settings[key] !== DEFAULT_SETTINGS[key]).map(
 		(key) => ({key, value: settings[key], code: literal(settings[key]!)}),
 	);
+	if (
+		settings.zoomFrom !== DEFAULT_SETTINGS.zoomFrom ||
+		settings.zoomTill !== DEFAULT_SETTINGS.zoomTill
+	) {
+		const zoom = [Number(settings.zoomFrom), Number(settings.zoomTill)];
+		result.push({key: 'zoom', value: zoom, code: `[${zoom.join(', ')}]`});
+	}
 	if (COLOR_KEYS.some((key) => settings[key] !== undefined)) {
 		const colors = COLOR_KEYS.map((key, index) => String(settings[key] ?? defaultColors[index]));
 		result.push({key: 'colors', value: colors, code: `[${colors.map(literal).join(', ')}]`});
