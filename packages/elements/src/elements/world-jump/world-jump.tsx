@@ -52,6 +52,8 @@ export type WorldJumpProps = {
 	readonly rotation?: number;
 	readonly motionBlur?: number;
 	readonly grade?: number;
+	readonly tint?: number;
+	readonly tintColor?: string;
 	readonly audio?: string;
 	readonly audioOffsetInSeconds?: number;
 	readonly reactivity?: number;
@@ -64,10 +66,10 @@ type ShaderProps = WorldJumpProps & {
 };
 
 const satellitePalettes = {
-	coast: ['#123f57', '#55703a', '#7d7466', '#a8a299'],
-	islands: ['#0a5674', '#3b7431', '#c2ab80', '#cfc5b3'],
-	mountains: ['#1b4152', '#465f31', '#837a6d', '#a09a91'],
-	city: ['#1d3d4d', '#4f673a', '#8f8576', '#a39f98'],
+	coast: ['#1d7f73', '#56704a', '#c2baa8', '#c6c7c1'],
+	islands: ['#1696a0', '#4f7a45', '#d8cfb8', '#cfcdc4'],
+	mountains: ['#1f5f6e', '#4a5f3d', '#8d8577', '#b8b4aa'],
+	city: ['#1f6f72', '#53684a', '#b3ab9a', '#c0c0ba'],
 } as const;
 const digitalPalette = ['#07040f', '#ff2d87', '#22d3ee', '#7c3aed'] as const;
 
@@ -89,6 +91,8 @@ const environments = {
 
 const HANDOFF_SECONDS = 0.4;
 const HANDOFF_MAX_SHARE = 0.3;
+const TINT = 0.5;
+const TINT_COLOR = '#ff8a3d';
 const RISE_END = 0.36;
 const TRAVEL_END = 0.64;
 const TRAVEL_HALF = 0.16;
@@ -239,6 +243,12 @@ function sceneCoverAt(route: Route, progress: number) {
 	const share = route.jumpShare;
 	if (t < 0.5) return 1 - smooth(0.22, 0.7, liftEase(clamp01(t / share)));
 	return smooth(0.3, 0.78, liftEase(clamp01((t - 1 + share) / share)));
+}
+
+function tintAt(route: Route, progress: number) {
+	const ends = Math.min(clamp01(progress), 1 - clamp01(progress));
+	const share = route.jumpShare;
+	return smooth(0, share, ends) * (1 - smooth(share, share * 2.5, ends));
 }
 
 function footprint(camera: Camera, width: number, height: number, scale = camera.scale): Bounds {
@@ -403,11 +413,15 @@ type World = {
 	readonly shape: readonly [number, number, number, number];
 	readonly land: readonly number[];
 	readonly anchors: readonly [number, number, number, number];
+	readonly seaward: readonly [number, number, number, number];
+	readonly harbor: number;
 	readonly images: readonly WorldJumpImage[];
 	readonly clouds: number;
 	readonly haze: number;
 	readonly motionBlur: number;
 	readonly grade: number;
+	readonly tint: number;
+	readonly tintColor: readonly [number, number, number];
 	readonly reactivity: number;
 };
 
@@ -431,6 +445,9 @@ function resolveWorld(
 		? inscribedView(images[images.length - 1], aspect)
 		: {x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, size: 1};
 	const to = validView(props.to) ?? fallbackTo;
+	const heading = Math.atan2(to.y - from.y, to.x - from.x);
+	const seaA = heading + Math.PI + (random(`world-jump-${seed}-sea-a`) - 0.5) * 1.8;
+	const seaB = heading + (random(`world-jump-${seed}-sea-b`) - 0.5) * 1.8;
 	const zoomFrom = bounded(props.zoom?.[0], 12, 20, GROUND_ZOOM);
 	const route = planRoute(
 		{from, to},
@@ -481,11 +498,15 @@ function resolveWorld(
 		] as const,
 		land: environments[environment],
 		anchors: [0, 0, (to.x - from.x) / from.size, (to.y - from.y) / from.size] as const,
+		seaward: [Math.cos(seaA), Math.sin(seaA), Math.cos(seaB), Math.sin(seaB)] as const,
+		harbor: style === 'satellite' && environment !== 'mountains' ? 1 : 0,
 		images,
 		clouds: bounded(props.clouds, 0, 1, 0.5),
 		haze: bounded(props.haze, 0, 1, 0.5),
 		motionBlur: bounded(props.motionBlur, 0, 2, 0.75),
 		grade: bounded(props.grade, 0, 1, 0.8),
+		tint: bounded(props.tint, 0, 1, TINT),
+		tintColor: linearColor(props.tintColor, TINT_COLOR),
 		reactivity: bounded(props.reactivity, 0, 3, 1),
 	};
 	return {
@@ -572,6 +593,8 @@ uniform vec2 seedOffset;
 uniform vec4 shape;
 uniform vec4 land;
 uniform vec4 anchors;
+uniform vec4 seaward;
+uniform float harbor;
 uniform int digital;
 uniform vec3 palette[4];
 out vec4 outputColor;
@@ -608,33 +631,33 @@ float fbm(vec2 p, float frequency, float count) {
   float amplitude = 0.5;
   float total = 0.0;
   vec2 q = p * frequency;
-  for (int i = 0; i < 9; i++) {
+  int layers = int(ceil(clamp(count, 0.0, 9.0)));
+  for (int i = 0; i < layers; i++) {
     float weight = clamp(count - float(i), 0.0, 1.0);
-    sum += amplitude * (weight > 0.0 ? mix(0.5, noise(q), weight) : 0.5);
+    sum += amplitude * mix(0.5, noise(q), weight);
     total += amplitude;
     q = mat2(0.8, -0.6, 0.6, 0.8) * q * 2.03 + vec2(17.1, 9.7);
     amplitude *= 0.5;
   }
-  return sum / total;
+  float rest = 2.0 * amplitude * (1.0 - exp2(float(layers) - 9.0));
+  return (sum + 0.5 * rest) / (total + rest);
 }
 float ridged(vec2 p, float frequency, float count) {
   float sum = 0.0;
   float amplitude = 0.5;
   float total = 0.0;
   vec2 q = p * frequency;
-  for (int i = 0; i < 8; i++) {
+  int layers = int(ceil(clamp(count, 0.0, 8.0)));
+  for (int i = 0; i < layers; i++) {
     float weight = clamp(count - float(i), 0.0, 1.0);
-    float ridge = 0.42;
-    if (weight > 0.0) {
-      float n = 1.0 - abs(noise(q) * 2.0 - 1.0);
-      ridge = mix(0.42, n * n, weight);
-    }
-    sum += amplitude * ridge;
+    float n = 1.0 - abs(noise(q) * 2.0 - 1.0);
+    sum += amplitude * mix(0.42, n * n, weight);
     total += amplitude;
     q = mat2(0.8, -0.6, 0.6, 0.8) * q * 2.07 + vec2(3.7, 11.3);
     amplitude *= 0.5;
   }
-  return sum / total;
+  float rest = 2.0 * amplitude * (1.0 - exp2(float(layers) - 8.0));
+  return (sum + 0.42 * rest) / (total + rest);
 }
 float fine(vec2 p, float frequency) {
   float visible = clamp(0.5 / (texel * frequency) - 0.5, 0.0, 1.0);
@@ -652,6 +675,21 @@ vec3 relief(vec2 p, float shift) {
   float continent = fbm(q + warp * 16.0, 0.05, max(1.0, octaves(0.05) - shift));
   float home = near(p, 2.8);
   continent = mix(continent, max(continent, land.x + 0.07), home);
+  if (harbor > 0.0) {
+    vec2 a = p - anchors.xy;
+    vec2 b = p - anchors.zw;
+    float acrossA = dot(a, seaward.xy);
+    float acrossB = dot(b, seaward.zw);
+    float alongA = dot(a, vec2(-seaward.y, seaward.x));
+    float alongB = dot(b, vec2(-seaward.w, seaward.z));
+    float wa = exp(-alongA * alongA / 7.0 - acrossA * acrossA / (acrossA > 0.0 ? 40.0 : 3.0));
+    float wb = exp(-alongB * alongB / 7.0 - acrossB * acrossB / (acrossB > 0.0 ? 40.0 : 3.0));
+    float shoreA = clamp((0.42 - acrossA) * 0.08, -0.14, 0.1);
+    float shoreB = clamp((0.42 - acrossB) * 0.08, -0.14, 0.1);
+    float wiggle = (fbm(q + vec2(9.1, 3.3), 1.6, max(1.0, octaves(1.6) - shift)) - 0.5) * 0.05;
+    float waterfront = land.x + (wa * shoreA + wb * shoreB) / max(wa + wb, 1e-4) + wiggle;
+    continent = mix(continent, waterfront, harbor * clamp(max(wa, wb) * 1.3, 0.0, 1.0));
+  }
   float inland = smoothstep(land.x + 0.03, land.x + 0.2, continent);
   float rock = inland * land.y * (1.0 - home * 0.92);
   float ridges = ridged(q + warp * 5.0, 0.2, max(1.0, octaves(0.2) - shift));
@@ -731,48 +769,356 @@ Lot cityAt(vec2 p) {
   return lot;
 }
 
-vec3 roofColor(Lot lot) {
-  float pick = lot.kind == 0.0 ? lot.seed * 0.55 + 0.45 : lot.kind == 2.0 ? lot.seed * 0.6 + 0.25 : lot.seed * 0.7;
-  if (lot.kind == 0.0 && lot.seed < 0.45) pick = 0.58;
-  vec3 color = pick < 0.34 ? vec3(0.3, 0.3, 0.29)
-    : pick < 0.54 ? vec3(0.16, 0.165, 0.17)
-    : pick < 0.62 ? vec3(0.34, 0.17, 0.11)
-    : pick < 0.86 ? vec3(0.55, 0.54, 0.51)
-    : palette[3];
-  float parapet = 1.0 - smoothstep(0.0012, 0.0012 + texel, lot.edge);
-  color *= 1.0 - parapet * 0.35;
-  float units = step(0.86, hash12(floor(lot.local * 9.0) + lot.seed * 91.0)) * step(0.004, lot.edge);
-  return mix(color, vec3(0.62, 0.62, 0.6), units * clamp(0.003 / texel - 0.5, 0.0, 1.0) * 0.6);
+const vec3 SHADE = vec3(0.38, 0.5, 0.66);
+const float SHADOW_LENGTH = 0.85;
+const float DISTRICT_SIZE = 0.85;
+const float WALK = 0.0016;
+const float ARTERIAL = 0.0075;
+
+vec3 tone(vec3 color) {
+  return color * color;
+}
+float box(float gap, float halfWidth) {
+  float reach = 0.5 * texel;
+  return max(0.0, min(gap + reach, halfWidth) - max(gap - reach, -halfWidth)) / texel;
+}
+float band(float gap, float halfWidth, float period) {
+  return mix(box(gap, halfWidth), min(1.0, 2.0 * halfWidth / period), smoothstep(0.3, 0.8, texel / period));
+}
+float fill(float inside) {
+  return clamp(inside / texel + 0.5, 0.0, 1.0);
+}
+float resolved(float size, float low, float high) {
+  return smoothstep(low, high, size / texel);
+}
+float grain(vec2 p, float frequency) {
+  float visible = clamp(0.9 / (texel * frequency) - 0.5, 0.0, 1.0);
+  return visible > 0.0 ? (noise(p * frequency) - 0.5) * visible : 0.0;
+}
+float speckle(vec2 p) {
+  return grain(p, 230.0) * 0.5 + grain(p, 800.0) * 0.4 + grain(p, 2600.0) * 0.35 + grain(p, 7600.0) * 0.3;
 }
 
-float shadowAt(vec2 p) {
+struct District {
+  vec2 cell;
+  float border;
+  float angle;
+  float kind;
+  vec2 block;
+  float street;
+  float avenue;
+  float trees;
+};
+
+vec2 districtPoint(vec2 cell) {
+  return cell + 0.15 + 0.7 * hash22(cell + seedOffset * 0.13);
+}
+
+float cityCore(vec2 p) {
+  vec2 q = p * shape.x + seedOffset + 53.1;
+  return smoothstep(0.52, 0.66, fbm(q, 0.35, 3.0)) + near(p, 0.75) * (0.3 + 0.6 * (land.z + harbor * 0.15));
+}
+
+District districtAt(vec2 p) {
+  vec2 q = p / DISTRICT_SIZE;
+  vec2 base = floor(q);
+  float best = 1e9;
+  vec2 nearest = vec2(0.0);
+  vec2 owner = base;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = base + vec2(float(x), float(y));
+      vec2 offset = districtPoint(cell) - q;
+      float gapSq = dot(offset, offset);
+      if (gapSq < best) {
+        best = gapSq;
+        nearest = offset;
+        owner = cell;
+      }
+    }
+  }
+  float border = 1e9;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 offset = districtPoint(base + vec2(float(x), float(y))) - q;
+      vec2 between = offset - nearest;
+      if (dot(between, between) > 1e-6) border = min(border, dot(0.5 * (offset + nearest), normalize(between)));
+    }
+  }
+  District d;
+  d.cell = owner;
+  d.border = border * DISTRICT_SIZE;
+  vec2 h = hash22(owner * 1.37 + seedOffset * 0.71);
+  float core = cityCore(districtPoint(owner) * DISTRICT_SIZE);
+  float heading = fract(seedOffset.y * 0.0137) * 1.5708;
+  d.angle = heading + (h.x < 0.65 ? 0.0 : (h.x - 0.82) * 1.4);
+  d.kind = core > 0.72 ? 2.0 : core > 0.4 ? (h.y < 0.22 ? 3.0 : 1.0) : (h.y < 0.07 ? 3.0 : 0.0);
+  float stretch = mix(0.88, 1.15, fract(h.y * 7.7));
+  if (d.kind == 0.0) {
+    d.block = vec2(0.105, 0.046) * stretch;
+    d.street = 0.0032;
+    d.avenue = 0.0055;
+    d.trees = 0.42;
+  } else if (d.kind == 1.0) {
+    d.block = vec2(0.078, 0.056) * stretch;
+    d.street = 0.0038;
+    d.avenue = 0.006;
+    d.trees = 0.24;
+  } else if (d.kind == 2.0) {
+    d.block = vec2(0.06, 0.052) * stretch;
+    d.street = 0.0042;
+    d.avenue = 0.0065;
+    d.trees = 0.14;
+  } else {
+    d.block = vec2(0.15, 0.095) * stretch;
+    d.street = 0.0045;
+    d.avenue = 0.0065;
+    d.trees = 0.06;
+  }
+  return d;
+}
+
+struct Site {
+  float road;
+  float wide;
+  float walk;
+  float curbGap;
+  float present;
+  float green;
+  float building;
+  float built;
+  float height;
+  float seed;
+  float lotSeed;
+  vec2 lotOrigin;
+  vec4 partA;
+  vec4 partB;
+  vec2 heights;
+  vec2 roofUv;
+  vec2 roofSize;
+  float roofInside;
+  float outside;
+  float pool;
+  float parking;
+  vec2 parkingPosition;
+  float lotDetail;
+};
+
+Site siteAt(vec2 p, District d, float urban) {
+  Site s;
+  vec2 local = turn(p, -d.angle) + d.cell * 0.37;
+  vec2 cellPosition = local / d.block;
+  vec2 id = floor(cellPosition);
+  vec2 blockPosition = (cellPosition - id) * d.block;
+  float left = mod(id.x, 4.0) < 0.5 ? d.avenue : d.street;
+  float right = mod(id.x + 1.0, 4.0) < 0.5 ? d.avenue : d.street;
+  float top = mod(id.y, 3.0) < 0.5 ? d.avenue : d.street;
+  float bottom = mod(id.y + 1.0, 3.0) < 0.5 ? d.avenue : d.street;
+  float gapX = min(blockPosition.x, d.block.x - blockPosition.x);
+  float gapY = min(blockPosition.y, d.block.y - blockPosition.y);
+  float halfX = blockPosition.x < d.block.x * 0.5 ? left : right;
+  float halfY = blockPosition.y < d.block.y * 0.5 ? top : bottom;
+  float roadX = band(gapX, halfX, d.block.x);
+  float roadY = band(gapY, halfY, d.block.y);
+  float arterial = band(d.border, ARTERIAL, DISTRICT_SIZE);
+  s.road = max(max(roadX, roadY), arterial);
+  s.wide = max(max(halfX > d.street ? roadX : 0.0, halfY > d.street ? roadY : 0.0), arterial);
+  s.walk = max(max(band(gapX, halfX + WALK, d.block.x), band(gapY, halfY + WALK, d.block.y)), band(d.border, ARTERIAL + WALK, DISTRICT_SIZE));
+  s.walk = max(s.walk - s.road, 0.0);
+  s.curbGap = min(min(gapX - halfX, gapY - halfY), d.border - ARTERIAL);
+  vec2 innerMin = vec2(left, top) + WALK;
+  vec2 innerSize = max(d.block - innerMin - vec2(right, bottom) - WALK, vec2(0.002));
+  vec2 inner = blockPosition - innerMin;
+  vec2 bh = hash22(id + d.cell * 31.7 + seedOffset);
+  s.present = step(bh.y, urban * 1.7 - 0.35) * step(ARTERIAL + WALK, d.border);
+  s.green = step(hash12(floor(id / vec2(2.0, 3.0)) + d.cell * 5.1 + seedOffset), d.kind == 2.0 ? 0.06 : d.kind == 3.0 ? 0.02 : 0.035);
+  float kind = d.kind;
+  float use = fract(bh.x * 13.7 + bh.y * 5.3);
+  float openBlock = kind == 1.0 ? step(use, 0.12) : kind == 2.0 ? step(use, 0.14) : kind == 3.0 ? step(use, 0.1) : 0.0;
+  float lowBlock = kind == 2.0 ? step(0.14, use) * step(use, 0.4) : 0.0;
+  float bigBlock = kind == 1.0 ? step(0.12, use) * step(use, 0.22) : 0.0;
+  float row = step(0.5, inner.y / innerSize.y);
+  float rowHash = fract(bh.x * 3.7 + row * 0.53);
+  vec2 count = kind == 0.0 ? vec2(max(1.0, floor(innerSize.x / mix(0.0085, 0.0125, rowHash))), 2.0)
+    : bigBlock > 0.5 ? vec2(1.0)
+    : kind == 1.0 ? vec2(2.0 + floor(rowHash * 4.0), 2.0)
+    : kind == 2.0 ? vec2(1.0 + floor(bh.x * 2.0), 1.0 + floor(fract(bh.x * 5.3) * 2.0))
+    : vec2(1.0 + floor(bh.x * 2.0), 1.0 + floor(fract(bh.x * 5.3) * 1.6));
+  vec2 lotPosition = clamp(inner / innerSize, 0.0, 0.9999) * count;
+  vec2 lotId = floor(lotPosition);
+  vec2 lotSize = innerSize / count;
+  vec2 lp = (lotPosition - lotId) * lotSize;
+  vec2 lh = hash22(lotId + id * 13.1 + d.cell * 7.3 + seedOffset);
+  float pick = hash12(lotId * 3.7 + id * 1.3 + d.cell + seedOffset);
+  vec4 margin;
+  if (kind == 0.0) {
+    float side = mix(0.0006, 0.0018, lh.x);
+    float front = mix(0.002, 0.0042, lh.y);
+    float back = max(lotSize.y * mix(0.12, 0.34, pick), 0.0028);
+    margin = lotId.y < 0.5 ? vec4(side, front, side, back) : vec4(side, back, side, front);
+  } else if (kind == 1.0) {
+    margin = vec4(mix(0.0004, 0.0022, lh.x), mix(0.0006, 0.0028, lh.y), mix(0.0004, 0.0022, pick), mix(0.0006, 0.0028, fract(pick * 7.1)));
+  } else if (kind == 2.0) {
+    margin = vec4(mix(0.001, 0.0045, lh.x), mix(0.001, 0.0045, lh.y), mix(0.001, 0.0045, pick), mix(0.001, 0.0045, fract(pick * 7.1)));
+  } else {
+    margin = vec4(mix(0.002, 0.007, lh.x), mix(0.002, 0.007, lh.y), mix(0.002, 0.007, pick), mix(0.002, 0.007, fract(pick * 7.1)));
+  }
+  vec2 roofMin = margin.xy;
+  vec2 roofMax = max(lotSize - margin.zw, roofMin + 0.0005);
+  float rise = fract(lh.y * 7.31 + lh.x * 3.1);
+  float towerLot = step(fract(pick * 23.1), 0.62);
+  float heightA = kind == 0.0 ? mix(0.0032, 0.0058, rise)
+    : kind == 1.0 || lowBlock > 0.5 ? mix(0.006, 0.028, rise * rise)
+    : kind == 2.0 ? (towerLot > 0.5 ? mix(0.025, 0.13, pow(rise, 2.0)) : mix(0.008, 0.024, rise))
+    : mix(0.005, 0.011, rise);
+  vec4 partA = vec4(roofMin, roofMax);
+  vec4 partB = vec4(0.0);
+  float heightB = 0.0;
+  float form = fract(pick * 41.3);
+  if (kind == 2.0 && lowBlock < 0.5 && towerLot > 0.5 && form < 0.7) {
+    vec2 inset = vec2(mix(0.002, 0.008, fract(form * 7.0)), mix(0.002, 0.008, fract(form * 13.0)));
+    vec4 tower = vec4(roofMin + inset, roofMax - inset.yx);
+    if (min(tower.z - tower.x, tower.w - tower.y) > 0.01) {
+      partB = partA;
+      heightB = mix(0.007, 0.016, fract(form * 3.3));
+      partA = tower;
+    }
+  } else if ((kind == 1.0 || kind == 3.0) && form < 0.45) {
+    float depth = (roofMax.y - roofMin.y) * mix(0.35, 0.55, fract(form * 5.7));
+    partB = form < 0.22
+      ? vec4(min(0.0008, roofMin.x), roofMin.y, max(lotSize.x - 0.0008, roofMax.x), roofMin.y + depth)
+      : vec4(min(0.0008, roofMin.x), roofMax.y - depth, max(lotSize.x - 0.0008, roofMax.x), roofMax.y);
+    heightB = heightA * mix(0.45, 0.9, fract(form * 9.1));
+  }
+  float insideA = min(min(lp.x - partA.x, partA.z - lp.x), min(lp.y - partA.y, partA.w - lp.y));
+  float insideB = heightB > 0.0 ? min(min(lp.x - partB.x, partB.z - lp.x), min(lp.y - partB.y, partB.w - lp.y)) : -1.0;
+  bool useA = insideA >= 0.0 || insideB < insideA;
+  vec4 part = useA ? partA : partB;
+  s.roofSize = part.zw - part.xy;
+  s.roofUv = (lp - part.xy) / s.roofSize;
+  float inside = max(insideA, insideB);
+  s.roofInside = useA ? insideA : insideB;
+  s.outside = max(-inside, 0.0);
+  float empty = kind == 0.0 ? 0.0 : kind == 1.0 ? 0.12 : kind == 2.0 ? 0.12 : 0.08;
+  s.parking = max(step(pick, empty), openBlock * step(0.3, fract(use * 7.7))) * s.present * (1.0 - s.green);
+  s.green = max(s.green, openBlock * (1.0 - step(0.3, fract(use * 7.7))) * s.present);
+  s.built = s.present * (1.0 - s.parking) * (1.0 - s.green) * step(0.03, lh.y);
+  s.lotDetail = resolved(min(lotSize.x, lotSize.y), 0.8, 2.2);
+  vec2 sizeA = partA.zw - partA.xy;
+  vec2 sizeB = partB.zw - partB.xy;
+  float meanFill = max(sizeA.x * sizeA.y, sizeB.x * sizeB.y) / (lotSize.x * lotSize.y);
+  s.building = mix(meanFill, fill(inside), s.lotDetail) * s.built * (1.0 - s.road) * (1.0 - s.walk);
+  s.height = useA ? heightA : heightB;
+  s.heights = vec2(heightA, heightB) * s.built;
+  s.partA = partA;
+  s.partB = partB;
+  s.lotOrigin = id * d.block + innerMin + lotId * lotSize;
+  s.lotSeed = fract(lh.x * 11.7 + lh.y * 3.1);
+  s.seed = fract(s.lotSeed + (useA ? 0.0 : 0.37));
+  vec2 poolCenter = vec2(lotSize.x * mix(0.35, 0.65, fract(pick * 3.1)), lotId.y < 0.5 ? lotSize.y - margin.w * 0.5 : margin.y * 0.5);
+  vec2 poolGap = vec2(0.0022, 0.0013) * mix(0.8, 1.25, fract(pick * 5.9)) - abs(lp - poolCenter);
+  s.pool = kind == 0.0 ? fill(min(poolGap.x, poolGap.y)) * step(fract(pick * 17.3), 0.4) * s.built * s.lotDetail : 0.0;
+  s.parkingPosition = lp;
+  return s;
+}
+
+const vec2 LEAN = vec2(-0.3, 0.24);
+
+vec3 slab(vec2 origin, vec2 travel, vec4 rect) {
+  vec2 safe = vec2(abs(travel.x) < 1e-6 ? 1e-6 : travel.x, abs(travel.y) < 1e-6 ? 1e-6 : travel.y);
+  vec2 t0 = (rect.xy - origin) / safe;
+  vec2 t1 = (rect.zw - origin) / safe;
+  vec2 low = min(t0, t1);
+  vec2 high = max(t0, t1);
+  return vec3(max(low.x, low.y), min(high.x, high.y), high.x < high.y ? 0.0 : 1.0);
+}
+
+float buildingShadow(vec2 p, District d, float urban, float ownHeight) {
+  vec2 toward = normalize(SUN);
+  vec2 travel = turn(toward, -d.angle);
+  vec2 local = turn(p, -d.angle) + d.cell * 0.37;
+  float reach = (d.kind == 2.0 ? 0.13 : d.kind == 1.0 ? 0.028 : 0.011) * SHADOW_LENGTH;
+  int taps = d.kind == 2.0 ? 10 : d.kind == 1.0 ? 5 : 3;
+  float stride = reach / float(taps);
   float shade = 0.0;
-  for (int i = 1; i <= 3; i++) {
-    float reach = float(i) * 0.0055;
-    Lot other = cityAt(p + SUN * reach);
-    shade = max(shade, other.building * step(reach, other.height * 0.012));
+  for (int i = 0; i <= taps; i++) {
+    Site c = siteAt(p + toward * (float(i) * stride), d, urban);
+    if (c.built < 0.5) continue;
+    vec2 origin = local - c.lotOrigin;
+    for (int k = 0; k < 2; k++) {
+      float rise = (k == 0 ? c.heights.x : c.heights.y) - ownHeight;
+      if (rise <= 0.0) continue;
+      vec3 span = slab(origin, travel, k == 0 ? c.partA : c.partB);
+      float enter = max(span.x, 0.0);
+      if (span.y > enter) shade = max(shade, clamp((rise * SHADOW_LENGTH - enter) / texel + 0.5, 0.0, 1.0));
+    }
   }
   return shade;
 }
 
-vec3 fields(vec2 p) {
+vec4 canopy(vec2 p, float density, float size) {
+  vec2 q = p / size;
+  vec2 base = floor(q);
+  float cover = 0.0;
+  float light = 0.0;
+  float tint = 0.0;
+  float shadow = 0.0;
+  vec2 sunward = normalize(SUN) * 0.55;
+  vec3 lamp = normalize(vec3(normalize(SUN) * 0.75, 0.66));
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = base + vec2(float(x), float(y));
+      vec2 h = hash22(cell + seedOffset * 0.31);
+      float chance = hash12(cell * 1.31 + 17.0);
+      vec2 center = cell + 0.15 + 0.7 * h;
+      float clump = noise((center * size + seedOffset) * 30.0);
+      if (chance > density * (0.35 + 1.3 * clump)) continue;
+      float radius = mix(0.4, 0.75, fract(chance * 13.7 + h.x));
+      vec2 offset = (q - center) / radius;
+      float spread = length(offset) + (noise(q * 3.1 + h * 17.0) - 0.5) * 0.45;
+      float c = fill((1.0 - spread) * radius * size);
+      if (c > cover) {
+        cover = c;
+        vec3 normal = vec3(offset, sqrt(max(0.0, 1.0 - spread * spread)));
+        light = 0.5 + 0.75 * max(dot(normal, lamp), 0.0);
+        tint = h.x;
+      }
+      shadow = max(shadow, fill((1.0 - length((q + sunward - center) / radius)) * radius * size));
+    }
+  }
+  float leaves = 1.0 + grain(p, 3.0 / size) * 0.5;
+  float close = resolved(size * 0.6, 0.7, 2.2);
+  float mean = 1.0 - exp(-max(density, 0.0) * 0.95);
+  return vec4(mix(mean, cover, close), mix(0.82, light * leaves, close), tint, mix(mean * 0.5, shadow * (1.0 - cover), close));
+}
+
+vec3 foliage(float tint) {
+  vec3 dark = palette[1] * 0.55;
+  vec3 deep = palette[1] * 0.85;
+  vec3 bright = mix(palette[1], tone(vec3(0.58, 0.6, 0.32)), 0.55);
+  return tint < 0.45 ? mix(dark, deep, tint / 0.45) : mix(deep, bright, (tint - 0.45) / 0.55);
+}
+
+vec3 withTrees(vec3 ground, vec4 trees) {
+  vec3 shaded = mix(ground, ground * SHADE, trees.w);
+  return mix(shaded, foliage(trees.z) * trees.y, trees.x);
+}
+
+vec3 farmland(vec2 p, vec3 lush, vec3 dry, vec3 soil) {
   vec2 r = turn(p, 0.35 + seedOffset.x);
-  vec2 cell = r * vec2(2.4, 3.6) + (vec2(noise(p * 0.6), noise(p * 0.6 + 9.0)) - 0.5) * 1.2;
+  vec2 cell = r * vec2(3.2, 5.0) + (vec2(noise(p * 0.6), noise(p * 0.6 + 9.0)) - 0.5) * 1.2;
   vec2 id = floor(cell);
   vec2 f = fract(cell);
   float h = hash12(id + seedOffset);
-  vec3 crop = palette[1] * mix(vec3(0.85, 1.0, 0.8), vec3(1.55, 1.38, 0.75), h * h);
-  if (h > 0.84) crop = mix(palette[2], vec3(0.2, 0.13, 0.07), 0.5);
+  float strip = floor(f.x * (1.0 + floor(hash12(id * 2.3) * 4.0)));
+  float h2 = hash12(id * 1.7 + strip * 3.1);
+  vec3 crop = h2 < 0.3 ? mix(lush, dry, 0.35) : h2 < 0.55 ? dry : h2 < 0.75 ? mix(soil, dry, 0.3) : mix(lush, soil, 0.45);
+  crop *= mix(0.84, 1.1, h);
   float rows = clamp(0.012 / texel - 1.0, 0.0, 1.0);
-  crop *= 1.0 + 0.07 * rows * sin(f.x * 90.0 + h * 6.0);
-  vec2 edge = min(f, 1.0 - f) / vec2(2.4, 3.6);
-  float hedge = 1.0 - smoothstep(0.0025, 0.0025 + texel, min(edge.x, edge.y));
-  return mix(crop, palette[1] * 0.4, hedge * 0.75);
-}
-
-vec3 forest(vec2 p) {
-  float canopy = fine(p, 170.0) * 0.55 + fine(p, 55.0) * 0.45;
-  return palette[1] * mix(0.26, 0.6, canopy);
+  crop *= 1.0 + 0.05 * rows * sin(f.y * 160.0 + h * 6.0);
+  vec2 edge = min(f, 1.0 - f) / vec2(3.2, 5.0);
+  float track = box(min(edge.x, edge.y), 0.0012);
+  return mix(crop, mix(soil, dry, 0.5) * 1.15, track * 0.6);
 }
 
 float urbanMask(vec2 p, vec3 r, float elevation, float coast) {
@@ -780,65 +1126,264 @@ float urbanMask(vec2 p, vec3 r, float elevation, float coast) {
   vec2 warp = vec2(fbm(q, 0.18, 3.0), fbm(q + 4.1, 0.18, 3.0)) - 0.5;
   float field = fbm(q + warp * 4.0, 0.11, octaves(0.11));
   float lowland = 1.0 - smoothstep(0.03, 0.22, elevation);
-  float bias = land.z * 0.36 - 0.28 + lowland * 0.07 + (1.0 - smoothstep(0.0, 0.6, coast)) * 0.05;
-  float urban = smoothstep(0.53, 0.61, field + bias + r.z * 0.32);
+  float urbanity = land.z + harbor * 0.15;
+  float bias = urbanity * 0.36 - 0.28 + lowland * 0.07 + (1.0 - smoothstep(0.0, 0.6, coast)) * 0.05;
+  float urban = smoothstep(0.53, 0.61, field + bias + r.z * (digital == 1 ? 0.32 : 0.3 + 0.3 * urbanity));
   urban *= 1.0 - smoothstep(0.18, 0.32, r.y);
   return urban * smoothstep(0.0, 0.012, coast);
 }
 
-float highwayAt(vec2 p, float elevation) {
+float highwayGap(vec2 p) {
   vec2 q = p * 0.11 + seedOffset * 0.37;
   float a = fbm(q, 1.0, 3.0);
   float b = fbm(q + vec2(19.3, 7.1), 1.0, 3.0);
   float wa = abs(a - 0.5) / max(length(vec2(fbm(q + vec2(0.01, 0.0), 1.0, 3.0) - a, fbm(q + vec2(0.0, 0.01), 1.0, 3.0) - a)) / (0.01 / 0.11), 1e-4);
   float wb = abs(b - 0.5) / max(length(vec2(fbm(q + vec2(19.31, 7.1), 1.0, 3.0) - b, fbm(q + vec2(19.3, 7.11), 1.0, 3.0) - b)) / (0.01 / 0.11), 1e-4);
-  float gap = min(wa, wb);
-  return (1.0 - smoothstep(0.009, 0.009 + texel, gap)) * (1.0 - smoothstep(0.12, 0.2, elevation)) * land.z;
+  return min(wa, wb);
+}
+
+vec3 waterColor(vec2 p, float depth, float coast) {
+  vec2 q = p * shape.x + seedOffset;
+  vec3 w = palette[0];
+  vec3 shallow = mix(w * 1.7, palette[2], 0.18);
+  vec3 deep = w * vec3(0.3, 0.6, 1.35);
+  vec3 abyss = w * vec3(0.2, 0.42, 1.05);
+  vec3 color = mix(shallow, w, smoothstep(0.0, 0.03, depth));
+  color = mix(color, deep, smoothstep(0.025, 0.08, depth));
+  color = mix(color, abyss, smoothstep(0.09, 0.2, depth));
+  float patches = fbm(q + 13.0, 16.0, octaves(16.0));
+  float reef = smoothstep(0.5, 0.66, patches) * (1.0 - smoothstep(0.02, 0.07, depth));
+  color = mix(color, color * vec3(0.62, 0.76, 0.7), reef * 0.45);
+  float bars = smoothstep(0.58, 0.7, fbm(q * vec2(1.0, 2.2) + 41.0, 4.0, octaves(4.0))) * (1.0 - smoothstep(0.004, 0.025, depth));
+  color = mix(color, shallow * 1.2, bars * 0.5);
+  color *= 0.9 + 0.2 * fbm(q + 3.0, 1.3, octaves(1.3));
+  color *= 1.0 + speckle(p * vec2(1.0, 2.6)) * 0.12;
+  float crests = band(abs(fract(coast / 0.0042 + noise(p * 60.0) * 0.6) - 0.5) * 0.0042, 0.00028, 0.0042);
+  crests *= smoothstep(0.55, 0.7, noise(p * 140.0 + 7.0)) * (1.0 - smoothstep(0.004, 0.02, coast));
+  float surf = box(coast, 0.0009) + crests * 0.5;
+  return mix(color, tone(vec3(0.9, 0.93, 0.92)), clamp(surf, 0.0, 1.0) * 0.75);
+}
+
+vec3 roofColor(vec2 p, Site s, District d) {
+  float pick = s.seed;
+  vec3 light = palette[3];
+  vec3 tile = tone(vec3(0.74, 0.43, 0.31));
+  vec3 dark = tone(vec3(0.4, 0.41, 0.42));
+  vec3 c;
+  bool pitched = false;
+  if (d.kind == 0.0) {
+    c = pick < 0.12 ? tile : pick < 0.18 ? tile * vec3(0.85, 0.8, 0.8) : pick < 0.42 ? light : pick < 0.64 ? light * 1.2 : pick < 0.84 ? tone(vec3(0.74, 0.7, 0.62)) : dark;
+    pitched = true;
+  } else if (d.kind == 2.0) {
+    c = pick < 0.45 ? light * 1.25 : pick < 0.76 ? light : pick < 0.86 ? tone(vec3(0.5, 0.56, 0.6)) : dark;
+  } else if (d.kind == 3.0) {
+    c = pick < 0.5 ? light * 1.3 : pick < 0.74 ? light * 0.85 : pick < 0.88 ? tone(vec3(0.52, 0.44, 0.38)) : tone(vec3(0.38, 0.43, 0.47));
+  } else {
+    c = pick < 0.48 ? light * 1.2 : pick < 0.8 ? light * 0.9 : pick < 0.86 ? tile : dark;
+    pitched = pick >= 0.8 && pick < 0.86 && max(s.roofSize.x, s.roofSize.y) < 0.014;
+  }
+  c *= mix(0.88, 1.08, fract(pick * 29.0));
+  float size = min(s.roofSize.x, s.roofSize.y);
+  float close = resolved(size, 3.0, 9.0) * s.lotDetail;
+  vec2 position = s.roofUv * s.roofSize;
+  if (pitched) {
+    vec2 e = min(s.roofUv, 1.0 - s.roofUv) * s.roofSize;
+    vec2 axis = e.x < e.y ? vec2(s.roofUv.x < 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, s.roofUv.y < 0.5 ? -1.0 : 1.0);
+    float facing = dot(turn(axis, d.angle), normalize(SUN));
+    float hip = box(abs(e.x - e.y) * 0.7071, 0.00018);
+    c *= mix(1.0, (1.0 + 0.26 * facing) * (1.0 + 0.12 * hip), close);
+    c *= 1.0 + grain(position, 2200.0) * 0.25 * close;
+  } else {
+    float parapet = box(s.roofInside, 0.0005);
+    c *= 1.0 - 0.18 * parapet * close;
+    vec2 unit = position / 0.0026;
+    vec2 cellId = floor(unit);
+    float has = step(hash12(cellId + pick * 97.0), 0.22) * step(0.0018, s.roofInside);
+    vec2 inner = abs(fract(unit) - 0.5) - mix(0.18, 0.32, hash12(cellId * 1.9 + pick));
+    float equipment = fill(-max(inner.x, inner.y) * 0.0026) * has;
+    vec2 behind = abs(fract(unit + turn(normalize(SUN), -d.angle) * 0.22) - 0.5) - mix(0.18, 0.32, hash12(cellId * 1.9 + pick));
+    float castShadow = fill(-max(behind.x, behind.y) * 0.0026) * has * (1.0 - equipment);
+    float tiny = resolved(0.0012, 1.0, 2.6) * close;
+    c = mix(c, c * 1.18 + 0.02, equipment * tiny);
+    c = mix(c, c * SHADE, castShadow * tiny * 0.8);
+    float pool = d.kind == 2.0 && pick > 0.58 && pick < 0.66 ? 1.0 : 0.0;
+    vec2 poolGap = s.roofSize * vec2(0.18, 0.12) - abs(s.roofUv - 0.5) * s.roofSize;
+    c = mix(c, tone(vec3(0.35, 0.78, 0.86)), fill(min(poolGap.x, poolGap.y)) * pool * close);
+    c *= 1.0 + (fbm(position * 400.0 + pick * 50.0, 1.0, 3.0) - 0.5) * 0.25 * close;
+  }
+  return c * (1.0 + speckle(p) * 0.25);
+}
+
+vec3 facadeColor(float height, float along, vec2 normal, float seed) {
+  vec3 wall = seed < 0.45 ? palette[3] * 0.92 : seed < 0.8 ? tone(vec3(0.5, 0.58, 0.64)) : tone(vec3(0.72, 0.69, 0.62));
+  float floors = resolved(length(LEAN) * 0.0017, 1.2, 3.0);
+  float columns = resolved(0.0021, 1.2, 3.0);
+  float slabLine = box(abs(fract(height / 0.0017) - 0.5) * 0.0017, 0.00032) * floors;
+  float mullion = box(abs(fract(along / 0.0021) - 0.5) * 0.0021, 0.00028) * columns;
+  vec3 glass = tone(vec3(0.24, 0.31, 0.38));
+  float windows = (1.0 - slabLine) * (1.0 - mullion);
+  vec3 c = mix(wall, glass, mix(0.35, windows * 0.8, max(floors, columns)) * (seed < 0.45 ? 0.6 : 1.0));
+  float light = dot(normal, normalize(SUN));
+  return light > 0.0 ? c * (0.95 + 0.3 * light) : c * mix(vec3(1.0), SHADE, 0.85);
+}
+
+vec3 parkingColor(vec2 p, Site s, District d) {
+  vec3 asphalt = tone(vec3(0.5, 0.5, 0.5));
+  vec2 lot = s.parkingPosition;
+  float row = fract(lot.y / 0.0115);
+  float aisle = step(0.42, row) * step(row, 0.58);
+  float stall = fract(lot.x / 0.0026);
+  float lines = box(abs(stall - 0.5) * 0.0026, 0.00006) * (1.0 - aisle);
+  vec2 slot = floor(vec2(lot.x / 0.0026, lot.y / 0.0115 * 2.0));
+  float taken = step(hash12(slot + d.cell * 3.1), 0.62);
+  vec2 car = abs(vec2(stall - 0.5, fract(lot.y / 0.0115 * 2.0) - 0.5)) - vec2(0.3, 0.36);
+  float body = fill(-max(car.x * 0.0026, car.y * 0.00575)) * taken * (1.0 - aisle);
+  float paint = hash12(slot * 1.7 + d.cell);
+  vec3 carColor = paint < 0.34 ? tone(vec3(0.86)) : paint < 0.56 ? tone(vec3(0.2)) : paint < 0.8 ? tone(vec3(0.6, 0.61, 0.62)) : paint < 0.9 ? tone(vec3(0.5, 0.26, 0.24)) : tone(vec3(0.3, 0.36, 0.46));
+  float visible = resolved(0.0011, 1.0, 2.5);
+  vec3 color = mix(asphalt, tone(vec3(0.85)), lines * visible * 0.7);
+  color = mix(color, carColor, body * visible);
+  return mix(color, tone(vec3(0.58, 0.58, 0.57)), (1.0 - visible) * 0.6);
+}
+
+vec3 cityColor(vec2 p, District d, float urban, vec3 ground) {
+  Site s = siteAt(p, d, urban);
+  vec3 lawn = mix(mix(palette[1] * vec3(1.9, 1.7, 1.25), tone(vec3(0.6, 0.6, 0.54)), 0.4), ground, 0.25);
+  vec3 yard = d.kind == 0.0 ? lawn
+    : d.kind == 1.0 ? mix(tone(vec3(0.6, 0.59, 0.56)), lawn, 0.25)
+    : d.kind == 2.0 ? tone(vec3(0.68, 0.67, 0.64))
+    : tone(vec3(0.66, 0.65, 0.61));
+  yard *= 1.0 + speckle(p * 1.3) * 0.45;
+  vec3 color = mix(ground, yard, s.present);
+  color = mix(color, lawn * 1.05, s.green * s.present);
+  color = mix(color, parkingColor(p, s, d), s.parking);
+  color = mix(color, tone(vec3(0.33, 0.77, 0.86)), s.pool);
+  color *= 1.0 - 0.32 * exp(-s.outside / 0.0012) * s.built * s.lotDetail * (1.0 - s.road);
+  vec3 asphalt = mix(tone(vec3(0.66, 0.65, 0.62)), tone(vec3(0.55, 0.555, 0.55)), s.wide / max(s.road, 1e-3));
+  asphalt *= 1.0 + speckle(p * 0.7) * 0.3;
+  color = mix(color, tone(vec3(0.78, 0.77, 0.74)), s.walk * step(0.5, urban));
+  color = mix(color, asphalt, s.road * smoothstep(0.1, 0.3, urban));
+  float density = d.trees * mix(1.0, 0.25, s.road) + s.green * 0.7;
+  density += (1.0 - smoothstep(0.0, 0.004, s.curbGap)) * 0.3 * step(d.kind, 1.5);
+  vec4 trees = canopy(p, density * s.present + (1.0 - s.present) * 0.25, 0.0058);
+  bool leaning = d.kind != 0.0 && s.lotDetail > 0.5;
+  trees.xw *= 1.0 - s.building;
+  color = withTrees(color, trees);
+  if (!leaning) color = mix(color, roofColor(p, s, d), s.building);
+  float best = -1.0;
+  float bestHeight = 0.0;
+  vec2 bestPoint = vec2(0.0);
+  vec4 bestRect = vec4(0.0);
+  float bestAxis = 0.0;
+  float bestPart = 0.0;
+  Site top = s;
+  vec2 travel = turn(-LEAN, -d.angle);
+  if (leaning) {
+    vec2 local = turn(p, -d.angle) + d.cell * 0.37;
+    float reach = d.kind == 2.0 ? 0.13 : d.kind == 1.0 ? 0.028 : 0.011;
+    int taps = d.kind == 2.0 ? 16 : 6;
+    float stride = reach / float(taps);
+    for (int i = 0; i <= taps; i++) {
+      float t = reach - float(i) * stride;
+      if (best > t + stride) break;
+      Site c = siteAt(p - LEAN * t, d, urban);
+      if (c.built < 0.5) continue;
+      vec2 origin = local - c.lotOrigin;
+      for (int k = 0; k < 2; k++) {
+        float h = k == 0 ? c.heights.x : c.heights.y;
+        if (h <= 0.0) continue;
+        vec4 rect = k == 0 ? c.partA : c.partB;
+        vec3 span = slab(origin, travel, rect);
+        float seen = min(h, span.y);
+        if (seen >= max(span.x, 0.0) && seen > best) {
+          best = seen;
+          bestHeight = h;
+          bestPoint = origin + travel * seen;
+          bestRect = rect;
+          bestAxis = span.z;
+          bestPart = float(k);
+          top = c;
+        }
+      }
+    }
+  }
+  bool roof = best >= 0.0 && best >= bestHeight - 1e-6;
+  if (best >= 0.0 && !roof) {
+    vec2 normal = bestAxis < 0.5 ? vec2(sign(travel.x), 0.0) : vec2(0.0, sign(travel.y));
+    float along = bestAxis < 0.5 ? bestPoint.y : bestPoint.x;
+    return facadeColor(best, along, turn(normal, d.angle), fract(top.lotSeed * 3.7 + bestPart * 0.37));
+  }
+  vec2 shadowPoint = roof ? p - LEAN * bestHeight : p;
+  float own = roof ? bestHeight : !leaning && s.building > 0.5 ? s.height : 0.0;
+  float shade = s.lotDetail > 0.05 ? buildingShadow(shadowPoint, d, urban, own) : 0.0;
+  if (roof) {
+    top.roofSize = bestRect.zw - bestRect.xy;
+    top.roofUv = (bestPoint - bestRect.xy) / top.roofSize;
+    top.roofInside = min(min(bestPoint.x - bestRect.x, bestRect.z - bestPoint.x), min(bestPoint.y - bestRect.y, bestRect.w - bestPoint.y));
+    top.seed = fract(top.lotSeed + bestPart * 0.37);
+    vec3 surface = roofColor(shadowPoint, top, d);
+    return mix(surface, surface * SHADE, shade);
+  }
+  shade = mix(s.built * 0.45 * min(1.0, s.height * SHADOW_LENGTH / max(d.block.x * 0.3, 1e-3)), shade, s.lotDetail);
+  return mix(color, color * SHADE, shade);
 }
 
 vec4 satellite(vec2 p, vec3 r, vec2 gradient) {
-  float sea = land.x;
-  float elevation = r.x - sea;
+  float elevation = r.x - land.x;
   float steep = max(length(gradient), 1e-4);
   float coast = abs(elevation) / steep;
-  if (elevation < 0.0) {
-    float depth = -elevation;
-    vec3 deep = palette[0] * 0.42;
-    vec3 shallow = mix(palette[0] * 1.6, vec3(0.1, 0.42, 0.4), 0.45);
-    vec3 water = mix(shallow, deep, smoothstep(0.0, 0.07, depth));
-    water *= 0.95 + 0.1 * fine(p * vec2(1.0, 3.0), 60.0);
-    float foam = 1.0 - smoothstep(0.0015, 0.0015 + texel * 1.5, coast);
-    return vec4(mix(water, vec3(0.58, 0.62, 0.6), foam * 0.55), 0.0);
-  }
+  if (elevation < 0.0) return vec4(waterColor(p, -elevation, coast), 0.0);
   vec2 q = p * shape.x + seedOffset;
   float moisture = fbm(q + 77.0, 0.22, octaves(0.22)) + elevation * 0.5 + land.w * 0.12;
-  vec3 color = fields(p);
-  color = mix(color, forest(p), smoothstep(0.55, 0.63, moisture));
+  vec3 lush = palette[1];
+  vec3 dry = mix(palette[1], palette[2], 0.38) * vec3(1.02, 1.0, 0.9);
+  vec3 soil = palette[2] * vec3(0.78, 0.7, 0.6);
+  vec3 ground = mix(dry, lush, smoothstep(0.4, 0.66, moisture));
+  vec2 parcelCell = turn(p, 0.6 + seedOffset.y) * vec2(3.4, 4.6) + (vec2(noise(p * 0.9 + 4.0), noise(p * 0.9 + 11.0)) - 0.5) * 1.4;
+  vec2 parcel = hash22(floor(parcelCell) + seedOffset);
+  ground *= mix(vec3(0.86, 0.9, 0.86), vec3(1.12, 1.08, 1.02), parcel.x);
+  ground = mix(ground, mix(lush, dry, 0.5) * 0.8, step(0.8, parcel.y) * 0.5);
+  ground *= 1.0 + speckle(p) * 0.4 + (fbm(q + 9.0, 3.0, octaves(3.0)) - 0.5) * 0.45;
+  float lowland = 1.0 - smoothstep(0.04, 0.16, elevation);
+  float farmed = smoothstep(0.42, 0.5, fbm(q + 140.0, 0.5, 3.0)) * lowland * (1.0 - smoothstep(0.5, 0.58, moisture));
+  vec3 color = mix(ground, farmland(p, lush, dry, soil) * (1.0 + speckle(p) * 0.3), farmed);
+  float wooded = smoothstep(0.575, 0.6, moisture + (fbm(q + 61.0, 6.0, octaves(6.0)) - 0.5) * 0.12);
+  if (wooded > 0.0) {
+    vec4 trees = canopy(p, 0.9, 0.0055);
+    color = mix(color, withTrees(palette[1] * 0.35, trees), wooded);
+  }
   float rocky = smoothstep(0.3, 0.48, r.y + clamp(steep * 0.05, 0.0, 0.2));
-  vec3 rock = palette[2] * (0.7 + 0.5 * fine(p * vec2(1.0, 3.0) + r.y * 4.0, 18.0));
+  vec3 rock = palette[2] * (0.62 + 0.45 * fine(p * vec2(1.0, 3.0) + r.y * 4.0, 18.0)) * (1.0 + speckle(p) * 0.4);
   color = mix(color, rock, rocky);
   float snowLine = 0.6 + (1.0 - land.y) * 0.6;
   float snow = smoothstep(snowLine, snowLine + 0.05, r.y + (fine(p, 6.0) - 0.5) * 0.08);
   color = mix(color, vec3(0.8, 0.82, 0.85), snow);
   vec3 normal = normalize(vec3(-gradient * 3.2, 1.0));
   color *= clamp(dot(normal, LIGHT) / LIGHT.z, 0.3, 1.8);
-  float beach = (1.0 - smoothstep(0.004, 0.004 + texel * 1.5, coast)) * (1.0 - r.z * 0.5);
-  color = mix(color, palette[2] * 1.7 + 0.05, beach);
-  float urban = urbanMask(p, r, elevation, coast);
+  float sandy = fbm(q + 21.0, 1.4, 3.0);
+  float beachWidth = (0.004 + 0.034 * smoothstep(0.38, 0.72, sandy)) * (1.0 - smoothstep(0.12, 0.3, r.y)) * (1.0 - smoothstep(0.05, 0.14, elevation + steep * 0.004));
+  float beach = fill(beachWidth - coast);
+  vec3 sand = palette[2] * vec3(1.22, 1.18, 1.08) + 0.03;
+  sand = mix(sand * vec3(0.72, 0.72, 0.74), sand, smoothstep(0.0, 0.005, coast)) * (1.0 + speckle(p) * 0.15);
+  float urban = urbanMask(p, r, elevation, coast) * fill(coast - beachWidth - 0.004);
   if (urban > 0.01) {
-    Lot lot = cityAt(p);
-    float built = step(lot.seed, urban * 1.5 - 0.2) * lot.building;
-    vec3 paving = lot.kind == 2.0 ? vec3(0.27, 0.27, 0.26) : vec3(0.2, 0.2, 0.19);
-    vec3 yard = mix(paving, forest(p), lot.green * 0.85);
-    vec3 city = mix(yard, roofColor(lot), built);
-    city = mix(city, forest(p), lot.park);
-    city = mix(city, vec3(0.3, 0.3, 0.29), lot.curb);
-    city = mix(city, vec3(0.085, 0.09, 0.095), lot.road);
-    city *= 1.0 - 0.5 * shadowAt(p) * (1.0 - built);
-    color = mix(color, city, urban);
+    District d = districtAt(p);
+    color = mix(color, cityColor(p, d, urban, color), smoothstep(0.0, 0.2, urban));
   }
-  float highway = highwayAt(p, max(elevation, 0.0));
-  color = mix(color, vec3(0.13, 0.135, 0.14), highway * smoothstep(0.0, 0.01, coast));
+  color = mix(color, sand, beach);
+  float gap = highwayGap(p);
+  float onLand = fill(coast - 0.002) * (1.0 - smoothstep(0.12, 0.2, elevation)) * smoothstep(0.1, 0.3, land.z);
+  float road = band(gap, 0.0085, 2.0) * onLand;
+  if (road > 0.0 || gap < 0.03) {
+    float lift = band(highwayGap(p + normalize(SUN) * 0.006), 0.0085, 2.0) * onLand * (1.0 - road);
+    color = mix(color, color * SHADE, lift * 0.85);
+    vec3 concrete = tone(vec3(0.68, 0.7, 0.69)) * (1.0 + speckle(p * 0.8) * 0.2);
+    float median = box(gap, 0.0006);
+    float lanes = box(abs(fract(gap / 0.0021) - 0.5) * 0.0021, 0.00007) * resolved(0.0021, 2.0, 4.0) * step(0.0012, gap);
+    concrete = mix(concrete, tone(vec3(0.42, 0.42, 0.42)), median);
+    concrete = mix(concrete, tone(vec3(0.9)), lanes * 0.5);
+    color = mix(color, concrete, road);
+  }
   return vec4(color, 0.0);
 }
 
@@ -940,6 +1485,7 @@ uniform vec4 cloudLayers;
 uniform float haze;
 uniform float look;
 uniform float worldMix;
+uniform vec4 tint;
 uniform float fringe;
 uniform float flash;
 uniform float punch;
@@ -1102,8 +1648,8 @@ void main() {
     graded *= 1.0 - 0.07 * step(0.5, fract(gl_FragCoord.y * 0.5));
   } else {
     graded = filmic(color * 0.8);
-    graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.4);
-    graded = saturate3(graded, 1.2);
+    graded = mix(graded, graded * graded * (3.0 - 2.0 * graded), 0.25);
+    graded = saturate3(graded, 1.0);
     float luminance = dot(graded, vec3(0.2126, 0.7152, 0.0722));
     graded *= mix(vec3(0.9, 1.0, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.03, 0.55, luminance));
   }
@@ -1112,7 +1658,9 @@ void main() {
   layer *= sceneMix / float(sampleCount);
   float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
   vec3 blended = layer.rgb + color * worldMix * (1.0 - layer.a);
-  vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0)) + (jitter - 0.5) / 255.0 * look;
+  vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0));
+  vec3 overlay = mix(2.0 * encoded * tint.rgb, 1.0 - 2.0 * (1.0 - encoded) * (1.0 - tint.rgb), step(0.5, encoded));
+  encoded = mix(encoded, overlay, tint.a) + (jitter - 0.5) / 255.0 * look;
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
 }`;
 
@@ -1412,6 +1960,8 @@ function generatePlate(state: ShaderState, world: World, plate: PlateSpec) {
 	gl.uniform4f(uniform('shape'), ...world.shape);
 	gl.uniform4f(uniform('land'), world.land[0], world.land[1], world.land[2], world.land[3]);
 	gl.uniform4f(uniform('anchors'), ...world.anchors);
+	gl.uniform4f(uniform('seaward'), ...world.seaward);
+	gl.uniform1f(uniform('harbor'), world.harbor);
 	gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
 	gl.uniform3fv(uniform('palette'), world.palette.flat());
 	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1636,6 +2186,14 @@ function drawWorld(
 	gl.uniform1f(uniform('haze'), world.haze * altitude * 1.6 + (mid ?? 0) * drive * 0.15);
 	gl.uniform1f(uniform('look'), look);
 	gl.uniform1f(uniform('worldMix'), smooth(0, 0.02, ends));
+	const [tintRed, tintGreen, tintBlue] = world.tintColor;
+	gl.uniform4f(
+		uniform('tint'),
+		Math.sqrt(tintRed),
+		Math.sqrt(tintGreen),
+		Math.sqrt(tintBlue),
+		world.tint * tintAt(route, progress),
+	);
 	gl.uniform1f(
 		uniform('fringe'),
 		(0.55 * smooth(4, 90, travel) + 0.3 * (high ?? 0) * drive) * look,
@@ -1687,6 +2245,7 @@ function primeComposite(state: ShaderState) {
 	gl.useProgram(state.composite);
 	gl.bindVertexArray(state.vao);
 	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	gl.flush();
 	state.primed = true;
 }
 
@@ -1725,6 +2284,7 @@ function warmUpStep(state: ShaderState) {
 		return;
 	}
 	plateTexture(state, world, next);
+	state.gl.flush();
 	whenIdle(() => warmUpStep(state));
 }
 

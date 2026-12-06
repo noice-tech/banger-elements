@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	clouds: 0.5,
 	haze: 0.5,
 	grade: 0.8,
+	tint: 0.5,
+	tintColor: '#ff8a3d',
 	seconds: 4,
 	speed: 1,
 	handoffInSeconds: 0.4,
@@ -94,6 +96,8 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 		range('clouds', 'Clouds', 0, 1, 0.05),
 		range('haze', 'Haze', 0, 1, 0.05),
 		range('grade', 'Grade', 0, 1, 0.05),
+		range('tint', 'Tint', 0, 1, 0.05),
+		color('tintColor', 'Tint color'),
 		select('scenes', 'Demo scenes', [
 			{value: 'music', label: 'Synthwave to Rooftop'},
 			{value: 'cards', label: 'Title cards'},
@@ -139,6 +143,8 @@ const OPTION_KEYS = [
 	'rotation',
 	'motionBlur',
 	'grade',
+	'tint',
+	'tintColor',
 ] as const;
 
 type Option = {readonly key: string; readonly value: unknown; readonly code: string};

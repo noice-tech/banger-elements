@@ -52,6 +52,8 @@ All options are optional.
 | `rotation`             | `30`           | Degrees the camera turns over the whole move.                                                                                   |
 | `motionBlur`           | `0.75`         | Shutter length as a fraction of a frame. `0` turns it off.                                                                      |
 | `grade`                | `0.8`          | Color grade, vignette, flash and fringe, 0 to 1. Always zero on the first and last frame.                                       |
+| `tint`                 | `0.5`          | Strength of the color wash while the scene gives way to the world, and again before the landing, 0 to 1.                        |
+| `tintColor`            | `'#ff8a3d'`    | CSS color of that wash.                                                                                                         |
 | `images`               | `[]`           | Your own images placed in the world. See below.                                                                                 |
 | `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                                 |
 | `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                                      |
