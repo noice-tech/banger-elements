@@ -43,7 +43,7 @@ import {worldJump} from './world-jump';
     presentation={worldJump()}
     timing={linearTiming({durationInFrames: 120})}
   />
-  <TransitionSeries.Sequence durationInFrames={150}>
+  <TransitionSeries.Sequence durationInFrames={150} premountFor={30}>
     <SceneB />
   </TransitionSeries.Sequence>
 </TransitionSeries>`;
@@ -136,6 +136,10 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 							it a second time.
 						</li>
 						<li>3 to 5 seconds works best. Below 2 seconds the zoom steps blur together.</li>
+						<li>
+							Set <code>premountFor</code> on the incoming sequence, so its scene mounts before the
+							transition starts. Otherwise the preview stalls on the first frame of the jump.
+						</li>
 						<li>
 							Leave <code>motionBlur</code> off on the <code>TransitionSeries.Transition</code>.{' '}
 							{entry.title} blurs along its own camera path.

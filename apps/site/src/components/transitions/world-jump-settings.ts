@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	grade: 0.8,
 	seconds: 4,
 	speed: 1,
+	handoffInSeconds: 0.4,
 	zoomFrom: 16,
 	zoomTill: 12,
 	distance: 8,
@@ -101,6 +102,7 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 	camera: [
 		range('seconds', 'Duration in seconds', 2, 8, 0.5),
 		range('speed', 'Speed', 0.5, 2, 0.1),
+		range('handoffInSeconds', 'Scene to world in seconds', 0.1, 1.2, 0.05),
 		range('zoomFrom', 'Zoom from', 13, 19, 0.5),
 		range('zoomTill', 'Zoom till', 6, 14, 0.5),
 		range('distance', 'Distance', 2, 30, 1),
@@ -132,6 +134,7 @@ const OPTION_KEYS = [
 	'haze',
 	'distance',
 	'speed',
+	'handoffInSeconds',
 	'steps',
 	'rotation',
 	'motionBlur',
@@ -220,7 +223,7 @@ export function configuredCode(
     presentation={${call}}
     timing={linearTiming({durationInFrames: ${frames}})}
   />
-  <TransitionSeries.Sequence durationInFrames={${frames + holdFrames}}>
+  <TransitionSeries.Sequence durationInFrames={${frames + holdFrames}} premountFor={${fps}}>
     <SceneB />
   </TransitionSeries.Sequence>
 </TransitionSeries>`;

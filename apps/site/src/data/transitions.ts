@@ -16,6 +16,7 @@ export const transitions = [
 			'style picks satellite photography or a neon digital map. environment picks coast, islands, mountains or city.',
 			'seed picks the world and the direction of travel. The same seed always gives the same world.',
 			'zoom sets how close the camera starts and how high it climbs. speed, distance, steps and rotation shape the rest of the path. The camera always lands on the incoming scene.',
+			'handoffInSeconds sets how long the outgoing scene takes to give way to the world, and how long the world takes to give way to the incoming scene.',
 			'clouds, haze, grade and motionBlur set the look. All of them are zero on the first and last frame.',
 			'colors replaces the palette with up to four CSS colors.',
 			'images places your own photos in the world, and from and to set where the camera starts and lands.',

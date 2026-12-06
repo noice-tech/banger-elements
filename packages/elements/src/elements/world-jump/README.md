@@ -16,7 +16,7 @@ import {worldJump} from './world-jump';
 		presentation={worldJump()}
 		timing={linearTiming({durationInFrames: 120})}
 	/>
-	<TransitionSeries.Sequence durationInFrames={150}>
+	<TransitionSeries.Sequence durationInFrames={150} premountFor={30}>
 		<SceneB />
 	</TransitionSeries.Sequence>
 </TransitionSeries>;
@@ -25,37 +25,39 @@ import {worldJump} from './world-jump';
 - Use `linearTiming`. The camera has its own easing, and a spring would bend it twice.
 - 3 to 5 seconds works best. Below 2 seconds the steps blur together.
 - Don't set `motionBlur` on the `Transition`. World Jump blurs along its own camera path.
+- Set `premountFor` on the incoming sequence. Otherwise its scene mounts on the first frame of the transition, and the preview stalls there.
 - The first frame of the transition matches the outgoing scene and the last frame matches the incoming scene, so there is no jump at either cut.
-- The duration comes from the `timing`, not from World Jump. At each end, the scene holds still and blurs with the camera while the world fades in over a few frames.
+- The duration comes from the `timing`, not from World Jump. At each end, the scene holds still and blurs with the camera while the world fades in. `handoffInSeconds` sets how long that takes.
 
 ## Options
 
 All options are optional.
 
-| Option                 | Default        | What it does                                                                                                           |
-| ---------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `style`                | `'satellite'`  | `'satellite'` for aerial photography, `'digital'` for a neon map with contour lines and glowing streets.               |
-| `environment`          | `'coast'`      | `'coast'`, `'islands'`, `'mountains'` or `'city'`.                                                                     |
-| `seed`                 | `1`            | Picks the world and the travel direction. The same seed always gives the same world.                                   |
-| `colors`               | per style      | Up to four CSS colors. Satellite: water, vegetation, rock, roofs. Digital: ground, lines, glow, water and air.         |
-| `terrainScale`         | `1`            | Size of landmasses and mountains. Higher means bigger features.                                                        |
-| `roughness`            | `0.5`          | Height of mountains and hills, 0 to 1.                                                                                 |
-| `detail`               | `0.6`          | Noise octaves, 0 to 1. Lower is softer and renders faster.                                                             |
-| `clouds`               | `0.5`          | Cloud cover, 0 to 1.                                                                                                   |
-| `haze`                 | `0.5`          | Atmosphere at altitude, 0 to 1.                                                                                        |
-| `distance`             | `8`            | How far the camera travels, measured in screen heights at the start.                                                   |
-| `zoom`                 | `[16, 12]`     | Map-style zoom levels for the ground view at both ends and the top of the climb. Each level lower shows twice as much. |
-| `speed`                | `1`            | How fast each move happens, 0.5 to 2. The duration stays the same, so faster moves leave longer holds.                 |
-| `steps`                | `3`            | Zoom steps on the way up and down. `0` gives one smooth glide.                                                         |
-| `rotation`             | `30`           | Degrees the camera turns over the whole move.                                                                          |
-| `motionBlur`           | `0.75`         | Shutter length as a fraction of a frame. `0` turns it off.                                                             |
-| `grade`                | `0.8`          | Color grade, vignette, flash and fringe, 0 to 1. Always zero on the first and last frame.                              |
-| `images`               | `[]`           | Your own images placed in the world. See below.                                                                        |
-| `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                        |
-| `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                             |
-| `audio`                | none           | URL of the song to react to. See below.                                                                                |
-| `audioOffsetInSeconds` | `0`            | Seconds into the song at frame 0 of the composition, if your `<Audio>` trims the start.                                |
-| `reactivity`           | `1`            | Strength of the audio reaction, 0 to 3.                                                                                |
+| Option                 | Default        | What it does                                                                                                                    |
+| ---------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `style`                | `'satellite'`  | `'satellite'` for aerial photography, `'digital'` for a neon map with contour lines and glowing streets.                        |
+| `environment`          | `'coast'`      | `'coast'`, `'islands'`, `'mountains'` or `'city'`.                                                                              |
+| `seed`                 | `1`            | Picks the world and the travel direction. The same seed always gives the same world.                                            |
+| `colors`               | per style      | Up to four CSS colors. Satellite: water, vegetation, rock, roofs. Digital: ground, lines, glow, water and air.                  |
+| `terrainScale`         | `1`            | Size of landmasses and mountains. Higher means bigger features.                                                                 |
+| `roughness`            | `0.5`          | Height of mountains and hills, 0 to 1.                                                                                          |
+| `detail`               | `0.6`          | Noise octaves, 0 to 1. Lower is softer and renders faster.                                                                      |
+| `clouds`               | `0.5`          | Cloud cover, 0 to 1.                                                                                                            |
+| `haze`                 | `0.5`          | Atmosphere at altitude, 0 to 1.                                                                                                 |
+| `distance`             | `8`            | How far the camera travels, measured in screen heights at the start.                                                            |
+| `zoom`                 | `[16, 12]`     | Map-style zoom levels for the ground view at both ends and the top of the climb. Each level lower shows twice as much.          |
+| `speed`                | `1`            | How fast each move happens, 0.5 to 2. The duration stays the same, so faster moves leave longer holds.                          |
+| `handoffInSeconds`     | `0.4`          | How long the outgoing scene takes to give way to the world, and the world to the incoming scene. At most 30% of the transition. |
+| `steps`                | `3`            | Zoom steps on the way up and down. `0` gives one smooth glide.                                                                  |
+| `rotation`             | `30`           | Degrees the camera turns over the whole move.                                                                                   |
+| `motionBlur`           | `0.75`         | Shutter length as a fraction of a frame. `0` turns it off.                                                                      |
+| `grade`                | `0.8`          | Color grade, vignette, flash and fringe, 0 to 1. Always zero on the first and last frame.                                       |
+| `images`               | `[]`           | Your own images placed in the world. See below.                                                                                 |
+| `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                                 |
+| `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                                      |
+| `audio`                | none           | URL of the song to react to. See below.                                                                                         |
+| `audioOffsetInSeconds` | `0`            | Seconds into the song at frame 0 of the composition, if your `<Audio>` trims the start.                                         |
+| `reactivity`           | `1`            | Strength of the audio reaction, 0 to 3.                                                                                         |
 
 ## Your own imagery
 
@@ -110,5 +112,7 @@ Every reaction fades to zero over the first and last 12% of the transition. The 
 ## Performance
 
 The world is drawn into a few cached textures, about 2,500 by 1,500 pixels each, with one per zoom level near each end and one or two for the overview. Each frame then samples those textures. The first frame that needs a texture pays for it once; after that each frame only samples. GPU memory is capped at about 320 MB, and textures that are no longer needed are released.
+
+In the browser, every World Jump on the page shares one WebGL context, so the incoming and outgoing scenes reuse the same shaders and textures. During the holds before and after the transition it copies the scene straight through and builds the world textures in idle time, so the first frame of the transition doesn't stall.
 
 Software GL (`--gl=swangle`, which Lambda uses) is much slower than a GPU. If renders time out, raise `--timeout`, lower `detail`, or lower `motionBlur`.

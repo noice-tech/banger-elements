@@ -6,7 +6,15 @@ import {
 	type TransitionPresentationComponentProps,
 } from '@remotion/transitions';
 import React, {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {AbsoluteFill, Easing, Internals, random, useDelayRender, useVideoConfig} from 'remotion';
+import {
+	AbsoluteFill,
+	Easing,
+	getRemotionEnvironment,
+	Internals,
+	random,
+	useDelayRender,
+	useVideoConfig,
+} from 'remotion';
 
 export type WorldJumpImage = {
 	readonly src: string;
@@ -39,6 +47,7 @@ export type WorldJumpProps = {
 	readonly distance?: number;
 	readonly zoom?: readonly [from: number, till: number];
 	readonly speed?: number;
+	readonly handoffInSeconds?: number;
 	readonly steps?: number;
 	readonly rotation?: number;
 	readonly motionBlur?: number;
@@ -51,6 +60,7 @@ export type WorldJumpProps = {
 type ShaderProps = WorldJumpProps & {
 	readonly bitmaps: readonly ImageBitmap[];
 	readonly bands: readonly number[];
+	readonly fps: number;
 };
 
 const satellitePalettes = {
@@ -77,7 +87,8 @@ const environments = {
 	city: [0.42, 0.3, 1, 0.3],
 } as const;
 
-const LAUNCH_END = 0.1;
+const HANDOFF_SECONDS = 0.4;
+const HANDOFF_MAX_SHARE = 0.3;
 const RISE_END = 0.36;
 const TRAVEL_END = 0.64;
 const TRAVEL_HALF = 0.16;
@@ -96,6 +107,7 @@ const MAX_PLATE_SIZE = 4096;
 const PLATE_BUDGET = 320 * 1024 * 1024;
 const NOISE_SIZE = 256;
 const SILENT_BANDS = [0, 0, 0] as const;
+const RELEASE_DELAY_MS = 10_000;
 const NO_BITMAPS: readonly ImageBitmap[] = [];
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
@@ -148,13 +160,14 @@ function planRoute(
 	options: {
 		zoom: readonly [number, number];
 		speed: number;
+		jumpShare: number;
 		steps: number;
 		rotation: number;
 		width: number;
 		height: number;
 	},
 ): Route {
-	const {width, height, steps, rotation, speed} = options;
+	const {width, height, steps, rotation, speed, jumpShare} = options;
 	const short = Math.min(width, height);
 	const [zoomFrom, zoomTill] = options.zoom;
 	const ground = 2 ** (GROUND_ZOOM - zoomFrom);
@@ -165,7 +178,6 @@ function planRoute(
 	const naturalLevel = Math.log2(Math.max(natural.from.size, natural.to.size) / short);
 	const distance = Math.hypot(to.x - from.x, to.y - from.y);
 	const fit = Math.log2(Math.max(distance, 1e-12) / (short * TRAVEL_SPAN));
-	const jumpShare = Math.min(0.18, Math.max(0.05, LAUNCH_END / speed));
 	return {
 		from,
 		to,
@@ -263,21 +275,29 @@ type PlateSpec = {
 	readonly width: number;
 	readonly height: number;
 	readonly level: number;
+	readonly firstUse: number;
 };
 
-function clusterFootprints(footprints: Bounds[]) {
-	const clusters: Bounds[] = [];
+type Footprint = {readonly bounds: Bounds; readonly firstUse: number};
+
+function merge(a: Footprint, b: Footprint): Footprint {
+	return {bounds: union(a.bounds, b.bounds), firstUse: Math.min(a.firstUse, b.firstUse)};
+}
+
+function clusterFootprints(footprints: Footprint[]) {
+	const clusters: Footprint[] = [];
 	for (const next of footprints) {
 		const last = clusters.at(-1);
-		if (last && overlaps(last, next)) clusters[clusters.length - 1] = union(last, next);
+		if (last && overlaps(last.bounds, next.bounds))
+			clusters[clusters.length - 1] = merge(last, next);
 		else clusters.push(next);
 	}
 	for (let merged = true; merged;) {
 		merged = false;
 		for (let a = 0; a < clusters.length && !merged; a++)
 			for (let b = a + 1; b < clusters.length && !merged; b++)
-				if (overlaps(clusters[a], clusters[b])) {
-					clusters[a] = union(clusters[a], clusters[b]);
+				if (overlaps(clusters[a].bounds, clusters[b].bounds)) {
+					clusters[a] = merge(clusters[a], clusters[b]);
 					clusters.splice(b, 1);
 					merged = true;
 				}
@@ -290,20 +310,25 @@ function planPlates(route: Route, maxSize: number): PlateSpec[] {
 	const base = Math.min(...cameras.map((camera) => camera.level));
 	const highest = Math.max(...cameras.map((camera) => camera.level));
 	const count = Math.ceil(highest - base) + 2;
-	return Array.from({length: count}, (_, index) => {
+	const plates = Array.from({length: count}, (_, index) => {
 		const level = base + index;
 		const top = index === count - 1;
-		const footprints = cameras
-			.filter((camera) => top || (camera.level > level - 0.8 && camera.level < level + 1.6))
-			.map((camera) =>
-				footprint(
-					camera,
-					route.width,
-					route.height,
-					2 ** Math.min(camera.level, level) * PLATE_MARGIN * (top ? 1.4 : 1),
-				),
-			);
-		return clusterFootprints(footprints).map((bounds) => {
+		const footprints = cameras.flatMap((camera, firstUse) =>
+			top || (camera.level > level - 0.8 && camera.level < level + 1.6)
+				? [
+						{
+							firstUse,
+							bounds: footprint(
+								camera,
+								route.width,
+								route.height,
+								2 ** Math.min(camera.level, level) * PLATE_MARGIN * (top ? 1.4 : 1),
+							),
+						},
+					]
+				: [],
+		);
+		return clusterFootprints(footprints).map(({bounds, firstUse}) => {
 			const spanX = bounds.maxX - bounds.minX;
 			const spanY = bounds.maxY - bounds.minY;
 			const texel = Math.max(2 ** level * PLATE_TEXEL, spanX / maxSize, spanY / maxSize);
@@ -315,9 +340,11 @@ function planPlates(route: Route, maxSize: number): PlateSpec[] {
 				width,
 				height,
 				level,
+				firstUse,
 			};
 		});
 	}).flat();
+	return plates.sort((a, b) => a.firstUse - b.firstUse || a.level - b.level);
 }
 
 function inscribedView(image: WorldJumpImage, aspect: number): View {
@@ -384,7 +411,12 @@ type World = {
 	readonly reactivity: number;
 };
 
-function resolveWorld(props: ShaderProps, width: number, height: number): World {
+function resolveWorld(
+	props: ShaderProps,
+	width: number,
+	height: number,
+	durationInFrames: number,
+): World {
 	const style = props.style === 'digital' ? 'digital' : 'satellite';
 	const environment =
 		props.environment && props.environment in environments ? props.environment : 'coast';
@@ -405,6 +437,13 @@ function resolveWorld(props: ShaderProps, width: number, height: number): World 
 		{
 			zoom: [zoomFrom, bounded(props.zoom?.[1], 4, zoomFrom, 12)],
 			speed: bounded(props.speed, 0.5, 2, 1),
+			jumpShare: bounded(
+				(bounded(props.handoffInSeconds, 0, 60, HANDOFF_SECONDS) * props.fps) /
+					Math.max(1, durationInFrames - 1),
+				0.02,
+				HANDOFF_MAX_SHARE,
+				0.1,
+			),
 			steps: Math.round(bounded(props.steps, 0, 5, 3)),
 			rotation: (bounded(props.rotation, -180, 180, 30) * Math.PI) / 180,
 			width,
@@ -1077,27 +1116,42 @@ void main() {
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
 }`;
 
-function compileProgram(gl: WebGL2RenderingContext, fragment: string, label: string) {
+type PendingProgram = {
+	readonly program: WebGLProgram;
+	readonly shaders: readonly WebGLShader[];
+	readonly label: string;
+};
+
+function startProgram(gl: WebGL2RenderingContext, fragment: string, label: string): PendingProgram {
 	const program = gl.createProgram();
-	const shaders = [
+	const sources = [
 		[gl.VERTEX_SHADER, vertexShader],
 		[gl.FRAGMENT_SHADER, fragment],
 	] as const;
-	for (const [type, source] of shaders) {
+	const shaders = sources.map(([type, source]) => {
 		const shader = gl.createShader(type);
 		if (!shader) throw new Error(`World Jump could not create the ${label} shader.`);
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
-		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-			throw new Error(`World Jump ${label} shader: ${gl.getShaderInfoLog(shader)}`);
 		gl.attachShader(program, shader);
-		gl.deleteShader(shader);
-	}
+		return shader;
+	});
 	gl.bindAttribLocation(program, 0, 'position');
 	gl.linkProgram(program);
-	if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-		throw new Error(`World Jump ${label} program: ${gl.getProgramInfoLog(program)}`);
-	return program;
+	return {program, shaders, label};
+}
+
+function finishProgram(gl: WebGL2RenderingContext, {program, shaders, label}: PendingProgram) {
+	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+		const logs = shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean);
+		throw new Error(
+			`World Jump ${label} shader: ${logs.join('\n') || gl.getProgramInfoLog(program)}`,
+		);
+	}
+	for (const shader of shaders) {
+		gl.detachShader(program, shader);
+		gl.deleteShader(shader);
+	}
 }
 
 function uniformLookup(gl: WebGL2RenderingContext, program: WebGLProgram) {
@@ -1180,7 +1234,9 @@ function selectPlates(
 }
 
 type ShaderState = {
+	readonly canvas: OffscreenCanvas;
 	readonly gl: WebGL2RenderingContext;
+	readonly parallel: KHR_parallel_shader_compile | null;
 	readonly composite: WebGLProgram;
 	readonly generator: WebGLProgram;
 	readonly compositeUniform: (name: string) => WebGLUniformLocation | null;
@@ -1191,16 +1247,23 @@ type ShaderState = {
 	readonly noise: WebGLTexture;
 	readonly scene: WebGLTexture;
 	readonly cache: Map<string, CachedTexture>;
+	readonly plans: Map<string, PlateSpec[]>;
 	readonly maxSize: number;
-	plans: {key: string; plates: PlateSpec[]} | null;
+	compiling: readonly PendingProgram[] | null;
+	primed: boolean;
 	frame: number;
+	users: number;
+	disposal: ReturnType<typeof setTimeout> | null;
+	warmup: {world: World; bitmaps: readonly ImageBitmap[]} | null;
 };
 
-function setup(canvas: OffscreenCanvas): ShaderState {
+function setup(): ShaderState {
+	const canvas = new OffscreenCanvas(1, 1);
 	const gl = canvas.getContext('webgl2', {premultipliedAlpha: true, antialias: false});
 	if (!gl) throw new Error('World Jump requires WebGL2.');
-	const composite = compileProgram(gl, compositeShader, 'composite');
-	const generator = compileProgram(gl, generatorShader, 'world');
+	const parallel = gl.getExtension('KHR_parallel_shader_compile');
+	const composite = startProgram(gl, compositeShader, 'composite');
+	const generator = startProgram(gl, generatorShader, 'world');
 	const vao = gl.createVertexArray();
 	const buffer = gl.createBuffer();
 	gl.bindVertexArray(vao);
@@ -1223,28 +1286,97 @@ function setup(canvas: OffscreenCanvas): ShaderState {
 	);
 	gl.generateMipmap(gl.TEXTURE_2D);
 	return {
+		canvas,
 		gl,
-		composite,
-		generator,
-		compositeUniform: uniformLookup(gl, composite),
-		generatorUniform: uniformLookup(gl, generator),
+		parallel,
+		composite: composite.program,
+		generator: generator.program,
+		compositeUniform: uniformLookup(gl, composite.program),
+		generatorUniform: uniformLookup(gl, generator.program),
 		vao,
 		buffer,
 		framebuffer: gl.createFramebuffer(),
 		noise,
 		scene: linearTexture(gl, true, gl.CLAMP_TO_EDGE),
 		cache: new Map(),
+		plans: new Map(),
 		maxSize: Math.min(MAX_PLATE_SIZE, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number),
-		plans: null,
+		compiling: [composite, generator],
+		primed: false,
 		frame: 0,
+		users: 0,
+		disposal: null,
+		warmup: null,
 	};
 }
 
-function evict(state: ShaderState, keep: ReadonlySet<string>) {
-	let bytes = [...state.cache.values()].reduce((sum, entry) => sum + entry.bytes, 0);
+function destroy(state: ShaderState) {
+	const {gl} = state;
+	for (const entry of state.cache.values()) gl.deleteTexture(entry.texture);
+	state.cache.clear();
+	gl.deleteTexture(state.noise);
+	gl.deleteTexture(state.scene);
+	gl.deleteFramebuffer(state.framebuffer);
+	gl.deleteBuffer(state.buffer);
+	gl.deleteVertexArray(state.vao);
+	gl.deleteProgram(state.composite);
+	gl.deleteProgram(state.generator);
+}
+
+let sharedState: ShaderState | null = null;
+
+function acquireState() {
+	if (!sharedState || sharedState.gl.isContextLost()) sharedState = setup();
+	const state = sharedState;
+	state.users++;
+	if (state.disposal) clearTimeout(state.disposal);
+	state.disposal = null;
+	return state;
+}
+
+function releaseState(state: ShaderState) {
+	state.users--;
+	if (state.users > 0) return;
+	state.disposal = setTimeout(() => {
+		if (state.users > 0) return;
+		destroy(state);
+		if (sharedState === state) sharedState = null;
+	}, RELEASE_DELAY_MS);
+}
+
+function compiled(state: ShaderState) {
+	const {compiling, parallel, gl} = state;
+	if (!compiling || !parallel) return true;
+	return compiling.every(({program}) =>
+		gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR),
+	);
+}
+
+function finishCompiling(state: ShaderState) {
+	if (!state.compiling) return;
+	for (const pending of state.compiling) finishProgram(state.gl, pending);
+	state.compiling = null;
+}
+
+function planFor(state: ShaderState, world: World) {
+	const key = `${world.key}|${world.routeKey}`;
+	const cached = state.plans.get(key);
+	if (cached) return cached;
+	const plates = world.procedural ? planPlates(world.route, state.maxSize) : [];
+	if (state.plans.size >= 4) state.plans.clear();
+	state.plans.set(key, plates);
+	return plates;
+}
+
+function cachedBytes(state: ShaderState) {
+	return [...state.cache.values()].reduce((sum, entry) => sum + entry.bytes, 0);
+}
+
+function evict(state: ShaderState, keep: ReadonlySet<string>, limit = PLATE_BUDGET) {
+	let bytes = cachedBytes(state);
 	const entries = [...state.cache.entries()].sort((a, b) => a[1].used - b[1].used);
 	for (const [key, entry] of entries) {
-		if (bytes <= PLATE_BUDGET) break;
+		if (bytes <= limit) break;
 		if (keep.has(key)) continue;
 		state.gl.deleteTexture(entry.texture);
 		state.cache.delete(key);
@@ -1313,8 +1445,33 @@ function imageTexture(state: ShaderState, plate: ImagePlate) {
 	return entry;
 }
 
+function cacheKey(world: World, plate: AnyPlate) {
+	return plate.kind === 'image' ? plate.key : `${world.key}|${plate.key}`;
+}
+
+function imagePlates(world: World, bitmaps: readonly ImageBitmap[]) {
+	return world.images.flatMap((image, order): ImagePlate[] => {
+		const bitmap = bitmaps[order];
+		if (!bitmap) return [];
+		return [
+			{
+				kind: 'image',
+				key: `image:${order}:${image.src}`,
+				bounds: {
+					minX: image.x,
+					minY: image.y,
+					maxX: image.x + image.width,
+					maxY: image.y + image.height,
+				},
+				bitmap,
+				order,
+			},
+		];
+	});
+}
+
 function plateTexture(state: ShaderState, world: World, plate: AnyPlate) {
-	const key = plate.kind === 'image' ? plate.key : `${world.key}|${plate.key}`;
+	const key = cacheKey(world, plate);
 	const cached = state.cache.get(key);
 	if (cached) {
 		cached.used = state.frame;
@@ -1365,18 +1522,13 @@ function drawWorld(
 	state: ShaderState,
 	params: HtmlInCanvasShaderDrawParams<ShaderProps>,
 	world: World,
+	progress: number,
 ) {
 	const {gl, compositeUniform: uniform} = state;
-	const {width, height, time, passedProps} = params;
+	const {width, height, passedProps} = params;
 	const {route} = world;
 	state.frame++;
-	const frames = Math.max(1, params.presentationDurationInFrames);
-	const frameLength = 1 / Math.max(1, frames - 1);
-	const progress = !params.nextImage
-		? 1
-		: !params.prevImage
-			? 0
-			: clamp01(time * frames * frameLength);
+	const frameLength = 1 / Math.max(1, params.presentationDurationInFrames - 1);
 	const ends = Math.min(progress, 1 - progress);
 	const look = smooth(0, route.jumpShare * 0.3, ends) * world.grade;
 	const envelope = smooth(0, 0.12, ends);
@@ -1396,38 +1548,15 @@ function drawWorld(
 	);
 	const samples = Math.round(bounded(Math.ceil(travel / 3.5), 1, MAX_SAMPLES, 1));
 
-	const planKey = `${world.key}|${world.routeKey}`;
-	if (!state.plans || state.plans.key !== planKey)
-		state.plans = {
-			key: planKey,
-			plates: world.procedural ? planPlates(route, state.maxSize) : [],
-		};
-	const images = world.images.flatMap((image, order): ImagePlate[] => {
-		const bitmap = passedProps.bitmaps[order];
-		if (!bitmap) return [];
-		return [
-			{
-				kind: 'image',
-				key: `image:${order}:${image.src}`,
-				bounds: {
-					minX: image.x,
-					minY: image.y,
-					maxX: image.x + image.width,
-					maxY: image.y + image.height,
-				},
-				bitmap,
-				order,
-			},
-		];
-	});
-	const plates = selectPlates(state.plans.plates, images, [openCamera, middle, closeCamera], route);
-	const textures = plates.map((plate) => plateTexture(state, world, plate));
-	evict(
-		state,
-		new Set(
-			plates.map((plate) => (plate.kind === 'image' ? plate.key : `${world.key}|${plate.key}`)),
-		),
+	const images = imagePlates(world, passedProps.bitmaps);
+	const plates = selectPlates(
+		planFor(state, world),
+		images,
+		[openCamera, middle, closeCamera],
+		route,
 	);
+	const textures = plates.map((plate) => plateTexture(state, world, plate));
+	evict(state, new Set(plates.map((plate) => cacheKey(world, plate))));
 
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	gl.viewport(0, 0, width, height);
@@ -1539,43 +1668,116 @@ function drawWorld(
 	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
-function worldJumpShader(canvas: OffscreenCanvas) {
-	const state = setup(canvas);
+function transitionProgress(params: HtmlInCanvasShaderDrawParams<ShaderProps>) {
+	if (!params.nextImage) return 1;
+	if (!params.prevImage) return 0;
+	const frames = Math.max(1, params.presentationDurationInFrames);
+	return clamp01((params.time * frames) / Math.max(1, frames - 1));
+}
+
+const whenIdle = (callback: () => void) => {
+	if (typeof requestIdleCallback === 'function') requestIdleCallback(callback, {timeout: 250});
+	else setTimeout(callback, 16);
+};
+
+function primeComposite(state: ShaderState) {
+	const {gl} = state;
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	gl.viewport(0, 0, 1, 1);
+	gl.useProgram(state.composite);
+	gl.bindVertexArray(state.vao);
+	gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	state.primed = true;
+}
+
+function warmUpStep(state: ShaderState) {
+	const job = state.warmup;
+	if (!job || state.users === 0 || state.gl.isContextLost()) {
+		state.warmup = null;
+		return;
+	}
+	if (!compiled(state)) {
+		whenIdle(() => warmUpStep(state));
+		return;
+	}
+	finishCompiling(state);
+	if (!state.primed) {
+		primeComposite(state);
+		whenIdle(() => warmUpStep(state));
+		return;
+	}
+	const {world, bitmaps} = job;
+	const plates: AnyPlate[] = [
+		...imagePlates(world, bitmaps),
+		...planFor(state, world).map((plate): ProceduralPlate => ({...plate, kind: 'procedural'})),
+	];
+	const next = plates.find((plate) => !state.cache.has(cacheKey(world, plate)));
+	if (!next) {
+		state.warmup = null;
+		return;
+	}
+	const pixels =
+		next.kind === 'image' ? next.bitmap.width * next.bitmap.height : next.width * next.height;
+	const limit = PLATE_BUDGET * 0.9 - pixels * 4 * 1.34;
+	evict(state, new Set(plates.map((plate) => cacheKey(world, plate))), limit);
+	if (cachedBytes(state) > limit) {
+		state.warmup = null;
+		return;
+	}
+	plateTexture(state, world, next);
+	whenIdle(() => warmUpStep(state));
+}
+
+function warmUp(state: ShaderState, world: World, bitmaps: readonly ImageBitmap[]) {
+	if (getRemotionEnvironment().isRendering) return;
+	const running = state.warmup !== null;
+	state.warmup = {world, bitmaps};
+	if (!running) whenIdle(() => warmUpStep(state));
+}
+
+function worldJumpShader(output: OffscreenCanvas) {
+	const state = acquireState();
+	const context = output.getContext('2d');
+	if (!context) throw new Error('World Jump could not create its output canvas.');
 	let resolved: {key: string; world: World} | null = null;
 	return {
-		clear: () => {
-			state.gl.bindFramebuffer(state.gl.FRAMEBUFFER, null);
-			state.gl.clearColor(0, 0, 0, 0);
-			state.gl.clear(state.gl.COLOR_BUFFER_BIT);
-		},
-		cleanup: () => {
-			const {gl} = state;
-			for (const entry of state.cache.values()) gl.deleteTexture(entry.texture);
-			state.cache.clear();
-			gl.deleteTexture(state.noise);
-			gl.deleteTexture(state.scene);
-			gl.deleteFramebuffer(state.framebuffer);
-			gl.deleteBuffer(state.buffer);
-			gl.deleteVertexArray(state.vao);
-			gl.deleteProgram(state.composite);
-			gl.deleteProgram(state.generator);
-		},
+		clear: () => context.clearRect(0, 0, output.width, output.height),
+		cleanup: () => releaseState(state),
 		draw: (params: HtmlInCanvasShaderDrawParams<ShaderProps>) => {
 			if (!params.prevImage && !params.nextImage) return;
 			const {passedProps, width, height} = params;
 			const settings = JSON.stringify(passedProps, (name: string, value: unknown) =>
 				name === 'bitmaps' || name === 'bands' ? undefined : value,
 			);
-			const key = `${settings}|${width}|${height}`;
+			const frames = params.presentationDurationInFrames;
+			const key = `${settings}|${width}|${height}|${frames}`;
 			if (!resolved || resolved.key !== key)
-				resolved = {key, world: resolveWorld(passedProps, width, height)};
-			drawWorld(state, params, resolved.world);
+				resolved = {key, world: resolveWorld(passedProps, width, height, frames)};
+			const progress = transitionProgress(params);
+			const scene = progress < 0.5 ? params.nextImage : params.prevImage;
+			context.clearRect(0, 0, width, height);
+			if (scene && (progress <= 0 || progress >= 1)) {
+				context.drawImage(scene, 0, 0, width, height);
+				warmUp(state, resolved.world, passedProps.bitmaps);
+				return;
+			}
+			finishCompiling(state);
+			if (state.canvas.width !== width || state.canvas.height !== height) {
+				state.canvas.width = width;
+				state.canvas.height = height;
+			}
+			drawWorld(state, params, resolved.world, progress);
+			context.drawImage(state.canvas, 0, 0);
 		},
 	};
 }
 
 const presentation = makeHtmlInCanvasPresentation<ShaderProps>(worldJumpShader);
-const BasePresentation = presentation({bitmaps: NO_BITMAPS, bands: SILENT_BANDS}).component;
+const BasePresentation = presentation({
+	bitmaps: NO_BITMAPS,
+	bands: SILENT_BANDS,
+	fps: 30,
+}).component;
 
 const bitmapCache = new Map<string, Promise<ImageBitmap>>();
 function loadBitmap(src: string) {
@@ -1771,10 +1973,9 @@ type PresentationProps = TransitionPresentationComponentProps<WorldJumpProps>;
 
 function withExtras(
 	props: PresentationProps,
-	bitmaps: readonly ImageBitmap[],
-	bands: readonly number[],
+	extras: Pick<ShaderProps, 'bitmaps' | 'bands' | 'fps'>,
 ): TransitionPresentationComponentProps<ShaderProps> {
-	return {...props, passedProps: {...props.passedProps, bitmaps, bands}};
+	return {...props, passedProps: {...props.passedProps, ...extras}};
 }
 
 function ReactivePresentation({
@@ -1783,14 +1984,16 @@ function ReactivePresentation({
 	...props
 }: PresentationProps & {bitmaps: readonly ImageBitmap[]; audio: string}) {
 	const bands = useAudioBands(audio, props.passedProps.audioOffsetInSeconds ?? 0);
+	const {fps} = useVideoConfig();
 	const forwardImage = props.onElementImage;
 	// EXTERNAL: HtmlInCanvasPresentation repaints on a new onElementImage, not on new passedProps.
 	const onElementImage: typeof forwardImage = (image, draw) => forwardImage(image, draw);
-	return <BasePresentation {...withExtras({...props, onElementImage}, bitmaps, bands)} />;
+	return <BasePresentation {...withExtras({...props, onElementImage}, {bitmaps, bands, fps})} />;
 }
 
 function ActivePresentation(props: PresentationProps) {
 	const bitmaps = useWorldImages(props.passedProps.images);
+	const {fps} = useVideoConfig();
 	if (!bitmaps)
 		return (
 			<AbsoluteFill
@@ -1801,12 +2004,15 @@ function ActivePresentation(props: PresentationProps) {
 		);
 	const {audio} = props.passedProps;
 	if (audio) return <ReactivePresentation {...props} bitmaps={bitmaps} audio={audio} />;
-	return <BasePresentation {...withExtras(props, bitmaps, SILENT_BANDS)} />;
+	return <BasePresentation {...withExtras(props, {bitmaps, bands: SILENT_BANDS, fps})} />;
 }
 
 function WorldJumpPresentation(props: PresentationProps) {
+	const {fps} = useVideoConfig();
 	if (props.bothEnteringAndExiting && props.presentationDirection === 'exiting')
-		return <BasePresentation {...withExtras(props, NO_BITMAPS, SILENT_BANDS)} />;
+		return (
+			<BasePresentation {...withExtras(props, {bitmaps: NO_BITMAPS, bands: SILENT_BANDS, fps})} />
+		);
 	return <ActivePresentation {...props} />;
 }
 

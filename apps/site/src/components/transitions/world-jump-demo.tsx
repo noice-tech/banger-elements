@@ -128,7 +128,10 @@ export const WorldJumpDemo = ({jump, seconds, cards, playAudio, credit}: WorldJu
 					presentation={presentation}
 					timing={linearTiming({durationInFrames: jumpFrames(seconds)})}
 				/>
-				<TransitionSeries.Sequence durationInFrames={jumpFrames(seconds) + holdFrames}>
+				<TransitionSeries.Sequence
+					durationInFrames={jumpFrames(seconds) + holdFrames}
+					premountFor={holdFrames}
+				>
 					<SceneB cards={cards} />
 				</TransitionSeries.Sequence>
 			</TransitionSeries>
