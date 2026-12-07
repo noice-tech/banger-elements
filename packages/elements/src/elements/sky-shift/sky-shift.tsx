@@ -113,7 +113,7 @@ const MAX_SAMPLES = 28;
 const MAX_PLATE_SIZE = 4096;
 const PLATE_BUDGET = 320 * 1024 * 1024;
 const NOISE_SIZE = 256;
-const SILENT_BANDS = [0, 0, 0] as const;
+const SILENT_BANDS = [0, 0, 0, 0] as const;
 const RELEASE_DELAY_MS = 10_000;
 const NO_BITMAPS: readonly ImageBitmap[] = [];
 
@@ -1496,7 +1496,7 @@ uniform float glare;
 uniform float defocus;
 uniform float fringe;
 uniform float flash;
-uniform vec2 audio;
+uniform vec3 audio;
 uniform int digital;
 uniform vec3 airColor;
 uniform vec3 cloudShade;
@@ -1633,9 +1633,14 @@ void main() {
     float clouds = clamp(sky.y, 0.0, 1.0);
     float light = sky.z / max(clouds, 0.001);
     vec3 cloud = mix(cloudShade, cloudLight, clamp(light, 0.0, 1.0));
+    vec3 warm = tint.rgb * tint.rgb;
+    warm /= max(max(warm.r, warm.g), max(warm.b, 0.001));
+    float kick = min(1.0, audio.z * 0.7);
     if (digital == 1) {
-      color = mix(color, cloud * 0.2, clouds * 0.35) + cloud * clouds * 0.12;
+      color = mix(color, cloud * 0.2, clouds * 0.35) + cloud * clouds * (0.12 + 0.5 * kick);
     } else {
+      float shade = 1.0 - clamp(light, 0.0, 1.0);
+      cloud *= mix(vec3(1.0), mix(vec3(1.0), warm, 0.35) * (1.25 + 0.45 * shade), kick);
       color = mix(color, cloud, clouds * 0.94);
     }
   }
@@ -2169,7 +2174,7 @@ function drawWorld(
 	gl.bindTexture(gl.TEXTURE_2D, state.noise);
 	gl.uniform1i(uniform('noiseMap'), PLATE_SLOTS + 1);
 
-	const [low, mid, high] = passedProps.bands;
+	const [low, mid, high, kick] = passedProps.bands;
 	const drive = world.reactivity * envelope;
 	const pulse = Math.min(1.5, (low ?? 0) ** 3 * drive);
 	const short = Math.min(width, height);
@@ -2213,7 +2218,7 @@ function drawWorld(
 		uniform('flash'),
 		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.2 * pulse,
 	);
-	gl.uniform2f(uniform('audio'), pulse, (high ?? 0) * drive);
+	gl.uniform3f(uniform('audio'), pulse, (high ?? 0) * drive, (kick ?? 0) * drive);
 	gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
 	const accent = world.palette[3];
 	const glowColor = world.palette[2];
@@ -2473,10 +2478,15 @@ function bandLevels(audioData: MediaUtilsAudioData, offset: number, tap: number)
 	return levels;
 }
 
-function audioBands(audioData: MediaUtilsAudioData, offset: number, time: number) {
-	if (time < 0 || time >= audioData.durationInSeconds) return audioBandRanges.map(() => 0);
-	const now = Math.floor(time * bandRate + 1e-6);
-	return audioBandRanges.map(({floorDb, releaseSeconds}, band) => {
+const silentEnvelopes = audioBandRanges.map(() => 0);
+const bandEnvelopeCache = new Map<string, number[]>();
+
+function bandEnvelopes(audioData: MediaUtilsAudioData, offset: number, now: number) {
+	if (now < 0 || now / bandRate >= audioData.durationInSeconds) return silentEnvelopes;
+	const key = `${audioData.resultId}:${offset}:${now}`;
+	const cached = bandEnvelopeCache.get(key);
+	if (cached) return cached;
+	const envelopes = audioBandRanges.map(({floorDb, releaseSeconds}, band) => {
 		let reference = Math.max(floorDb, bandLevels(audioData, offset, now)[band]);
 		const first = now - bandPeakSeconds * bandRate;
 		for (
@@ -2498,6 +2508,32 @@ function audioBands(audioData: MediaUtilsAudioData, offset: number, time: number
 		}
 		return envelope;
 	});
+	if (bandEnvelopeCache.size >= 4096) bandEnvelopeCache.clear();
+	bandEnvelopeCache.set(key, envelopes);
+	return envelopes;
+}
+
+const kickFloor = 0.2;
+const kickFull = 0.85;
+const kickHoldTaps = Math.round(0.05 * bandRate);
+const kickReleaseTaps = 0.15 * bandRate;
+const kickTaps = kickHoldTaps + Math.round(kickReleaseTaps * 4);
+
+function kickEnvelope(audioData: MediaUtilsAudioData, offset: number, now: number) {
+	let kick = 0;
+	for (let step = 0; step <= kickTaps; step++) {
+		const low = bandEnvelopes(audioData, offset, now - step)[0] ?? 0;
+		const hit = clamp01((low ** 3 - kickFloor) / (kickFull - kickFloor));
+		const age = Math.max(0, step - kickHoldTaps);
+		kick = Math.max(kick, hit * Math.exp(-age / kickReleaseTaps));
+	}
+	return kick;
+}
+
+function audioBands(audioData: MediaUtilsAudioData, offset: number, time: number) {
+	if (time < 0 || time >= audioData.durationInSeconds) return SILENT_BANDS;
+	const now = Math.floor(time * bandRate + 1e-6);
+	return [...bandEnvelopes(audioData, offset, now), kickEnvelope(audioData, offset, now)];
 }
 
 function useAudioBands(src: string, offsetInSeconds: number) {
