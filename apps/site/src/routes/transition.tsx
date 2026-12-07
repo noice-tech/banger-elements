@@ -33,14 +33,14 @@ export const meta = ({params}: MetaArgs) => {
 const install = 'npx remotion add @remotion/transitions @remotion/media-utils';
 
 const usage = `import {linearTiming, TransitionSeries} from '@remotion/transitions';
-import {worldJump} from './world-jump';
+import {skyShift} from './sky-shift';
 
 <TransitionSeries>
   <TransitionSeries.Sequence durationInFrames={150}>
     <SceneA />
   </TransitionSeries.Sequence>
   <TransitionSeries.Transition
-    presentation={worldJump()}
+    presentation={skyShift()}
     timing={linearTiming({durationInFrames: 120})}
   />
   <TransitionSeries.Sequence durationInFrames={150} premountFor={30}>
@@ -48,7 +48,7 @@ import {worldJump} from './world-jump';
   </TransitionSeries.Sequence>
 </TransitionSeries>`;
 
-const imagery = `worldJump({
+const imagery = `skyShift({
   images: [
     {src: staticFile('aerial/start-700m.jpg'), x: -350, y: -197, width: 700, height: 394},
     {src: staticFile('aerial/start-1800m.jpg'), x: -900, y: -506, width: 1800, height: 1012},
@@ -138,7 +138,7 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 						<li>3 to 5 seconds works best. Below 2 seconds the zoom steps blur together.</li>
 						<li>
 							Set <code>premountFor</code> on the incoming sequence, so its scene mounts before the
-							transition starts. Otherwise the preview stalls on the first frame of the jump.
+							transition starts. Otherwise the preview stalls on the first frame of the transition.
 						</li>
 						<li>
 							Leave <code>motionBlur</code> off on the <code>TransitionSeries.Transition</code>.{' '}
@@ -194,7 +194,7 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 						<p>
 							If the transition renders blank or reports a WebGL error, add <code>--gl=angle</code>{' '}
 							to your <code>remotion render</code> command. See{' '}
-							<Link to="/getting-started#rendering-with-angle">Rendering with ANGLE</Link>. If
+							<a href="https://www.remotion.dev/docs/gl-options">Remotion's OpenGL options</a>. If
 							renders time out, raise <code>--timeout</code> or lower <code>detail</code> and{' '}
 							<code>motionBlur</code>.
 						</p>

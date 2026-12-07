@@ -8,11 +8,11 @@ const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const HOLD = 30;
 const TOLERANCE = 1;
 const gl = process.env.REMOTION_GL ?? 'swangle';
-const id = process.argv[2] ?? 'WorldJump';
+const id = process.argv[2] ?? 'SkyShift';
 const inputProps = {cards: true};
 
 const serveUrl = await bundle({
-	entryPoint: path.join(workspace, 'src/lab/world-jump-root.tsx'),
+	entryPoint: path.join(workspace, 'src/lab/sky-shift-root.tsx'),
 	publicDir: path.join(workspace, '../site/static'),
 });
 const browser = await openBrowser('chrome', {chromiumOptions: {gl}});

@@ -1,4 +1,4 @@
-import type {WorldJumpProps} from '../../../../../packages/elements/src/elements/world-jump/world-jump';
+import type {SkyShiftProps} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
 import type {PreviewValue} from '../preview-config';
 import {
 	booleanControl,
@@ -107,7 +107,7 @@ export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>
 		range('grade', 'Grade', 0, 1, 0.05),
 		range('tint', 'Tint', 0, 1, 0.05),
 		color('tintColor', 'Tint color'),
-		range('bloom', 'Bloom', 0, 1, 0.05),
+		range('bloom', 'Bloom', 0, 3, 0.05),
 		range('blur', 'Blur', 0, 1, 0.05),
 	],
 	camera: [
@@ -187,14 +187,14 @@ function options(settings: Settings, defaultColors: readonly string[], audio: st
 	return result;
 }
 
-export const toJumpProps = (
+export const toShiftProps = (
 	settings: Settings,
 	defaultColors: readonly string[],
 	audio: string,
-): WorldJumpProps =>
+): SkyShiftProps =>
 	Object.fromEntries(
 		options(settings, defaultColors, audio).map(({key, value}) => [key, value]),
-	) as WorldJumpProps;
+	) as SkyShiftProps;
 
 export function configuredCode(
 	settings: Settings,
@@ -205,13 +205,13 @@ export function configuredCode(
 	const list = options(settings, defaultColors, '');
 	const call =
 		list.length === 0
-			? 'worldJump()'
-			: `worldJump({\n${list.map(({key, code}) => `      ${key}: ${code},`).join('\n')}\n    })`;
+			? 'skyShift()'
+			: `skyShift({\n${list.map(({key, code}) => `      ${key}: ${code},`).join('\n')}\n    })`;
 	const frames = Math.round(Number(settings.seconds) * fps);
 	const imports = [
 		"import {linearTiming, TransitionSeries} from '@remotion/transitions';",
 		...(settings.react ? ["import {staticFile} from 'remotion';"] : []),
-		"import {worldJump} from './world-jump';",
+		"import {skyShift} from './sky-shift';",
 	];
 	return `${imports.join('\n')}
 

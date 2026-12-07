@@ -16,7 +16,7 @@ import {
 	useVideoConfig,
 } from 'remotion';
 
-export type WorldJumpImage = {
+export type SkyShiftImage = {
 	readonly src: string;
 	readonly x: number;
 	readonly y: number;
@@ -24,13 +24,13 @@ export type WorldJumpImage = {
 	readonly height: number;
 };
 
-export type WorldJumpView = {
+export type SkyShiftView = {
 	readonly x: number;
 	readonly y: number;
 	readonly size: number;
 };
 
-export type WorldJumpProps = {
+export type SkyShiftProps = {
 	readonly style?: 'satellite' | 'digital';
 	readonly environment?: 'coast' | 'islands' | 'mountains' | 'city';
 	readonly seed?: number;
@@ -38,9 +38,9 @@ export type WorldJumpProps = {
 	readonly terrainScale?: number;
 	readonly roughness?: number;
 	readonly detail?: number;
-	readonly images?: readonly WorldJumpImage[];
-	readonly from?: WorldJumpView;
-	readonly to?: WorldJumpView;
+	readonly images?: readonly SkyShiftImage[];
+	readonly from?: SkyShiftView;
+	readonly to?: SkyShiftView;
 	readonly background?: string;
 	readonly clouds?: number;
 	readonly haze?: number;
@@ -61,7 +61,7 @@ export type WorldJumpProps = {
 	readonly reactivity?: number;
 };
 
-type ShaderProps = WorldJumpProps & {
+type ShaderProps = SkyShiftProps & {
 	readonly bitmaps: readonly ImageBitmap[];
 	readonly bands: readonly number[];
 	readonly fps: number;
@@ -76,9 +76,9 @@ const satellitePalettes = {
 const digitalPalette = ['#07040f', '#ff2d87', '#22d3ee', '#7c3aed'] as const;
 
 /** Default `colors` for a style and environment, in the order `colors` expects. */
-export const worldJumpColors = (
-	style: WorldJumpProps['style'] = 'satellite',
-	environment: WorldJumpProps['environment'] = 'coast',
+export const skyShiftColors = (
+	style: SkyShiftProps['style'] = 'satellite',
+	environment: SkyShiftProps['environment'] = 'coast',
 ): readonly string[] =>
 	style === 'digital'
 		? digitalPalette
@@ -359,7 +359,7 @@ function planPlates(route: Route, maxSize: number): PlateSpec[] {
 	return plates.sort((a, b) => a.firstUse - b.firstUse || a.level - b.level);
 }
 
-function inscribedView(image: WorldJumpImage, aspect: number): View {
+function inscribedView(image: SkyShiftImage, aspect: number): View {
 	return {
 		x: image.x + image.width / 2,
 		y: image.y + image.height / 2,
@@ -367,13 +367,13 @@ function inscribedView(image: WorldJumpImage, aspect: number): View {
 	};
 }
 
-function validView(view: WorldJumpView | undefined): View | null {
+function validView(view: SkyShiftView | undefined): View | null {
 	if (!view) return null;
 	if (![view.x, view.y, view.size].every(Number.isFinite) || view.size <= 0) return null;
 	return {x: view.x, y: view.y, size: view.size};
 }
 
-function validImages(images: readonly WorldJumpImage[] | undefined) {
+function validImages(images: readonly SkyShiftImage[] | undefined) {
 	return (images ?? []).filter(
 		(image) =>
 			typeof image.src === 'string' &&
@@ -417,7 +417,7 @@ type World = {
 	readonly anchors: readonly [number, number, number, number];
 	readonly seaward: readonly [number, number, number, number];
 	readonly harbor: number;
-	readonly images: readonly WorldJumpImage[];
+	readonly images: readonly SkyShiftImage[];
 	readonly clouds: number;
 	readonly haze: number;
 	readonly motionBlur: number;
@@ -471,7 +471,7 @@ function resolveWorld(
 			height,
 		},
 	);
-	const defaults = worldJumpColors(style, environment);
+	const defaults = skyShiftColors(style, environment);
 	const palette = defaults.map((color, index) => linearColor(props.colors?.[index], color));
 	const background = props.background ?? 'procedural';
 	const procedural = background === 'procedural';
@@ -511,7 +511,7 @@ function resolveWorld(
 		grade: bounded(props.grade, 0, 1, 0.8),
 		tint: bounded(props.tint, 0, 1, TINT),
 		tintColor: linearColor(props.tintColor, TINT_COLOR),
-		bloom: bounded(props.bloom, 0, 1, BLOOM),
+		bloom: bounded(props.bloom, 0, 3, BLOOM),
 		blur: bounded(props.blur, 0, 1, BLUR),
 		reactivity: bounded(props.reactivity, 0, 3, 1),
 	};
@@ -1496,9 +1496,7 @@ uniform float glare;
 uniform float defocus;
 uniform float fringe;
 uniform float flash;
-uniform float punch;
-uniform vec4 audio;
-uniform float phase;
+uniform vec2 audio;
 uniform int digital;
 uniform vec3 airColor;
 uniform vec3 cloudShade;
@@ -1580,7 +1578,6 @@ vec2 cloudLayer(vec2 turned, vec4 camera, vec4 transform, float ceiling, float a
   if (visible <= 0.0) return vec2(0.0);
   vec2 uv = (turned * lift + camera.xy) * transform.x + transform.yz;
   float lod = max(0.0, log2(max(lift, 1e-4) * transform.w));
-  uv += (vec2(textureLod(noiseMap, uv * 0.7 + phase, lod + 2.0).r, textureLod(noiseMap, uv * 0.7 - phase + 0.5, lod + 2.0).r) - 0.5) * audio.y * 0.08;
   float blur = log2(max(1.0, stride)) * 0.5;
   float shape = cloudShape(uv, lod + blur);
   float density = cloudDensity(shape, amount) * visible;
@@ -1596,14 +1593,9 @@ vec3 filmic(vec3 color) {
 }
 void main() {
   vec2 frame = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) - resolution * 0.5;
-  vec2 pixel = frame * punch;
   float jitter = interleavedNoise(gl_FragCoord.xy);
   float spread = sampleCount > 1 ? max(0.0, log2(max(1.0, stride)) * 0.5) : 0.0;
   spread += defocus > 0.0 ? max(0.0, log2(max(1.0, defocus * inversesqrt(float(sampleCount))))) : 0.0;
-  vec2 screen = gl_FragCoord.xy / max(resolution.x, resolution.y);
-  vec2 warp = audio.w > 0.0
-    ? (vec2(textureLod(noiseMap, screen * 1.7 + phase, 0.0).r, textureLod(noiseMap, screen * 1.7 + vec2(0.37, 0.61) - phase, 0.0).r) - 0.5) * audio.w
-    : vec2(0.0);
   vec3 total = vec3(0.0);
   vec3 weights = vec3(0.0);
   vec3 glow = vec3(0.0);
@@ -1615,10 +1607,10 @@ void main() {
     float s = sampleCount > 1 ? (float(index) + jitter) / float(sampleCount) - 0.5 : 0.0;
     vec4 camera = pathAt(cameraOpen, cameraClose, s);
     vec2 lens = defocus > 0.0 ? turn(vec2(defocus * sqrt((float(index) + 0.5) / float(sampleCount)), 0.0), float(index) * 2.39996 + jitter * 6.28318) : vec2(0.0);
-    vec2 turned = turn(pixel + lens, camera.w);
+    vec2 turned = turn(frame + lens, camera.w);
     vec2 ground = turned * camera.z + camera.xy;
     vec3 weight = vec3(1.0 - fringe * s, 1.0, 1.0 + fringe * s);
-    total += sampleGround(ground + warp * camera.z, camera.z, spread, index == 0, glow) * weight;
+    total += sampleGround(ground, camera.z, spread, index == 0, glow) * weight;
     weights += weight;
     if (sceneMix > 0.0) layer += sceneSample(frame + lens, s, spread);
     if (index % skyInterval == 0 && cloudLayers.z + cloudLayers.w > 0.0) {
@@ -1633,7 +1625,7 @@ void main() {
     }
   }
   vec3 color = total / max(weights, vec3(0.001));
-  vec2 centered = pixel / min(resolution.x, resolution.y);
+  vec2 centered = frame / min(resolution.x, resolution.y);
   float radius = dot(centered, centered);
   if (skySamples > 0.0) {
     sky /= skySamples;
@@ -1647,7 +1639,7 @@ void main() {
       color = mix(color, cloud, clouds * 0.94);
     }
   }
-  float bloomGain = (digital == 1 ? 0.6 : 0.1) * look + audio.z * (digital == 1 ? 0.72 : 0.45);
+  float bloomGain = (digital == 1 ? 0.6 : 0.1) * look + audio.y * (digital == 1 ? 0.72 : 0.45);
   color += glow * bloomGain;
   color = mix(color, airColor, haze * (0.06 + 0.14 * smoothstep(0.1, 1.0, radius)));
   color *= 1.0 + flash;
@@ -1669,7 +1661,7 @@ void main() {
   float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
   vec3 blended = layer.rgb + color * worldMix * (1.0 - layer.a);
   vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0));
-  encoded = 1.0 - (1.0 - encoded) * (1.0 - glare * (0.3 + 0.5 * encoded));
+  encoded = 1.0 - (1.0 - encoded) * exp(-glare * (0.35 + 0.7 * encoded));
   vec3 overlay = mix(2.0 * encoded * tint.rgb, 1.0 - 2.0 * (1.0 - encoded) * (1.0 - tint.rgb), step(0.5, encoded));
   encoded = mix(encoded, overlay, tint.a) + (jitter - 0.5) / 255.0 * look;
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
@@ -1689,7 +1681,7 @@ function startProgram(gl: WebGL2RenderingContext, fragment: string, label: strin
 	] as const;
 	const shaders = sources.map(([type, source]) => {
 		const shader = gl.createShader(type);
-		if (!shader) throw new Error(`World Jump could not create the ${label} shader.`);
+		if (!shader) throw new Error(`Sky Shift could not create the ${label} shader.`);
 		gl.shaderSource(shader, source);
 		gl.compileShader(shader);
 		gl.attachShader(program, shader);
@@ -1704,7 +1696,7 @@ function finishProgram(gl: WebGL2RenderingContext, {program, shaders, label}: Pe
 	if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
 		const logs = shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean);
 		throw new Error(
-			`World Jump ${label} shader: ${logs.join('\n') || gl.getProgramInfoLog(program)}`,
+			`Sky Shift ${label} shader: ${logs.join('\n') || gl.getProgramInfoLog(program)}`,
 		);
 	}
 	for (const shader of shaders) {
@@ -1819,7 +1811,7 @@ type ShaderState = {
 function setup(): ShaderState {
 	const canvas = new OffscreenCanvas(1, 1);
 	const gl = canvas.getContext('webgl2', {premultipliedAlpha: true, antialias: false});
-	if (!gl) throw new Error('World Jump requires WebGL2.');
+	if (!gl) throw new Error('Sky Shift requires WebGL2.');
 	const parallel = gl.getExtension('KHR_parallel_shader_compile');
 	const composite = startProgram(gl, compositeShader, 'composite');
 	const generator = startProgram(gl, generatorShader, 'world');
@@ -2214,22 +2206,14 @@ function drawWorld(
 		Math.sqrt(tintBlue),
 		world.tint * tintAt(route, progress),
 	);
-	gl.uniform1f(uniform('glare'), world.bloom * glare);
+	gl.uniform1f(uniform('glare'), world.bloom * glare + 0.3 * pulse);
 	gl.uniform1f(uniform('defocus'), defocus);
 	gl.uniform1f(uniform('fringe'), 0.55 * smooth(4, 90, travel) * look + 0.6 * (high ?? 0) * drive);
 	gl.uniform1f(
 		uniform('flash'),
-		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.5 * pulse,
+		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.2 * pulse,
 	);
-	gl.uniform1f(uniform('punch'), 1 - 0.07 * pulse);
-	gl.uniform4f(
-		uniform('audio'),
-		pulse,
-		(mid ?? 0) * drive,
-		(high ?? 0) * drive,
-		pulse * short * 0.012,
-	);
-	gl.uniform1f(uniform('phase'), progress * 0.6);
+	gl.uniform2f(uniform('audio'), pulse, (high ?? 0) * drive);
 	gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
 	const accent = world.palette[3];
 	const glowColor = world.palette[2];
@@ -2314,10 +2298,10 @@ function warmUp(state: ShaderState, world: World, bitmaps: readonly ImageBitmap[
 	if (!running) whenIdle(() => warmUpStep(state));
 }
 
-function worldJumpShader(output: OffscreenCanvas) {
+function skyShiftShader(output: OffscreenCanvas) {
 	const state = acquireState();
 	const context = output.getContext('2d');
-	if (!context) throw new Error('World Jump could not create its output canvas.');
+	if (!context) throw new Error('Sky Shift could not create its output canvas.');
 	let resolved: {key: string; world: World} | null = null;
 	return {
 		clear: () => context.clearRect(0, 0, output.width, output.height),
@@ -2351,7 +2335,7 @@ function worldJumpShader(output: OffscreenCanvas) {
 	};
 }
 
-const presentation = makeHtmlInCanvasPresentation<ShaderProps>(worldJumpShader);
+const presentation = makeHtmlInCanvasPresentation<ShaderProps>(skyShiftShader);
 const BasePresentation = presentation({
 	bitmaps: NO_BITMAPS,
 	bands: SILENT_BANDS,
@@ -2364,7 +2348,7 @@ function loadBitmap(src: string) {
 	if (cached) return cached;
 	const pending = fetch(src)
 		.then((response) => {
-			if (!response.ok) throw new Error(`World Jump could not load ${src} (${response.status}).`);
+			if (!response.ok) throw new Error(`Sky Shift could not load ${src} (${response.status}).`);
 			return response.blob();
 		})
 		.then((blob) => createImageBitmap(blob));
@@ -2373,7 +2357,7 @@ function loadBitmap(src: string) {
 	return pending;
 }
 
-function useWorldImages(images: readonly WorldJumpImage[] | undefined) {
+function useWorldImages(images: readonly SkyShiftImage[] | undefined) {
 	const sources = useMemo(() => validImages(images).map((image) => image.src), [images]);
 	const key = sources.join('\n');
 	const [state, setState] = useState<{key: string; bitmaps: readonly ImageBitmap[]} | null>(null);
@@ -2384,7 +2368,7 @@ function useWorldImages(images: readonly WorldJumpImage[] | undefined) {
 	useLayoutEffect(() => {
 		if (key === '') return;
 		let active = true;
-		const handle = delayRender(`Loading World Jump images`, {timeoutInMilliseconds: 120_000});
+		const handle = delayRender(`Loading Sky Shift images`, {timeoutInMilliseconds: 120_000});
 		pending.current = handle;
 		Promise.all(latest.current.map(loadBitmap)).then(
 			(bitmaps) => active && setState({key, bitmaps}),
@@ -2540,7 +2524,7 @@ function useAudioBands(src: string, offsetInSeconds: number) {
 	const {delayRender, continueRender} = useDelayRender();
 	useLayoutEffect(() => {
 		if (complete) return;
-		const handle = delayRender('Waiting for World Jump audio');
+		const handle = delayRender('Waiting for Sky Shift audio');
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
 	return audioData && complete
@@ -2548,7 +2532,7 @@ function useAudioBands(src: string, offsetInSeconds: number) {
 		: SILENT_BANDS;
 }
 
-type PresentationProps = TransitionPresentationComponentProps<WorldJumpProps>;
+type PresentationProps = TransitionPresentationComponentProps<SkyShiftProps>;
 
 function withExtras(
 	props: PresentationProps,
@@ -2586,7 +2570,7 @@ function ActivePresentation(props: PresentationProps) {
 	return <BasePresentation {...withExtras(props, {bitmaps, bands: SILENT_BANDS, fps})} />;
 }
 
-function WorldJumpPresentation(props: PresentationProps) {
+function SkyShiftPresentation(props: PresentationProps) {
 	const {fps} = useVideoConfig();
 	if (props.bothEnteringAndExiting && props.presentationDirection === 'exiting')
 		return (
@@ -2595,7 +2579,7 @@ function WorldJumpPresentation(props: PresentationProps) {
 	return <ActivePresentation {...props} />;
 }
 
-export const worldJump = (props: WorldJumpProps = {}): TransitionPresentation<WorldJumpProps> => ({
-	component: WorldJumpPresentation,
+export const skyShift = (props: SkyShiftProps = {}): TransitionPresentation<SkyShiftProps> => ({
+	component: SkyShiftPresentation,
 	props,
 });
