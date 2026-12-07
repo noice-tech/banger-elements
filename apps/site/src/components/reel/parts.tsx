@@ -15,7 +15,7 @@ import {
 	Vhs,
 	Waveform,
 } from '../../../../../packages/elements/dist/components';
-import {DEMO_SONG} from '../recipes/recipes';
+import {tracks} from '../scenes/timing';
 import {
 	Cut,
 	CutScale,
@@ -34,7 +34,7 @@ const H = 720;
 export const fill: CSSProperties = {position: 'absolute', inset: 0};
 
 export const layer = (from: number) => ({
-	audioSrc: staticFile(DEMO_SONG),
+	audioSrc: staticFile(tracks.demo.asset),
 	audioOffsetInSeconds: (SONG_FRAME + from) / REEL_FPS,
 	playAudio: false,
 	width: W,

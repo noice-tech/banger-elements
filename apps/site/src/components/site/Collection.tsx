@@ -4,7 +4,6 @@ import {
 	type StudioElementPayload,
 } from '@remotion/studio-protocol';
 import {useEffect, useRef, useState, type DragEvent} from 'react';
-import {Link} from 'react-router';
 import {elementCategories, elements} from '../../data/elements';
 import {nextStep} from '../studio-messages';
 import {ElementTile} from './ElementTile';
@@ -37,10 +36,6 @@ const payloadFor = (slug: string) => {
 export const Collection = ({category}: {category?: CategoryId}) => {
 	const all = !category;
 	const categories = all ? elementCategories : elementCategories.filter(({id}) => id === category);
-	const tabs = [
-		{href: '/', title: 'All', current: all},
-		...elementCategories.map(({id, title}) => ({href: `/${id}`, title, current: category === id})),
-	];
 	const [query, setQuery] = useState('');
 	const [toast, setToast] = useState('');
 	const [sending, setSending] = useState<string | null>(null);
@@ -87,7 +82,7 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 				result.success
 					? `Confirm ${title} in ${result.target.studioOrigin} to finish installing it.`
 					: (nextStep[result.code] ??
-							`${result.message} Try again, or open the element to download its TSX.`),
+							`${result.message} Try again, or install it with npx remotion elements use.`),
 			);
 		} catch (error) {
 			announce(error instanceof Error ? error.message : String(error));
@@ -103,13 +98,6 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 	return (
 		<div className="collection">
 			<div className="collection-toolbar">
-				<nav className="collection-filters" aria-label="Categories">
-					{tabs.map((tab) => (
-						<Link key={tab.href} to={tab.href} aria-current={tab.current ? 'page' : undefined}>
-							{tab.title}
-						</Link>
-					))}
-				</nav>
 				<label className="collection-search">
 					<svg
 						width="15"

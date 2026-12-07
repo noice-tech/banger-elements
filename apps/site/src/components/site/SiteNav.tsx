@@ -28,8 +28,6 @@ export const SiteNav = ({
 			label: transitionsSection.title,
 			active: current === '/transitions' || current.startsWith('/transitions/'),
 		},
-		{href: '/examples', label: 'Examples', active: current === '/examples'},
-		{href: '/getting-started', label: 'Docs', active: current === '/getting-started'},
 	];
 	return (
 		<nav className={className} aria-label={label}>

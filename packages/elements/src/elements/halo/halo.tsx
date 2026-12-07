@@ -1,12 +1,15 @@
 import {Audio} from '@remotion/media';
 import {useAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
-import React, {useRef, useMemo, useLayoutEffect, useState} from 'react';
+import React, {useRef, useMemo, useLayoutEffect, useState, useContext} from 'react';
 import {
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 	useDelayRender,
 	cancelRender,
+	Internals,
+	useBufferState,
 	type InteractiveTransformProps,
 	type InteractivitySchema,
 } from 'remotion';
@@ -898,14 +901,81 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
+type AudioLayerProps = {
+	readonly src: string;
+	readonly enabled: boolean;
+	readonly offsetFrames: number;
+	readonly onShift: (frames: number) => void;
+	readonly name?: string;
+	readonly from?: number;
+	readonly trimBefore?: number;
+	readonly durationInFrames?: number;
+	readonly hidden?: boolean;
+};
+
+const AudioLayer = Interactive.withSchema({
+	componentName: '<Audio>',
+	schema: {
+		durationInFrames: Interactive.baseSchema.durationInFrames,
+		from: Interactive.baseSchema.from,
+		trimBefore: Interactive.baseSchema.trimBefore,
+		hidden: Interactive.baseSchema.hidden,
+	},
+	supportsEffects: false,
+	Component: ({
+		src,
+		enabled,
+		offsetFrames,
+		onShift,
+		from = 0,
+		trimBefore = 0,
+		...layer
+	}: AudioLayerProps) => {
+		const shift = trimBefore - from;
+		useLayoutEffect(() => {
+			onShift(shift);
+			return () => onShift(0);
+		}, [onShift, shift]);
+		return enabled ? (
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
+		) : null;
+	},
+});
+
 const HaloContent: React.FC<Required<HaloOptions>> = (props) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const offsetFrames = Math.round(props.audioOffsetInSeconds * fps);
-	const sourceTime = (frame + offsetFrames) / fps;
+	const [audioShift, setAudioShift] = useState(0);
+	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const audioData = useAudioData(props.audioSrc, {
 		sampleRate: ANALYSIS_SAMPLE_RATE,
 	});
+	usePlaybackBuffer(audioData === null);
 	const image = useArtwork(props.centerMode === 'transparent' ? '' : props.artworkSrc);
 	const trailDepth = clamp(Math.round(props.trailDepth), 1, 9);
 	const data = useMemo(
@@ -922,9 +992,13 @@ const HaloContent: React.FC<Required<HaloOptions>> = (props) => {
 	);
 	return (
 		<>
-			{props.playAudio ? (
-				<Audio src={props.audioSrc} trimBefore={offsetFrames} showInTimeline={false} />
-			) : null}
+			<AudioLayer
+				name="Audio"
+				src={props.audioSrc}
+				enabled={props.playAudio}
+				offsetFrames={offsetFrames}
+				onShift={setAudioShift}
+			/>
 			<HaloCanvas
 				{...props}
 				sourceTime={sourceTime}

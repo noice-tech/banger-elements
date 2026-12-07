@@ -1,11 +1,15 @@
 import {Audio} from '@remotion/media';
 import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
-import React, {useLayoutEffect, useMemo} from 'react';
+import React, {useLayoutEffect, useMemo, useContext, useState} from 'react';
 import {
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 	useDelayRender,
+	Internals,
+	useBufferState,
+	useRemotionEnvironment,
 	type InteractiveTransformProps,
 	type InteractivitySchema,
 } from 'remotion';
@@ -145,11 +149,32 @@ function hasCompleteAudioWindow(audioData: MediaUtilsAudioData, offset: number, 
 	);
 }
 
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
 function useVisualizerAudio(src: string, time: number, fps: number, windowInSeconds: number) {
 	const analysisTime = Math.max(0, time - windowInSeconds / 2);
+	const {isRendering} = useRemotionEnvironment();
+	const [duration, setDuration] = useState<number | null>(null);
+	const audioFrame = analysisTime * fps;
 	const result = useWindowedAudioData({
 		src,
-		frame: analysisTime * fps,
+		// EXTERNAL: audioData is null while loading and past the end, so learn the duration first.
+		frame: duration === null && !isRendering ? 0 : audioFrame,
 		fps,
 		windowInSeconds: decodeWindowSeconds,
 	});
@@ -163,6 +188,12 @@ function useVisualizerAudio(src: string, time: number, fps: number, windowInSeco
 		const handle = delayRender('Waiting for complete visualizer audio history');
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
+	const loadedDuration = result.audioData?.durationInSeconds;
+	useLayoutEffect(() => {
+		if (loadedDuration !== undefined) setDuration(loadedDuration);
+	}, [loadedDuration]);
+	const pending = audioData === null && (duration === null || audioFrame / fps < duration);
+	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
 
@@ -312,6 +343,54 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+type AudioLayerProps = {
+	readonly src: string;
+	readonly enabled: boolean;
+	readonly offsetFrames: number;
+	readonly onShift: (frames: number) => void;
+	readonly name?: string;
+	readonly from?: number;
+	readonly trimBefore?: number;
+	readonly durationInFrames?: number;
+	readonly hidden?: boolean;
+};
+
+const AudioLayer = Interactive.withSchema({
+	componentName: '<Audio>',
+	schema: {
+		durationInFrames: Interactive.baseSchema.durationInFrames,
+		from: Interactive.baseSchema.from,
+		trimBefore: Interactive.baseSchema.trimBefore,
+		hidden: Interactive.baseSchema.hidden,
+	},
+	supportsEffects: false,
+	Component: ({
+		src,
+		enabled,
+		offsetFrames,
+		onShift,
+		from = 0,
+		trimBefore = 0,
+		...layer
+	}: AudioLayerProps) => {
+		const shift = trimBefore - from;
+		useLayoutEffect(() => {
+			onShift(shift);
+			return () => onShift(0);
+		}, [onShift, shift]);
+		return enabled ? (
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
+		) : null;
+	},
+});
+
 const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	width,
 	height,
@@ -328,7 +407,8 @@ const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const offsetFrames = Math.round(audioOffsetInSeconds * fps);
-	const sourceTime = (frame + offsetFrames) / fps;
+	const [audioShift, setAudioShift] = useState(0);
+	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(
 		audioSrc,
 		sourceTime,
@@ -355,7 +435,13 @@ const WaveformContent: React.FC<Required<WaveformOptions>> = ({
 	});
 	return (
 		<>
-			{playAudio ? <Audio src={audioSrc} trimBefore={offsetFrames} showInTimeline={false} /> : null}
+			<AudioLayer
+				name="Audio"
+				src={audioSrc}
+				enabled={playAudio}
+				offsetFrames={offsetFrames}
+				onShift={setAudioShift}
+			/>
 			<svg
 				width={width}
 				height={height}

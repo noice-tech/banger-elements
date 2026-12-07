@@ -9,9 +9,6 @@ export default {
 	prerender: [
 		'/',
 		'/404',
-		'/examples',
-		'/getting-started',
-		'/getting-started.md',
 		'/index.md',
 		'/llms.txt',
 		...elementCategories.flatMap(({id}) => [`/${id}`, `/${id}.md`]),

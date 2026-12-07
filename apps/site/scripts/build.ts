@@ -77,8 +77,11 @@ const moved = [
 		[`/${slug}.html`, `/elements/${slug}`],
 		[`/${slug}.md`, `/elements/${slug}.md`],
 	]),
-	['/examples.html', '/examples'],
-	['/getting-started.html', '/getting-started'],
+	['/examples', '/'],
+	['/examples.html', '/'],
+	['/getting-started', '/'],
+	['/getting-started.html', '/'],
+	['/getting-started.md', '/llms.txt'],
 	['/transitions.html', '/transitions'],
 	...elementCategories.map(({id}) => [`/${id}.html`, `/${id}`]),
 ];
@@ -93,8 +96,6 @@ const pages = [
 	...elements.map(({slug}) => `/elements/${slug}`),
 	'/transitions',
 	...transitions.map(({slug}) => `/transitions/${slug}`),
-	'/examples',
-	'/getting-started',
 ];
 await writeFile(
 	path.join(dist, 'sitemap.xml'),

@@ -131,10 +131,14 @@ test('waveform: audio tail remains available until it scrolls offscreen, even on
 					useRef: (current: unknown) => ({current}),
 					useId: () => 'tail-test',
 					useLayoutEffect: () => {},
+					useState: (initial: unknown) => [initial, () => {}],
+					useContext: () => null,
 				},
 				remotion: {
 					...require('remotion'),
 					useDelayRender: () => ({delayRender: () => 0, continueRender: () => {}}),
+					useRemotionEnvironment: () => ({isRendering: true}),
+					useBufferState: () => ({delayPlayback: () => ({unblock: () => {}})}),
 				},
 				'@remotion/media-utils': {
 					useWindowedAudioData: ({frame, fps}: {frame: number; fps: number}) => {
