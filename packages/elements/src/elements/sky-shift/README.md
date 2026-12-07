@@ -108,6 +108,7 @@ skyShift({style: 'digital', audio: staticFile('song.mp3'), reactivity: 1.4});
 The transition reads the song at the composition's current frame, so it stays in sync wherever the transition sits. It doesn't play the audio; keep your own `<Audio>`.
 
 - Bass brightens the picture on each kick and lifts the vignette. It never moves the camera or the ground, because a jolt on a moving camera reads as a dropped frame.
+- Each kick also lights the clouds in the tint color, strongest on their shaded side, and the glow fades before the next kick. In the digital style the clouds glow brighter instead. The clouds never change shape, because a cloud edge that moves with the music reads as flicker.
 - Mids thicken the haze.
 - Highs drive glow, which is strongest in the digital style, and color fringing.
 
