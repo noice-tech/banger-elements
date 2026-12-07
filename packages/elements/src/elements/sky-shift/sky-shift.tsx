@@ -44,6 +44,7 @@ export type SkyShiftProps = {
 	readonly background?: string;
 	readonly clouds?: number;
 	readonly haze?: number;
+	readonly traffic?: number;
 	readonly distance?: number;
 	readonly zoom?: readonly [from: number, till: number];
 	readonly speed?: number;
@@ -108,6 +109,9 @@ const HOLD_DRIFT = 0.08;
 const PLATE_MARGIN = 1.15;
 const PLATE_TEXEL = 1.1;
 const PLATE_SLOTS = 6;
+const ROAD_UNIT = PLATE_SLOTS + 2;
+const LAYER_UNIT = ROAD_UNIT + PLATE_SLOTS;
+const CAR_PIXEL_LIMIT = 0.0055;
 const IMAGE_SLOTS = 4;
 const MAX_SAMPLES = 28;
 const MAX_PLATE_SIZE = 4096;
@@ -420,6 +424,7 @@ type World = {
 	readonly images: readonly SkyShiftImage[];
 	readonly clouds: number;
 	readonly haze: number;
+	readonly traffic: number;
 	readonly motionBlur: number;
 	readonly grade: number;
 	readonly tint: number;
@@ -507,6 +512,7 @@ function resolveWorld(
 		images,
 		clouds: bounded(props.clouds, 0, 1, 0.5),
 		haze: bounded(props.haze, 0, 1, 0.5),
+		traffic: procedural ? bounded(props.traffic, 0, 1, 0) : 0,
 		motionBlur: bounded(props.motionBlur, 0, 2, 0.75),
 		grade: bounded(props.grade, 0, 1, 0.8),
 		tint: bounded(props.tint, 0, 1, TINT),
@@ -529,6 +535,7 @@ function resolveWorld(
 			world.seedOffset,
 			world.shape,
 			world.land,
+			world.traffic > 0,
 		]),
 	};
 }
@@ -589,24 +596,10 @@ void main() {
   gl_Position = vec4(position, 0.0, 1.0);
 }`;
 
-const generatorShader = `#version 300 es
-precision highp float;
-uniform vec2 origin;
-uniform vec2 span;
-uniform vec2 size;
-uniform float texel;
-uniform vec2 seedOffset;
-uniform vec4 shape;
-uniform vec4 land;
-uniform vec4 anchors;
-uniform vec4 seaward;
-uniform float harbor;
-uniform int digital;
-uniform vec3 palette[4];
-out vec4 outputColor;
-
-const vec2 SUN = vec2(-0.62, -0.78);
-const vec3 LIGHT = vec3(-0.45, -0.57, 0.69);
+const worldGlsl = `const vec2 SUN = vec2(-0.62, -0.78);
+const vec3 SHADE = vec3(0.38, 0.5, 0.66);
+const float DISTRICT_SIZE = 0.85;
+const float ARTERIAL = 0.0075;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -628,10 +621,6 @@ float noise(vec2 p) {
   float d = dot(hash22(i + vec2(1.0, 1.0)) * 2.0 - 1.0, f - vec2(1.0, 1.0));
   return 0.5 + 0.9 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
-float octaves(float frequency) {
-  float nyquist = log2(0.5 / (texel * shape.x * frequency)) + 1.0;
-  return clamp(nyquist, 1.0, 3.0 + 6.0 * shape.z);
-}
 float fbm(vec2 p, float frequency, float count) {
   float sum = 0.0;
   float amplitude = 0.5;
@@ -647,6 +636,160 @@ float fbm(vec2 p, float frequency, float count) {
   }
   float rest = 2.0 * amplitude * (1.0 - exp2(float(layers) - 9.0));
   return (sum + 0.5 * rest) / (total + rest);
+}
+float near(vec2 p, float radius) {
+  vec2 a = p - anchors.xy;
+  vec2 b = p - anchors.zw;
+  return exp(-min(dot(a, a), dot(b, b)) / (radius * radius));
+}
+vec2 turn(vec2 p, float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+vec3 tone(vec3 color) {
+  return color * color;
+}
+
+struct District {
+  vec2 cell;
+  float border;
+  float angle;
+  float kind;
+  vec2 block;
+  float street;
+  float avenue;
+  float trees;
+  vec2 edge;
+  float edgeAcross;
+  float edgeSeed;
+};
+
+vec2 districtPoint(vec2 cell) {
+  return cell + 0.15 + 0.7 * hash22(cell + seedOffset * 0.13);
+}
+
+float cityCore(vec2 p) {
+  vec2 q = p * shape.x + seedOffset + 53.1;
+  return smoothstep(0.52, 0.66, fbm(q, 0.35, 3.0)) + near(p, 0.75) * (0.3 + 0.6 * (land.z + harbor * 0.15));
+}
+
+District districtAt(vec2 p) {
+  vec2 q = p / DISTRICT_SIZE;
+  vec2 base = floor(q);
+  float best = 1e9;
+  vec2 nearest = vec2(0.0);
+  vec2 owner = base;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = base + vec2(float(x), float(y));
+      vec2 offset = districtPoint(cell) - q;
+      float gapSq = dot(offset, offset);
+      if (gapSq < best) {
+        best = gapSq;
+        nearest = offset;
+        owner = cell;
+      }
+    }
+  }
+  float border = 1e9;
+  vec2 edge = vec2(1.0, 0.0);
+  vec2 neighbor = owner;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = base + vec2(float(x), float(y));
+      vec2 offset = districtPoint(cell) - q;
+      vec2 between = offset - nearest;
+      if (dot(between, between) > 1e-6) {
+        float gap = dot(0.5 * (offset + nearest), normalize(between));
+        if (gap < border) {
+          border = gap;
+          edge = normalize(between);
+          neighbor = cell;
+        }
+      }
+    }
+  }
+  District d;
+  d.cell = owner;
+  d.border = border * DISTRICT_SIZE;
+  bool lower = owner.x < neighbor.x || (owner.x == neighbor.x && owner.y < neighbor.y);
+  float flip = lower ? 1.0 : -1.0;
+  d.edge = edge * flip;
+  d.edgeAcross = -d.border * flip;
+  d.edgeSeed = hash12((lower ? owner : neighbor) * 3.17 + (lower ? neighbor : owner) * 7.73 + seedOffset);
+  vec2 h = hash22(owner * 1.37 + seedOffset * 0.71);
+  float core = cityCore(districtPoint(owner) * DISTRICT_SIZE);
+  float heading = fract(seedOffset.y * 0.0137) * 1.5708;
+  d.angle = heading + (h.x < 0.65 ? 0.0 : (h.x - 0.82) * 1.4);
+  d.kind = core > 0.72 ? 2.0 : core > 0.4 ? (h.y < 0.22 ? 3.0 : 1.0) : (h.y < 0.07 ? 3.0 : 0.0);
+  float stretch = mix(0.88, 1.15, fract(h.y * 7.7));
+  if (d.kind == 0.0) {
+    d.block = vec2(0.105, 0.046) * stretch;
+    d.street = 0.0032;
+    d.avenue = 0.0055;
+    d.trees = 0.42;
+  } else if (d.kind == 1.0) {
+    d.block = vec2(0.078, 0.056) * stretch;
+    d.street = 0.0038;
+    d.avenue = 0.006;
+    d.trees = 0.24;
+  } else if (d.kind == 2.0) {
+    d.block = vec2(0.06, 0.052) * stretch;
+    d.street = 0.0042;
+    d.avenue = 0.0065;
+    d.trees = 0.14;
+  } else {
+    d.block = vec2(0.15, 0.095) * stretch;
+    d.street = 0.0045;
+    d.avenue = 0.0065;
+    d.trees = 0.06;
+  }
+  return d;
+}
+
+struct Grid {
+  vec2 district;
+  float kind;
+  float angle;
+  vec2 block;
+};
+
+Grid neonGrid(vec2 p) {
+  Grid grid;
+  vec2 warp = vec2(noise(p * 0.45 + seedOffset), noise(p * 0.45 + seedOffset + 3.3)) - 0.5;
+  grid.district = floor(p / 2.6 + warp * 0.7);
+  vec2 dh = hash22(grid.district + seedOffset);
+  grid.kind = dh.y < 0.62 ? 0.0 : dh.y < 0.88 ? 1.0 : 2.0;
+  grid.angle = (dh.x - 0.5) * 1.3;
+  grid.block = vec2(0.115, 0.085) * (grid.kind == 0.0 ? mix(0.7, 1.0, dh.x) : grid.kind == 1.0 ? 1.15 : 1.6);
+  return grid;
+}`;
+
+const generatorShader = `#version 300 es
+precision highp float;
+uniform vec2 origin;
+uniform vec2 span;
+uniform vec2 size;
+uniform float texel;
+uniform vec2 seedOffset;
+uniform vec4 shape;
+uniform vec4 land;
+uniform vec4 anchors;
+uniform vec4 seaward;
+uniform float harbor;
+uniform int digital;
+uniform vec3 palette[4];
+layout(location = 0) out vec4 outputColor;
+layout(location = 1) out vec4 roadMask;
+
+const vec3 LIGHT = vec3(-0.45, -0.57, 0.69);
+vec2 carMask = vec2(0.0);
+
+${worldGlsl}
+float octaves(float frequency) {
+  float nyquist = log2(0.5 / (texel * shape.x * frequency)) + 1.0;
+  return clamp(nyquist, 1.0, 3.0 + 6.0 * shape.z);
 }
 float ridged(vec2 p, float frequency, float count) {
   float sum = 0.0;
@@ -668,11 +811,6 @@ float ridged(vec2 p, float frequency, float count) {
 float fine(vec2 p, float frequency) {
   float visible = clamp(0.5 / (texel * frequency) - 0.5, 0.0, 1.0);
   return visible > 0.0 ? mix(0.5, noise(p * frequency), visible) : 0.5;
-}
-float near(vec2 p, float radius) {
-  vec2 a = p - anchors.xy;
-  vec2 b = p - anchors.zw;
-  return exp(-min(dot(a, a), dot(b, b)) / (radius * radius));
 }
 vec3 relief(vec2 p, float shift) {
   vec2 q = p * shape.x + seedOffset;
@@ -704,11 +842,6 @@ vec3 relief(vec2 p, float shift) {
     + hills * 0.05 * (0.4 + shape.y) * inland;
   return vec3(height, rock * ridges, home);
 }
-vec2 turn(vec2 p, float angle) {
-  float c = cos(angle);
-  float s = sin(angle);
-  return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-}
 
 struct Lot {
   float road;
@@ -728,13 +861,12 @@ struct Lot {
 
 Lot cityAt(vec2 p) {
   Lot lot;
-  vec2 warp = vec2(noise(p * 0.45 + seedOffset), noise(p * 0.45 + seedOffset + 3.3)) - 0.5;
-  vec2 district = floor(p / 2.6 + warp * 0.7);
-  vec2 dh = hash22(district + seedOffset);
-  float kind = dh.y < 0.62 ? 0.0 : dh.y < 0.88 ? 1.0 : 2.0;
+  Grid grid = neonGrid(p);
+  vec2 district = grid.district;
+  float kind = grid.kind;
   lot.kind = kind;
-  vec2 block = vec2(0.115, 0.085) * (kind == 0.0 ? mix(0.7, 1.0, dh.x) : kind == 1.0 ? 1.15 : 1.6);
-  vec2 local = turn(p, (dh.x - 0.5) * 1.3) / block;
+  vec2 block = grid.block;
+  vec2 local = turn(p, grid.angle) / block;
   vec2 id = floor(local);
   vec2 f = fract(local);
   float left = mod(id.x, 4.0) < 0.5 ? 0.011 : 0.0052;
@@ -775,15 +907,9 @@ Lot cityAt(vec2 p) {
   return lot;
 }
 
-const vec3 SHADE = vec3(0.38, 0.5, 0.66);
 const float SHADOW_LENGTH = 0.85;
-const float DISTRICT_SIZE = 0.85;
 const float WALK = 0.0016;
-const float ARTERIAL = 0.0075;
 
-vec3 tone(vec3 color) {
-  return color * color;
-}
 float box(float gap, float halfWidth) {
   float reach = 0.5 * texel;
   return max(0.0, min(gap + reach, halfWidth) - max(gap - reach, -halfWidth)) / texel;
@@ -803,85 +929,6 @@ float grain(vec2 p, float frequency) {
 }
 float speckle(vec2 p) {
   return grain(p, 230.0) * 0.5 + grain(p, 800.0) * 0.4 + grain(p, 2600.0) * 0.35 + grain(p, 7600.0) * 0.3;
-}
-
-struct District {
-  vec2 cell;
-  float border;
-  float angle;
-  float kind;
-  vec2 block;
-  float street;
-  float avenue;
-  float trees;
-};
-
-vec2 districtPoint(vec2 cell) {
-  return cell + 0.15 + 0.7 * hash22(cell + seedOffset * 0.13);
-}
-
-float cityCore(vec2 p) {
-  vec2 q = p * shape.x + seedOffset + 53.1;
-  return smoothstep(0.52, 0.66, fbm(q, 0.35, 3.0)) + near(p, 0.75) * (0.3 + 0.6 * (land.z + harbor * 0.15));
-}
-
-District districtAt(vec2 p) {
-  vec2 q = p / DISTRICT_SIZE;
-  vec2 base = floor(q);
-  float best = 1e9;
-  vec2 nearest = vec2(0.0);
-  vec2 owner = base;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 cell = base + vec2(float(x), float(y));
-      vec2 offset = districtPoint(cell) - q;
-      float gapSq = dot(offset, offset);
-      if (gapSq < best) {
-        best = gapSq;
-        nearest = offset;
-        owner = cell;
-      }
-    }
-  }
-  float border = 1e9;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
-      vec2 offset = districtPoint(base + vec2(float(x), float(y))) - q;
-      vec2 between = offset - nearest;
-      if (dot(between, between) > 1e-6) border = min(border, dot(0.5 * (offset + nearest), normalize(between)));
-    }
-  }
-  District d;
-  d.cell = owner;
-  d.border = border * DISTRICT_SIZE;
-  vec2 h = hash22(owner * 1.37 + seedOffset * 0.71);
-  float core = cityCore(districtPoint(owner) * DISTRICT_SIZE);
-  float heading = fract(seedOffset.y * 0.0137) * 1.5708;
-  d.angle = heading + (h.x < 0.65 ? 0.0 : (h.x - 0.82) * 1.4);
-  d.kind = core > 0.72 ? 2.0 : core > 0.4 ? (h.y < 0.22 ? 3.0 : 1.0) : (h.y < 0.07 ? 3.0 : 0.0);
-  float stretch = mix(0.88, 1.15, fract(h.y * 7.7));
-  if (d.kind == 0.0) {
-    d.block = vec2(0.105, 0.046) * stretch;
-    d.street = 0.0032;
-    d.avenue = 0.0055;
-    d.trees = 0.42;
-  } else if (d.kind == 1.0) {
-    d.block = vec2(0.078, 0.056) * stretch;
-    d.street = 0.0038;
-    d.avenue = 0.006;
-    d.trees = 0.24;
-  } else if (d.kind == 2.0) {
-    d.block = vec2(0.06, 0.052) * stretch;
-    d.street = 0.0042;
-    d.avenue = 0.0065;
-    d.trees = 0.14;
-  } else {
-    d.block = vec2(0.15, 0.095) * stretch;
-    d.street = 0.0045;
-    d.avenue = 0.0065;
-    d.trees = 0.06;
-  }
-  return d;
 }
 
 struct Site {
@@ -1274,6 +1321,7 @@ vec3 cityColor(vec2 p, District d, float urban, vec3 ground) {
   vec4 trees = canopy(p, density * s.present + (1.0 - s.present) * 0.25, 0.0058);
   bool leaning = d.kind != 0.0 && s.lotDetail > 0.5;
   trees.xw *= 1.0 - s.building;
+  carMask = vec2(s.road * smoothstep(0.1, 0.3, urban) * (1.0 - trees.x), trees.w);
   color = withTrees(color, trees);
   if (!leaning) color = mix(color, roofColor(p, s, d), s.building);
   float best = -1.0;
@@ -1314,6 +1362,7 @@ vec3 cityColor(vec2 p, District d, float urban, vec3 ground) {
     }
   }
   bool roof = best >= 0.0 && best >= bestHeight - 1e-6;
+  if (best >= 0.0) carMask.x = 0.0;
   if (best >= 0.0 && !roof) {
     vec2 normal = bestAxis < 0.5 ? vec2(sign(travel.x), 0.0) : vec2(0.0, sign(travel.y));
     float along = bestAxis < 0.5 ? bestPoint.y : bestPoint.x;
@@ -1331,6 +1380,7 @@ vec3 cityColor(vec2 p, District d, float urban, vec3 ground) {
     return mix(surface, surface * SHADE, shade);
   }
   shade = mix(s.built * 0.45 * min(1.0, s.height * SHADOW_LENGTH / max(d.block.x * 0.3, 1e-3)), shade, s.lotDetail);
+  carMask.y = max(carMask.y, shade);
   return mix(color, color * SHADE, shade);
 }
 
@@ -1374,14 +1424,18 @@ vec4 satellite(vec2 p, vec3 r, vec2 gradient) {
   float urban = urbanMask(p, r, elevation, coast) * fill(coast - beachWidth - 0.004);
   if (urban > 0.01) {
     District d = districtAt(p);
-    color = mix(color, cityColor(p, d, urban, color), smoothstep(0.0, 0.2, urban));
+    float city = smoothstep(0.0, 0.2, urban);
+    color = mix(color, cityColor(p, d, urban, color), city);
+    carMask.x *= city;
   }
   color = mix(color, sand, beach);
+  carMask.x *= 1.0 - beach;
   float gap = highwayGap(p);
   float onLand = fill(coast - 0.002) * (1.0 - smoothstep(0.12, 0.2, elevation)) * smoothstep(0.1, 0.3, land.z);
   float road = band(gap, 0.0085, 2.0) * onLand;
   if (road > 0.0 || gap < 0.03) {
     float lift = band(highwayGap(p + normalize(SUN) * 0.006), 0.0085, 2.0) * onLand * (1.0 - road);
+    carMask = vec2(carMask.x * (1.0 - road), max(carMask.y, lift * 0.85));
     color = mix(color, color * SHADE, lift * 0.85);
     vec3 concrete = tone(vec3(0.68, 0.7, 0.69)) * (1.0 + speckle(p * 0.8) * 0.2);
     float median = box(gap, 0.0006);
@@ -1445,6 +1499,7 @@ vec4 digitalWorld(vec2 p, vec3 r, vec2 gradient) {
     city += palette[1] * max(streets * 0.55, avenues);
     color = mix(color, city, urban);
     glow = mix(glow, outline * 0.7 + max(streets * 0.4, avenues) + windows * 0.5 + built * 0.06, urban);
+    carMask = vec2(urban, 0.0);
   }
   return vec4(color, clamp(glow, 0.0, 1.0));
 }
@@ -1459,6 +1514,141 @@ void main() {
   vec2 gradient = vec2(rx - lowR, ry - lowR) / delta;
   vec4 color = digital == 1 ? digitalWorld(p, r, gradient) : satellite(p, r, gradient);
   outputColor = vec4(sqrt(clamp(color.rgb, 0.0, 1.0)), color.a);
+  roadMask = vec4(clamp(carMask, 0.0, 1.0), 0.0, 1.0);
+}`;
+
+const trafficGlsl = `const float CAR_SPEED = 0.015;
+const float CAR_LENGTH = 0.0038;
+const vec2 CAR_SHADOW = vec2(0.00026, 0.00033);
+
+float cover(float x, float halfSize, float pixel) {
+  return clamp((min(x + 0.5 * pixel, halfSize) - max(x - 0.5 * pixel, -halfSize)) / pixel, 0.0, 1.0);
+}
+vec3 carPaint(float pick) {
+  return pick < 0.3 ? vec3(0.74)
+    : pick < 0.5 ? vec3(0.035)
+    : pick < 0.72 ? vec3(0.36, 0.37, 0.38)
+    : pick < 0.82 ? vec3(0.4, 0.03, 0.025)
+    : pick < 0.93 ? vec3(0.09, 0.13, 0.21)
+    : vec3(0.72, 0.5, 0.05);
+}
+
+struct Lane {
+  float local;
+  float slot;
+  float pace;
+  float dir;
+  float side;
+  float y;
+  vec2 h;
+  float jitter;
+};
+
+Lane laneAt(float along, float across, float halfWidth, float lanes, float flow, float speed, float slotSize, float seed, float time) {
+  Lane lane;
+  lane.side = across < 0.0 ? -1.0 : 1.0;
+  lane.dir = lane.side * flow;
+  float width = halfWidth / lanes;
+  float offset = abs(across);
+  float index = min(floor(offset / width), lanes - 1.0);
+  lane.y = offset - (index + 0.5) * width;
+  float pick = hash12(vec2(seed * 97.0 + index * lane.side * 13.0, lane.side * 5.0 + 3.1));
+  lane.pace = speed * mix(0.8, 1.2, pick);
+  lane.slot = slotSize * mix(1.0, 1.5, fract(pick * 7.31));
+  float u = along - lane.dir * lane.pace * time;
+  float n = floor(u / lane.slot);
+  lane.local = u - n * lane.slot;
+  lane.h = hash22(vec2(n, pick * 113.0 + 17.0));
+  lane.jitter = hash12(vec2(n * 1.7, pick * 71.0 + 5.0));
+  return lane;
+}
+
+void drive(float along, float across, float halfWidth, float lanes, float flow, float speed, float density, float seed, vec2 shadowShift, float time, float pixel, inout vec4 car, inout float shadow) {
+  Lane lane = laneAt(along, across, halfWidth, lanes, flow, speed, 0.0075, seed, time);
+  if (lane.h.x >= density) return;
+  float big = step(fract(lane.h.y * 13.7), 0.07);
+  float len = big > 0.5 ? 0.0064 : mix(0.0034, 0.0044, fract(lane.h.y * 5.3));
+  float wide = big > 0.5 ? 0.0019 : 0.0016;
+  float center = lane.slot * 0.5 + (lane.jitter - 0.5) * max(0.0, lane.slot - len - 0.0012);
+  float x = (lane.local - center) * lane.dir;
+  vec2 shift = vec2(lane.dir * shadowShift.x, lane.side * shadowShift.y);
+  float body = cover(x, len * 0.5, pixel) * cover(lane.y, wide * 0.5, pixel);
+  float shade = cover(x - shift.x, len * 0.5, pixel) * cover(lane.y - shift.y, wide * 0.5, pixel);
+  float glass = max(cover(x - len * 0.18, len * 0.09, pixel), cover(x + len * 0.3, len * 0.06, pixel)) * cover(lane.y, wide * 0.38, pixel);
+  float detail = smoothstep(2.0, 5.0, wide / pixel) * (big > 0.5 ? 0.3 : 0.85);
+  vec3 paint = big > 0.5 ? vec3(0.7, 0.7, 0.68) : carPaint(fract(lane.h.y * 7.9 + lane.jitter * 3.3));
+  paint = mix(paint, vec3(0.012, 0.014, 0.018), glass * detail);
+  car.rgb += (1.0 - car.a) * paint * body;
+  car.a += (1.0 - car.a) * body;
+  shadow = max(shadow, shade);
+}
+
+void cityTraffic(vec2 p, vec2 anchor, District d, float pixel, float time, inout vec4 car, inout float shadow) {
+  float edgeAcross = d.edgeAcross + dot(p - anchor, d.edge);
+  bool arterial = abs(edgeAcross) < ARTERIAL;
+  if (!arterial && edgeAcross * d.edgeAcross < 0.0) return;
+  vec2 tangent = vec2(-d.edge.y, d.edge.x);
+  vec2 local = turn(p, -d.angle) + d.cell * 0.37;
+  vec2 cell = local / d.block;
+  vec2 k = floor(cell + 0.5);
+  vec2 across = (cell - k) * d.block;
+  vec2 shift = turn(CAR_SHADOW, -d.angle);
+  float wideX = step(mod(k.x, 4.0), 0.5);
+  float wideY = step(mod(k.y, 3.0), 0.5);
+  float halfX = mix(d.street, d.avenue, wideX);
+  float halfY = mix(d.street, d.avenue, wideY);
+  if (arterial || abs(across.x) < halfX) {
+    float seed = arterial ? d.edgeSeed : hash12(vec2(k.x, 0.5) + d.cell * 7.13 + seedOffset);
+    drive(
+      arterial ? dot(p, tangent) : local.y,
+      arterial ? edgeAcross : across.x,
+      arterial ? ARTERIAL : halfX,
+      arterial ? 3.0 : 1.0 + wideX,
+      -1.0,
+      CAR_SPEED * (arterial ? 1.25 : mix(0.8, 1.0, wideX)),
+      traffic * (arterial ? 0.8 : mix(0.55, 0.75, wideX)),
+      seed,
+      arterial ? vec2(dot(CAR_SHADOW, tangent), dot(CAR_SHADOW, d.edge)) : shift.yx,
+      time, pixel, car, shadow);
+  }
+  if (!arterial && abs(across.y) < halfY) {
+    float seed = hash12(vec2(0.5, k.y) + d.cell * 3.71 + seedOffset * 1.3);
+    drive(local.x, across.y, halfY, 1.0 + wideY, 1.0, CAR_SPEED * mix(0.8, 1.0, wideY), traffic * mix(0.55, 0.75, wideY), seed, shift, time, pixel, car, shadow);
+  }
+}
+
+void neonDrive(float along, float across, float halfWidth, float lanes, float flow, float density, float seed, float time, float pixel, inout vec3 light) {
+  Lane lane = laneAt(along, across, halfWidth, lanes, flow, CAR_SPEED * 1.2, 0.014, seed, time);
+  if (lane.h.x >= density) return;
+  float tail = lane.pace * 0.4;
+  float extent = tail + 0.0012;
+  float center = lane.slot * 0.5 + (lane.jitter - 0.5) * max(0.0, lane.slot - extent - 0.002);
+  float x = (lane.local - center) * lane.dir - extent * 0.5 + 0.0006;
+  float thick = cover(lane.y, max(0.00045, 0.5 * pixel), pixel);
+  float head = cover(x, 0.0006, pixel);
+  float trail = cover(x + 0.0006 + tail * 0.5, tail * 0.5, pixel) * clamp(1.0 + (x + 0.0006) / tail, 0.0, 1.0);
+  float fade = smoothstep(1.5, 4.0, halfWidth / lanes / pixel);
+  light += (lane.dir > 0.0 ? trafficLights[0] : trafficLights[1]) * thick * (head * 1.6 + trail * 0.6) * fade;
+}
+
+void neonTraffic(vec2 p, Grid grid, float pixel, float time, inout vec3 light) {
+  vec2 local = turn(p, grid.angle) / grid.block;
+  vec2 k = floor(local + 0.5);
+  vec2 across = (local - k) * grid.block;
+  float halfX = mod(k.x, 4.0) < 0.5 ? 0.011 : 0.0052;
+  float halfY = mod(k.y, 3.0) < 0.5 ? 0.0095 : 0.0048;
+  vec2 seed = vec2(hash12(vec2(k.x, 0.5) + grid.district * 7.13 + seedOffset), hash12(vec2(0.5, k.y) + grid.district * 3.71 + seedOffset * 1.3));
+  if (abs(across.x) < halfX) neonDrive(local.y * grid.block.y, across.x, halfX, halfX > 0.008 ? 2.0 : 1.0, -1.0, traffic * 0.7, seed.x, time, pixel, light);
+  if (abs(across.y) < halfY) neonDrive(local.x * grid.block.x, across.y, halfY, halfY > 0.008 ? 2.0 : 1.0, 1.0, traffic * 0.7, seed.y, time, pixel, light);
+}`;
+
+const samplingGlsl = `float interleavedNoise(vec2 pixel) {
+  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+vec4 pathAt(vec4 open, vec4 close, float s) {
+  vec4 slope = close - open;
+  vec4 curve = 2.0 * (close + open - 2.0 * cameraMid);
+  return cameraMid + s * slope + s * s * curve;
 }`;
 
 const compositeShader = `#version 300 es
@@ -1502,20 +1692,18 @@ uniform vec3 airColor;
 uniform vec3 cloudShade;
 uniform vec3 cloudLight;
 out vec4 outputColor;
+#ifdef TRAFFIC
+uniform sampler2D trafficPaint;
+uniform sampler2D trafficShade;
+#endif
 
-float interleavedNoise(vec2 pixel) {
-  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-}
-vec4 pathAt(vec4 open, vec4 close, float s) {
-  vec4 slope = close - open;
-  vec4 curve = 2.0 * (close + open - 2.0 * cameraMid);
-  return cameraMid + s * slope + s * s * curve;
-}
 vec2 turn(vec2 point, float angle) {
   float c = cos(angle);
   float s = sin(angle);
   return vec2(c * point.x - s * point.y, s * point.x + c * point.y);
 }
+
+${samplingGlsl}
 vec4 plateTexel(int slot, vec2 uv, float lod) {
   if (slot == 0) return textureLod(plate0, uv, lod);
   if (slot == 1) return textureLod(plate1, uv, lod);
@@ -1565,9 +1753,9 @@ float cloudShape(vec2 uv, float lod) {
   float wisps = textureLod(noiseMap, uv * 13.0 + vec2(0.67, 0.19), lod + 3.7).r;
   return broad * 0.56 + patches * 0.26 + puffs * 0.12 + wisps * 0.06;
 }
-float cloudDensity(float shape, float amount) {
+float cloudDensity(float puff, float amount) {
   float threshold = mix(0.8, 0.42, amount);
-  return smoothstep(threshold, threshold + 0.13, shape);
+  return smoothstep(threshold, threshold + 0.13, puff);
 }
 vec2 cloudLayer(vec2 turned, vec4 camera, vec4 transform, float ceiling, float amount, float band) {
   float lift = camera.z - ceiling;
@@ -1579,9 +1767,9 @@ vec2 cloudLayer(vec2 turned, vec4 camera, vec4 transform, float ceiling, float a
   vec2 uv = (turned * lift + camera.xy) * transform.x + transform.yz;
   float lod = max(0.0, log2(max(lift, 1e-4) * transform.w));
   float blur = log2(max(1.0, stride)) * 0.5;
-  float shape = cloudShape(uv, lod + blur);
-  float density = cloudDensity(shape, amount) * visible;
-  float relief = shape - cloudShape(uv + vec2(0.006, 0.01), lod + blur + 0.6);
+  float puff = cloudShape(uv, lod + blur);
+  float density = cloudDensity(puff, amount) * visible;
+  float relief = puff - cloudShape(uv + vec2(0.006, 0.01), lod + blur + 0.6);
   return vec2(density, density * clamp(0.62 + relief * 7.0, 0.0, 1.0));
 }
 vec3 saturate3(vec3 color, float amount) {
@@ -1625,6 +1813,13 @@ void main() {
     }
   }
   vec3 color = total / max(weights, vec3(0.001));
+#ifdef TRAFFIC
+  ivec2 carTexel = ivec2(gl_FragCoord.xy);
+  vec3 lift = texelFetch(trafficPaint, carTexel, 0).rgb;
+  lift *= lift * (digital == 1 ? 4.0 : 1.0);
+  color = color * texelFetch(trafficShade, carTexel, 0).rgb + lift;
+  if (digital == 1) glow += lift * 0.5;
+#endif
   vec2 centered = frame / min(resolution.x, resolution.y);
   float radius = dot(centered, centered);
   if (skySamples > 0.0) {
@@ -1671,6 +1866,147 @@ void main() {
   encoded = mix(encoded, overlay, tint.a) + (jitter - 0.5) / 255.0 * look;
   outputColor = vec4(clamp(encoded, 0.0, 1.0) * alpha, alpha);
 }`;
+
+const carShader = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform vec2 resolution;
+uniform sampler2D roads0;
+uniform sampler2D roads1;
+uniform sampler2D roads2;
+uniform sampler2D roads3;
+uniform sampler2D roads4;
+uniform sampler2D roads5;
+uniform vec4 plateTransform[${PLATE_SLOTS}];
+uniform vec4 plateInfo[${PLATE_SLOTS}];
+uniform int plateCount;
+uniform vec4 cameraOpen;
+uniform vec4 cameraMid;
+uniform vec4 cameraClose;
+uniform int sampleCount;
+uniform float stride;
+uniform float defocus;
+uniform vec2 seedOffset;
+uniform vec4 shape;
+uniform vec4 land;
+uniform vec4 anchors;
+uniform float harbor;
+uniform float traffic;
+uniform vec2 trafficOrigin;
+uniform float trafficScale;
+uniform float trafficTime;
+uniform float trafficShutter;
+uniform vec3 trafficLights[2];
+layout(location = 0) out vec4 paintLayer;
+layout(location = 1) out vec4 shadeLayer;
+
+${worldGlsl}
+
+${trafficGlsl}
+
+${samplingGlsl}
+void addRoads(sampler2D roads, int slot, vec2 ground, float scale, float spread, inout vec4 found) {
+  if (slot >= plateCount || found.z < 0.004) return;
+  vec4 transform = plateTransform[slot];
+  vec4 info = plateInfo[slot];
+  vec2 uv = ground * transform.xy + transform.zw;
+  vec2 edge = min(uv, 1.0 - uv);
+  float inside = min(edge.x, edge.y);
+  if (inside <= 0.0) return;
+  vec4 texel = textureLod(roads, uv, max(0.0, log2(scale * info.x) - 0.25 + spread));
+  float weight = (info.y > 0.0 ? smoothstep(0.0, info.y, inside) : 1.0) * info.w * mix(1.0, texel.a, info.z);
+  float share = found.z * weight * (1.0 - info.z);
+  found.xy += share * texel.rg;
+  found.w += share;
+  found.z *= 1.0 - weight;
+}
+vec2 roadsAt(vec2 ground, float scale, float spread) {
+  vec4 found = vec4(0.0, 0.0, 1.0, 0.0);
+  addRoads(roads0, 0, ground, scale, spread, found);
+  addRoads(roads1, 1, ground, scale, spread, found);
+  addRoads(roads2, 2, ground, scale, spread, found);
+  addRoads(roads3, 3, ground, scale, spread, found);
+  addRoads(roads4, 4, ground, scale, spread, found);
+  addRoads(roads5, 5, ground, scale, spread, found);
+  return vec2(found.x, found.y / max(found.w, 0.001));
+}
+
+void main() {
+  vec2 frame = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) - resolution * 0.5;
+  float jitter = interleavedNoise(gl_FragCoord.xy);
+  float spread = sampleCount > 1 ? max(0.0, log2(max(1.0, stride)) * 0.5) : 0.0;
+  spread += defocus > 0.0 ? max(0.0, log2(max(1.0, defocus * inversesqrt(float(sampleCount))))) : 0.0;
+  vec2 middle = turn(frame, cameraMid.w);
+  float before = length(turn(frame, cameraOpen.w) * cameraOpen.z + cameraOpen.xy - middle);
+  float after = length(turn(frame, cameraClose.w) * cameraClose.z + cameraClose.xy - middle);
+  float smear = (before + after + defocus) * trafficScale / CAR_LENGTH;
+  float visible = 1.0 - smoothstep(16.0, 32.0, smear);
+  float reach = 2.0 + 2.0 * (max(before, after) + defocus);
+  if (visible <= 0.0 || roadsAt(middle, 1.0, spread + log2(reach)).x < 0.0005) {
+    paintLayer = vec4(0.0, 0.0, 0.0, 1.0);
+    shadeLayer = vec4(1.0);
+    return;
+  }
+  vec4 car = vec4(0.0);
+  float carShadow = 0.0;
+  float carShade = 0.0;
+  vec3 carLight = vec3(0.0);
+  vec2 anchor = trafficOrigin + middle * trafficScale;
+#ifdef DIGITAL
+  Grid grid = neonGrid(anchor);
+#else
+  District district = districtAt(anchor);
+#endif
+  for (int index = 0; index < sampleCount; index++) {
+    float s = sampleCount > 1 ? (float(index) + jitter) / float(sampleCount) - 0.5 : 0.0;
+    vec4 camera = pathAt(cameraOpen, cameraClose, s);
+    vec2 lens = defocus > 0.0 ? turn(vec2(defocus * sqrt((float(index) + 0.5) / float(sampleCount)), 0.0), float(index) * 2.39996 + jitter * 6.28318) : vec2(0.0);
+    vec2 ground = turn(frame + lens, camera.w) * camera.z + camera.xy;
+    float pixel = camera.z * trafficScale;
+    vec2 roads = pixel < 0.0055 ? roadsAt(ground, camera.z, spread) : vec2(0.0);
+    if (roads.x > 0.02) {
+      vec2 p = trafficOrigin + ground * trafficScale;
+      float moment = trafficTime + s * trafficShutter;
+#ifdef DIGITAL
+      vec3 light = vec3(0.0);
+      neonTraffic(p, grid, pixel, moment, light);
+      carLight += light * roads.x;
+#else
+      vec4 found = vec4(0.0);
+      float shadow = 0.0;
+      cityTraffic(p, anchor, district, pixel, moment, found, shadow);
+      float fade = roads.x * smoothstep(0.3, 0.9, 0.0016 / pixel);
+      car += found * fade;
+      carShadow += shadow * fade;
+      carShade += roads.y * found.a * fade;
+#endif
+    }
+  }
+  float samples = float(sampleCount);
+  float cover = min(1.0, car.a / samples);
+  vec3 paint = car.rgb / max(car.a, 0.0001) * mix(vec3(1.0), SHADE, carShade / max(car.a, 0.0001));
+  vec3 keep = mix(vec3(1.0), SHADE, min(1.0, carShadow / samples) * 0.75) * (1.0 - cover);
+  vec3 lift = (paint * cover + carLight / samples) * visible;
+#ifdef DIGITAL
+  float range = 4.0;
+#else
+  float range = 1.0;
+#endif
+  paintLayer = vec4(sqrt(clamp(lift / range, 0.0, 1.0)), 1.0);
+  shadeLayer = vec4(mix(vec3(1.0), keep, visible), 1.0);
+}`;
+
+const neonCarShader = carShader.replace('#version 300 es\n', '#version 300 es\n#define DIGITAL\n');
+const trafficShader = compositeShader.replace(
+	'#version 300 es\n',
+	'#version 300 es\n#define TRAFFIC\n',
+);
+const trafficSources = {traffic: trafficShader, cars: carShader, neonCars: neonCarShader};
+
+type Program = {
+	readonly program: WebGLProgram;
+	readonly uniform: (name: string) => WebGLUniformLocation | null;
+};
 
 type PendingProgram = {
 	readonly program: WebGLProgram;
@@ -1738,6 +2074,7 @@ function linearTexture(gl: WebGL2RenderingContext, mipmapped: boolean, wrap: num
 
 type CachedTexture = {
 	readonly texture: WebGLTexture;
+	readonly roads: WebGLTexture | null;
 	readonly bytes: number;
 	readonly width: number;
 	used: number;
@@ -1806,6 +2143,14 @@ type ShaderState = {
 	readonly plans: Map<string, PlateSpec[]>;
 	readonly maxSize: number;
 	compiling: readonly PendingProgram[] | null;
+	readonly extras: Map<string, Program>;
+	readonly extrasCompiling: Map<string, PendingProgram>;
+	layers: {
+		readonly paint: WebGLTexture;
+		readonly shade: WebGLTexture;
+		readonly width: number;
+		readonly height: number;
+	} | null;
 	primed: boolean;
 	frame: number;
 	users: number;
@@ -1858,6 +2203,9 @@ function setup(): ShaderState {
 		plans: new Map(),
 		maxSize: Math.min(MAX_PLATE_SIZE, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number),
 		compiling: [composite, generator],
+		extras: new Map(),
+		extrasCompiling: new Map(),
+		layers: null,
 		primed: false,
 		frame: 0,
 		users: 0,
@@ -1868,7 +2216,10 @@ function setup(): ShaderState {
 
 function destroy(state: ShaderState) {
 	const {gl} = state;
-	for (const entry of state.cache.values()) gl.deleteTexture(entry.texture);
+	for (const entry of state.cache.values()) {
+		gl.deleteTexture(entry.texture);
+		gl.deleteTexture(entry.roads);
+	}
 	state.cache.clear();
 	gl.deleteTexture(state.noise);
 	gl.deleteTexture(state.scene);
@@ -1876,6 +2227,12 @@ function destroy(state: ShaderState) {
 	gl.deleteBuffer(state.buffer);
 	gl.deleteVertexArray(state.vao);
 	gl.deleteProgram(state.composite);
+	for (const {program} of [...state.extras.values(), ...state.extrasCompiling.values()])
+		gl.deleteProgram(program);
+	if (state.layers) {
+		gl.deleteTexture(state.layers.paint);
+		gl.deleteTexture(state.layers.shade);
+	}
 	gl.deleteProgram(state.generator);
 }
 
@@ -1908,6 +2265,60 @@ function compiled(state: ShaderState) {
 	);
 }
 
+function startTraffic(state: ShaderState, digital: boolean) {
+	for (const name of ['traffic', digital ? 'neonCars' : 'cars'] as const) {
+		if (state.extras.has(name) || state.extrasCompiling.has(name)) continue;
+		state.extrasCompiling.set(name, startProgram(state.gl, trafficSources[name], name));
+	}
+}
+
+function extraProgram(state: ShaderState, name: keyof typeof trafficSources) {
+	const ready = state.extras.get(name);
+	if (ready) return ready;
+	const pending =
+		state.extrasCompiling.get(name) ?? startProgram(state.gl, trafficSources[name], name);
+	finishProgram(state.gl, pending);
+	state.extrasCompiling.delete(name);
+	const program = {program: pending.program, uniform: uniformLookup(state.gl, pending.program)};
+	state.extras.set(name, program);
+	return program;
+}
+
+function trafficPrograms(state: ShaderState, digital: boolean) {
+	return {
+		composite: extraProgram(state, 'traffic'),
+		cars: extraProgram(state, digital ? 'neonCars' : 'cars'),
+	};
+}
+
+function trafficLayers(state: ShaderState, width: number, height: number) {
+	const {gl} = state;
+	if (state.layers?.width === width && state.layers.height === height) return state.layers;
+	if (state.layers) {
+		gl.deleteTexture(state.layers.paint);
+		gl.deleteTexture(state.layers.shade);
+	}
+	gl.activeTexture(gl.TEXTURE0 + LAYER_UNIT);
+	const layer = () => {
+		const texture = linearTexture(gl, false, gl.CLAMP_TO_EDGE);
+		gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+		return texture;
+	};
+	state.layers = {paint: layer(), shade: layer(), width, height};
+	return state.layers;
+}
+
+function carsVisible(
+	world: World,
+	middle: Camera,
+	open: readonly number[],
+	close: readonly number[],
+) {
+	if (world.traffic <= 0) return false;
+	const lowest = Math.min(1, open[2], close[2]) * 0.9;
+	return (middle.scale / world.terrainUnit) * lowest < CAR_PIXEL_LIMIT;
+}
+
 function finishCompiling(state: ShaderState) {
 	if (!state.compiling) return;
 	for (const pending of state.compiling) finishProgram(state.gl, pending);
@@ -1935,6 +2346,7 @@ function evict(state: ShaderState, keep: ReadonlySet<string>, limit = PLATE_BUDG
 		if (bytes <= limit) break;
 		if (keep.has(key)) continue;
 		state.gl.deleteTexture(entry.texture);
+		state.gl.deleteTexture(entry.roads);
 		state.cache.delete(key);
 		bytes -= entry.bytes;
 	}
@@ -1945,9 +2357,13 @@ function generatePlate(state: ShaderState, world: World, plate: PlateSpec) {
 	const levels = mipLevels(plate.width, plate.height);
 	const texture = linearTexture(gl, true, gl.CLAMP_TO_EDGE);
 	gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, plate.width, plate.height);
+	const roads = world.traffic > 0 ? linearTexture(gl, true, gl.CLAMP_TO_EDGE) : null;
+	if (roads) gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RG8, plate.width, plate.height);
 	gl.bindVertexArray(state.vao);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, state.framebuffer);
 	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, roads, 0);
+	gl.drawBuffers(roads ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1] : [gl.COLOR_ATTACHMENT0]);
 	gl.viewport(0, 0, plate.width, plate.height);
 	gl.useProgram(state.generator);
 	const {from} = world.route;
@@ -1976,9 +2392,14 @@ function generatePlate(state: ShaderState, world: World, plate: PlateSpec) {
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	gl.bindTexture(gl.TEXTURE_2D, texture);
 	gl.generateMipmap(gl.TEXTURE_2D);
+	if (roads) {
+		gl.bindTexture(gl.TEXTURE_2D, roads);
+		gl.generateMipmap(gl.TEXTURE_2D);
+	}
 	const entry = {
 		texture,
-		bytes: Math.round(plate.width * plate.height * 4 * 1.34),
+		roads,
+		bytes: Math.round(plate.width * plate.height * (roads ? 6 : 4) * 1.34),
 		width: plate.width,
 		used: state.frame,
 	};
@@ -1995,6 +2416,7 @@ function imageTexture(state: ShaderState, plate: ImagePlate) {
 	gl.generateMipmap(gl.TEXTURE_2D);
 	const entry = {
 		texture,
+		roads: null,
 		bytes: Math.round(plate.bitmap.width * plate.bitmap.height * 4 * 1.34),
 		width: plate.bitmap.width,
 		used: state.frame,
@@ -2082,7 +2504,7 @@ function drawWorld(
 	world: World,
 	progress: number,
 ) {
-	const {gl, compositeUniform: uniform} = state;
+	const {gl} = state;
 	const {width, height, passedProps} = params;
 	const {route} = world;
 	state.frame++;
@@ -2125,38 +2547,96 @@ function drawWorld(
 	const textures = plates.map((plate) => plateTexture(state, world, plate));
 	evict(state, new Set(plates.map((plate) => cacheKey(world, plate))));
 
+	const cars = carsVisible(world, middle, open, close);
+	const traffic = cars ? trafficPrograms(state, world.digital) : null;
+	const layers = traffic ? trafficLayers(state, width, height) : null;
+	gl.disable(gl.BLEND);
+	gl.bindVertexArray(state.vao);
+	for (let slot = 0; slot < PLATE_SLOTS; slot++) {
+		gl.activeTexture(gl.TEXTURE0 + slot);
+		gl.bindTexture(gl.TEXTURE_2D, textures[slot]?.texture ?? state.noise);
+		if (!traffic) continue;
+		gl.activeTexture(gl.TEXTURE0 + ROAD_UNIT + slot);
+		gl.bindTexture(gl.TEXTURE_2D, textures[slot]?.roads ?? textures[slot]?.texture ?? state.noise);
+	}
+	const shared = (uniform: Program['uniform']) => {
+		plates.forEach((plate, slot) => {
+			const spanX = plate.bounds.maxX - plate.bounds.minX;
+			const spanY = plate.bounds.maxY - plate.bounds.minY;
+			gl.uniform4f(
+				uniform(`plateTransform[${slot}]`),
+				middle.scale / spanX,
+				middle.scale / spanY,
+				(middle.x - plate.bounds.minX) / spanX,
+				(middle.y - plate.bounds.minY) / spanY,
+			);
+			gl.uniform4f(
+				uniform(`plateInfo[${slot}]`),
+				(textures[slot].width * middle.scale) / spanX,
+				plate.kind === 'image' ? 0.02 : 0.03,
+				plate.kind === 'image' ? 1 : 0,
+				plate.kind === 'image' ? 1 : 1 - smooth(0.5, 1, middle.level - plate.level),
+			);
+		});
+		for (let slot = 0; slot < PLATE_SLOTS; slot++) {
+			gl.uniform1i(uniform(`plate${slot}`), slot);
+			gl.uniform1i(uniform(`roads${slot}`), ROAD_UNIT + slot);
+		}
+		gl.uniform1i(uniform('plateCount'), plates.length);
+		gl.uniform2f(uniform('resolution'), width, height);
+		gl.uniform4f(uniform('cameraOpen'), ...open);
+		gl.uniform4f(uniform('cameraMid'), 0, 0, 1, middle.bearing);
+		gl.uniform4f(uniform('cameraClose'), ...close);
+		gl.uniform1i(uniform('sampleCount'), samples);
+		gl.uniform1f(uniform('stride'), travel / samples);
+		gl.uniform1f(uniform('defocus'), defocus);
+		gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
+	};
+
+	if (traffic && layers) {
+		const {uniform} = traffic.cars;
+		const seconds = (params.presentationDurationInFrames - 1) / passedProps.fps;
+		gl.bindFramebuffer(gl.FRAMEBUFFER, state.framebuffer);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layers.paint, 0);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, layers.shade, 0);
+		gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+		gl.viewport(0, 0, width, height);
+		gl.useProgram(traffic.cars.program);
+		shared(uniform);
+		gl.uniform1f(uniform('traffic'), world.traffic);
+		gl.uniform2f(
+			uniform('trafficOrigin'),
+			(middle.x - route.from.x) / world.terrainUnit,
+			(middle.y - route.from.y) / world.terrainUnit,
+		);
+		gl.uniform1f(uniform('trafficScale'), middle.scale / world.terrainUnit);
+		gl.uniform1f(uniform('trafficTime'), progress * seconds);
+		gl.uniform1f(uniform('trafficShutter'), shutter * seconds);
+		gl.uniform2f(uniform('seedOffset'), ...world.seedOffset);
+		gl.uniform4f(uniform('shape'), ...world.shape);
+		gl.uniform4f(uniform('land'), world.land[0], world.land[1], world.land[2], world.land[3]);
+		gl.uniform4f(uniform('anchors'), ...world.anchors);
+		gl.uniform1f(uniform('harbor'), world.harbor);
+		gl.uniform3fv(uniform('trafficLights'), [...world.palette[2], ...world.palette[1]]);
+		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+	}
+
+	const {program, uniform} = traffic?.composite ?? {
+		program: state.composite,
+		uniform: state.compositeUniform,
+	};
 	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 	gl.viewport(0, 0, width, height);
-	gl.disable(gl.BLEND);
-	gl.useProgram(state.composite);
-	gl.bindVertexArray(state.vao);
-	plates.forEach((plate, slot) => {
-		const spanX = plate.bounds.maxX - plate.bounds.minX;
-		const spanY = plate.bounds.maxY - plate.bounds.minY;
-		gl.activeTexture(gl.TEXTURE0 + slot);
-		gl.bindTexture(gl.TEXTURE_2D, textures[slot].texture);
-		gl.uniform1i(uniform(`plate${slot}`), slot);
-		gl.uniform4f(
-			uniform(`plateTransform[${slot}]`),
-			middle.scale / spanX,
-			middle.scale / spanY,
-			(middle.x - plate.bounds.minX) / spanX,
-			(middle.y - plate.bounds.minY) / spanY,
-		);
-		gl.uniform4f(
-			uniform(`plateInfo[${slot}]`),
-			(textures[slot].width * middle.scale) / spanX,
-			plate.kind === 'image' ? 0.02 : 0.03,
-			plate.kind === 'image' ? 1 : 0,
-			plate.kind === 'image' ? 1 : 1 - smooth(0.5, 1, middle.level - plate.level),
-		);
-	});
-	for (let slot = plates.length; slot < PLATE_SLOTS; slot++) {
-		gl.activeTexture(gl.TEXTURE0 + slot);
-		gl.bindTexture(gl.TEXTURE_2D, state.noise);
-		gl.uniform1i(uniform(`plate${slot}`), slot);
+	gl.useProgram(program);
+	shared(uniform);
+	if (layers) {
+		gl.activeTexture(gl.TEXTURE0 + LAYER_UNIT);
+		gl.bindTexture(gl.TEXTURE_2D, layers.paint);
+		gl.uniform1i(uniform('trafficPaint'), LAYER_UNIT);
+		gl.activeTexture(gl.TEXTURE0 + LAYER_UNIT + 1);
+		gl.bindTexture(gl.TEXTURE_2D, layers.shade);
+		gl.uniform1i(uniform('trafficShade'), LAYER_UNIT + 1);
 	}
-	gl.uniform1i(uniform('plateCount'), plates.length);
 	gl.uniform3f(uniform('fallback'), ...world.fallback);
 
 	const scene = progress < 0.5 ? params.nextImage : params.prevImage;
@@ -2181,12 +2661,6 @@ function drawWorld(
 	const topScale = 2 ** route.topLevel;
 	const endScale = 2 ** (progress < 0.5 ? route.fromLevel : route.toLevel);
 	const seed = world.seedOffset[0] / 1000;
-	gl.uniform2f(uniform('resolution'), width, height);
-	gl.uniform4f(uniform('cameraOpen'), ...open);
-	gl.uniform4f(uniform('cameraMid'), 0, 0, 1, middle.bearing);
-	gl.uniform4f(uniform('cameraClose'), ...close);
-	gl.uniform1i(uniform('sampleCount'), samples);
-	gl.uniform1f(uniform('stride'), travel / samples);
 	gl.uniform4f(uniform('cloudHigh'), ...cloudTransform(middle, topScale * short * 1.9, seed));
 	gl.uniform4f(uniform('cloudLow'), ...cloudTransform(middle, endScale * short * 2.4, seed + 0.31));
 	gl.uniform4f(
@@ -2212,14 +2686,12 @@ function drawWorld(
 		world.tint * tintAt(route, progress),
 	);
 	gl.uniform1f(uniform('glare'), world.bloom * glare + 0.3 * pulse);
-	gl.uniform1f(uniform('defocus'), defocus);
 	gl.uniform1f(uniform('fringe'), 0.55 * smooth(4, 90, travel) * look + 0.6 * (high ?? 0) * drive);
 	gl.uniform1f(
 		uniform('flash'),
 		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.2 * pulse,
 	);
 	gl.uniform3f(uniform('audio'), pulse, (high ?? 0) * drive, (kick ?? 0) * drive);
-	gl.uniform1i(uniform('digital'), world.digital ? 1 : 0);
 	const accent = world.palette[3];
 	const glowColor = world.palette[2];
 	if (world.digital) {
@@ -2285,7 +2757,8 @@ function warmUpStep(state: ShaderState) {
 	}
 	const pixels =
 		next.kind === 'image' ? next.bitmap.width * next.bitmap.height : next.width * next.height;
-	const limit = PLATE_BUDGET * 0.9 - pixels * 4 * 1.34;
+	const texelBytes = next.kind === 'procedural' && world.traffic > 0 ? 6 : 4;
+	const limit = PLATE_BUDGET * 0.9 - pixels * texelBytes * 1.34;
 	evict(state, new Set(plates.map((plate) => cacheKey(world, plate))), limit);
 	if (cachedBytes(state) > limit) {
 		state.warmup = null;
@@ -2300,6 +2773,7 @@ function warmUp(state: ShaderState, world: World, bitmaps: readonly ImageBitmap[
 	if (getRemotionEnvironment().isRendering) return;
 	const running = state.warmup !== null;
 	state.warmup = {world, bitmaps};
+	if (world.traffic > 0) startTraffic(state, world.digital);
 	if (!running) whenIdle(() => warmUpStep(state));
 }
 
