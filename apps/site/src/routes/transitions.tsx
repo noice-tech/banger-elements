@@ -10,8 +10,8 @@ export const meta = () =>
 		title: `${transitionsSection.title} for Remotion`,
 		description: `${transitionsSection.description} Open one to play it and change its settings.`,
 		path: '/transitions',
-		image: '/share/world-jump.jpg',
-		imageAlt: 'World Jump flying over a coastline between two scenes',
+		image: '/share/sky-shift.jpg',
+		imageAlt: 'Sky Shift flying over a coastline between two scenes',
 	});
 
 const TransitionTile = ({entry}: {entry: TransitionEntry}) => {

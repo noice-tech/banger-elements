@@ -2,7 +2,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {useEffect, useMemo, useRef, useState, type SyntheticEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {getHtmlInCanvasUnsupportedMessage, HtmlInCanvas} from 'remotion';
-import {worldJumpColors} from '../../../../../packages/elements/src/elements/world-jump/world-jump';
+import {skyShiftColors} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
 import {highlightCode} from '../highlight';
 import {RecordedClip} from '../site/RecordedClip';
 import type {PreviewValue} from '../preview-config';
@@ -13,10 +13,10 @@ import {
 	DEMO_HEIGHT,
 	DEMO_TRACK,
 	DEMO_WIDTH,
-	WorldJumpDemo,
+	SkyShiftDemo,
 	demoDurationInFrames,
 	holdFrames,
-} from './world-jump-demo';
+} from './sky-shift-demo';
 import {
 	COLOR_KEYS,
 	CONTROLS,
@@ -27,10 +27,10 @@ import {
 	colorControls,
 	configuredCode,
 	presetSettings,
-	toJumpProps,
+	toShiftProps,
 	type Settings,
 	type Tab,
-} from './world-jump-settings';
+} from './sky-shift-settings';
 
 const TABS: readonly {readonly id: Tab; readonly label: string}[] = [
 	{id: 'look', label: 'Look'},
@@ -61,7 +61,7 @@ function Controls({
 }) {
 	const [tab, setTab] = useState<Tab>('look');
 	const [copyMessage, setCopyMessage] = useState('');
-	const defaultColors = worldJumpColors(
+	const defaultColors = skyShiftColors(
 		settings.style === 'digital' ? 'digital' : 'satellite',
 		settings.environment as 'coast' | 'islands' | 'mountains' | 'city',
 	);
@@ -89,7 +89,7 @@ function Controls({
 	const preset = activePreset(settings);
 
 	return (
-		<section className="preview-controls" aria-label="World Jump preview controls">
+		<section className="preview-controls" aria-label="Sky Shift preview controls">
 			<div className="controls-heading">
 				<div>
 					<strong>Preview settings</strong>
@@ -127,9 +127,9 @@ function Controls({
 						key={id}
 						type="button"
 						role="tab"
-						id={`world-jump-tab-${id}`}
+						id={`sky-shift-tab-${id}`}
 						aria-selected={tab === id}
-						aria-controls={`world-jump-panel-${id}`}
+						aria-controls={`sky-shift-panel-${id}`}
 						tabIndex={tab === id ? 0 : -1}
 						onClick={() => setTab(id)}
 						onKeyDown={(event) => {
@@ -137,7 +137,7 @@ function Controls({
 							if (next < 0) return;
 							event.preventDefault();
 							setTab(TABS[next]!.id);
-							document.getElementById(`world-jump-tab-${TABS[next]!.id}`)?.focus();
+							document.getElementById(`sky-shift-tab-${TABS[next]!.id}`)?.focus();
 						}}
 					>
 						{label}
@@ -148,8 +148,8 @@ function Controls({
 				<div
 					key={id}
 					role="tabpanel"
-					id={`world-jump-panel-${id}`}
-					aria-labelledby={`world-jump-tab-${id}`}
+					id={`sky-shift-panel-${id}`}
+					aria-labelledby={`sky-shift-tab-${id}`}
 					hidden={tab !== id}
 					tabIndex={0}
 				>
@@ -174,8 +174,8 @@ function Controls({
 			))}
 			<div
 				role="tabpanel"
-				id="world-jump-panel-more"
-				aria-labelledby="world-jump-tab-more"
+				id="sky-shift-panel-more"
+				aria-labelledby="sky-shift-tab-more"
 				hidden={tab !== 'more'}
 				tabIndex={0}
 			>
@@ -225,15 +225,15 @@ function Controls({
 export default function TransitionPreview({controlsTargetId}: {controlsTargetId: string}) {
 	const playerRef = useRef<PlayerRef>(null);
 	const [supported] = useState(() => HtmlInCanvas.isSupported());
-	const ready = usePlayerReady(playerRef, 'world-jump', supported);
+	const ready = usePlayerReady(playerRef, 'sky-shift', supported);
 	const [touchOnly] = useState(() => window.matchMedia('(hover: none)').matches);
 	const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
 	const seconds = Number(settings.seconds);
 	const inputProps = useMemo(
 		() => ({
-			jump: toJumpProps(
+			shift: toShiftProps(
 				settings,
-				worldJumpColors(
+				skyShiftColors(
 					settings.style === 'digital' ? 'digital' : 'satellite',
 					settings.environment as 'coast' | 'islands' | 'mountains' | 'city',
 				),
@@ -261,7 +261,7 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 					<Player
 						ref={playerRef}
 						className="preview-player"
-						component={WorldJumpDemo}
+						component={SkyShiftDemo}
 						inputProps={inputProps}
 						compositionWidth={DEMO_WIDTH}
 						compositionHeight={DEMO_HEIGHT}
@@ -277,7 +277,7 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 						style={{width: '100%', aspectRatio: '16 / 9'}}
 						errorFallback={({error}) => (
 							<p role="alert">
-								Preview unavailable: {error.message}. World Jump needs WebGL2 and graphics
+								Preview unavailable: {error.message}. Sky Shift needs WebGL2 and graphics
 								acceleration.
 							</p>
 						)}
@@ -285,7 +285,7 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 				</div>
 			) : (
 				<RecordedClip
-					slug="world-jump"
+					slug="sky-shift"
 					note={`${getHtmlInCanvasUnsupportedMessage()} Until then, this is a recording of the default settings.`}
 				/>
 			)}

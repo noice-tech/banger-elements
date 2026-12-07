@@ -3,10 +3,10 @@ import {linearTiming, TransitionSeries} from '@remotion/transitions';
 import React from 'react';
 import {AbsoluteFill, Composition, registerRoot, staticFile} from 'remotion';
 import {
-	worldJump,
-	type WorldJumpImage,
-	type WorldJumpProps,
-} from '../../../../packages/elements/src/elements/world-jump/world-jump';
+	skyShift,
+	type SkyShiftImage,
+	type SkyShiftProps,
+} from '../../../../packages/elements/src/elements/sky-shift/sky-shift';
 import {Rooftop, Synthwave} from '../../../../packages/elements/dist/components';
 
 const FPS = 30;
@@ -20,7 +20,7 @@ const mercator = (longitude: number, latitude: number) => ({
 	y: -EARTH_RADIUS * Math.log(Math.tan(Math.PI / 4 + (latitude * Math.PI) / 360)),
 });
 
-function swissimage(center: {x: number; y: number}, width: number): WorldJumpImage {
+function swissimage(center: {x: number; y: number}, width: number): SkyShiftImage {
 	const height = (width * 1350) / 2400;
 	const bbox = [
 		center.x - width / 2,
@@ -40,7 +40,7 @@ function swissimage(center: {x: number; y: number}, width: number): WorldJumpIma
 const JET_DEAU = mercator(6.15577, 46.20722);
 const AIRPORT = mercator(6.10578, 46.23169);
 const MIDPOINT = {x: (JET_DEAU.x + AIRPORT.x) / 2, y: (JET_DEAU.y + AIRPORT.y) / 2};
-const GENEVA: readonly WorldJumpImage[] = [
+const GENEVA: readonly SkyShiftImage[] = [
 	swissimage(JET_DEAU, 700),
 	swissimage(JET_DEAU, 1800),
 	swissimage(JET_DEAU, 4600),
@@ -97,20 +97,20 @@ const Card: React.FC<{readonly label: string; readonly from: string; readonly to
 );
 
 type DemoProps = {
-	readonly jump: WorldJumpProps;
+	readonly shift: SkyShiftProps;
 	readonly cards?: boolean;
 	readonly music?: boolean;
 	readonly credit?: string;
 };
 
-const Demo: React.FC<DemoProps> = ({jump, cards, music, credit}) => (
+const Demo: React.FC<DemoProps> = ({shift, cards, music, credit}) => (
 	<AbsoluteFill style={{backgroundColor: 'black'}}>
 		<TransitionSeries>
 			<TransitionSeries.Sequence durationInFrames={HOLD + JUMP}>
 				{cards ? <Card label="A" from="#ff2d87" to="#7c3aed" /> : <SceneA />}
 			</TransitionSeries.Sequence>
 			<TransitionSeries.Transition
-				presentation={worldJump(jump)}
+				presentation={skyShift(shift)}
 				timing={linearTiming({durationInFrames: JUMP})}
 			/>
 			<TransitionSeries.Sequence durationInFrames={JUMP + HOLD}>
@@ -139,33 +139,33 @@ const Demo: React.FC<DemoProps> = ({jump, cards, music, credit}) => (
 const DURATION = HOLD * 2 + JUMP;
 
 const demos: readonly {id: string; props: DemoProps; portrait?: boolean}[] = [
-	{id: 'WorldJump', props: {jump: {}}},
-	{id: 'WorldJumpPortrait', props: {jump: {}}, portrait: true},
+	{id: 'SkyShift', props: {shift: {}}},
+	{id: 'SkyShiftPortrait', props: {shift: {}}, portrait: true},
 	{
-		id: 'WorldJumpIslands',
-		props: {jump: {environment: 'islands', seed: 4, clouds: 0.55, rotation: -40}},
+		id: 'SkyShiftIslands',
+		props: {shift: {environment: 'islands', seed: 4, clouds: 0.55, rotation: -40}},
 	},
 	{
-		id: 'WorldJumpMountains',
-		props: {jump: {environment: 'mountains', seed: 9, roughness: 0.8, clouds: 0.35}},
+		id: 'SkyShiftMountains',
+		props: {shift: {environment: 'mountains', seed: 9, roughness: 0.8, clouds: 0.35}},
 	},
 	{
-		id: 'WorldJumpDigital',
+		id: 'SkyShiftDigital',
 		props: {
-			jump: {style: 'digital', seed: 3, audio: TRACK, reactivity: 1.4},
+			shift: {style: 'digital', seed: 3, audio: TRACK, reactivity: 1.4},
 			music: true,
 		},
 	},
 	{
-		id: 'WorldJumpGeneva',
-		props: {jump: {images: GENEVA, rotation: 20, clouds: 0.3}, credit: '© swisstopo'},
+		id: 'SkyShiftGeneva',
+		props: {shift: {images: GENEVA, rotation: 20, clouds: 0.3}, credit: '© swisstopo'},
 	},
 	{
-		id: 'WorldJumpGenevaPortrait',
-		props: {jump: {images: GENEVA, rotation: 20, clouds: 0.3}, credit: '© swisstopo'},
+		id: 'SkyShiftGenevaPortrait',
+		props: {shift: {images: GENEVA, rotation: 20, clouds: 0.3}, credit: '© swisstopo'},
 		portrait: true,
 	},
-	{id: 'WorldJumpCards', props: {jump: {}, cards: true}},
+	{id: 'SkyShiftCards', props: {shift: {}, cards: true}},
 ];
 
 registerRoot(() => (
