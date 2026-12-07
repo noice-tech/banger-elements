@@ -157,6 +157,14 @@ const demos: readonly {id: string; props: DemoProps; portrait?: boolean}[] = [
 		},
 	},
 	{
+		id: 'SkyShiftTraffic',
+		props: {shift: {environment: 'city', traffic: 0.7, zoom: [19, 15.5], speed: 0.7}},
+	},
+	{
+		id: 'SkyShiftTrafficDigital',
+		props: {shift: {style: 'digital', traffic: 0.7, zoom: [19, 15.5], speed: 0.7}},
+	},
+	{
 		id: 'SkyShiftGeneva',
 		props: {shift: {images: GENEVA, rotation: 20, clouds: 0.3}, credit: '© swisstopo'},
 	},
