@@ -14,8 +14,6 @@ The collection has 33 elements in three groups:
 - [Shaders](https://banger-elements.dev/shaders) (22) are full-frame procedural backgrounds that follow the track, such as Trip, Synthwave, Rain and Matrix.
 - [Effects](https://banger-elements.dev/effects) (3) wrap other content. VHS adds analog tape texture, Fisheye adds lens distortion, and Wet Glass puts the frame behind a rainy window.
 
-The [examples page](https://banger-elements.dev/examples) has four finished compositions built only from the collection: an audiogram, a release teaser, a vertical loop and a stream background. Each one shows the code that rendered it.
-
 ## Getting started
 
 Elements need Remotion 4.0.536 or later. Downloaded files import only React, `remotion`, `@remotion/media` and `@remotion/media-utils`.
@@ -24,7 +22,7 @@ Elements need Remotion 4.0.536 or later. Downloaded files import only React, `re
 
 1. Open your Remotion project in Studio.
 2. Pick an element on the [site](https://banger-elements.dev) and adjust its preview settings.
-3. Click **Install in Studio** and confirm the request in Studio. The installed file uses your preview settings as its defaults. You can also download the TSX.
+3. Click **Install in Studio** and confirm the request in Studio. The installed file uses your preview settings as its defaults. You can also download the source from `https://banger-elements.dev/elements/<name>.tsx`.
 4. Pass your audio to a visualizer or shader, or move your existing layers inside an effect.
 
 ### Install from the command line
@@ -37,7 +35,7 @@ npx remotion elements use https://banger-elements.dev/halo --composition MyCompo
 
 ### Add the whole collection
 
-To browse every element in Studio's Browse Elements panel, click **Add Library to Studio** on the site, or run this from your project (Remotion 4.0.547 or later):
+To browse every element in Studio's Browse Elements panel, click **Add to Remotion Studio** on the site, or run this from your project (Remotion 4.0.547 or later):
 
 ```bash
 npx remotion elements add-library https://banger-elements.dev
@@ -50,8 +48,6 @@ Restart Studio afterwards to see the collection.
 Shaders fill whatever composition you place them in, including vertical and square ones. Visualizers and effects draw in a 1280×720 box that you can resize with `width` and `height`.
 
 WebGL elements may need `--gl=angle` when you render, or `--gl=swangle` on a machine without a GPU.
-
-The [getting started guide](apps/site/src/content/docs/getting-started.mdx) covers audio setup, timing, effects and rendering.
 
 ### For coding agents
 
@@ -71,7 +67,7 @@ This serves the site at [localhost:3300](http://localhost:3300) and starts Remot
 ## Development
 
 - `packages/elements` has the element source and the collection build.
-- `apps/site` is the React Router site (prerendered to static files) with the showcase, examples and docs. Its [README](apps/site/README.md) explains the home page scenes and the "Wrap anything" demos.
+- `apps/site` is the React Router site (prerendered to static files) with the showcase. Its [README](apps/site/README.md) explains the home page scenes and the "Wrap anything" demos.
 - `apps/studio` has the Remotion compositions used for smoke tests and renders.
 
 `bun run check` runs the format check, lint, type checks and tests. `bun run smoke` renders each Studio fixture to `out/`.

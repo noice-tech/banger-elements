@@ -5,11 +5,7 @@ import {highlightCode} from '../components/highlight';
 import type {PreviewKind} from '../components/preview/examples';
 import {GitHubIcon} from '../components/site/GitHubIcon';
 import {useHoverPlay} from '../components/site/media';
-import {
-	elementPayloadHtml,
-	elementPayloadMimeType,
-	elementTextureFile,
-} from '../data/element-payloads';
+import {elementPayloadHtml, elementPayloadMimeType} from '../data/element-payloads';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
 import {GITHUB, elementPath, pageMeta, type PageHandle} from '../lib/site';
@@ -22,7 +18,7 @@ const entryFor = (slug: string | undefined) => elements.find((entry) => entry.sl
 export const loader = ({params}: Route.LoaderArgs) => {
 	const entry = entryFor(params.slug);
 	if (!entry) throw data('Element not found', {status: 404});
-	return {payloadHtml: elementPayloadHtml(entry.slug), texture: elementTextureFile(entry.slug)};
+	return {payloadHtml: elementPayloadHtml(entry.slug)};
 };
 
 export const handle: PageHandle = {pageClass: 'page-element'};
@@ -58,9 +54,6 @@ const NextCard = ({next}: {next: (typeof elements)[number]}) => {
 			</video>
 			<span className="tile-shade" aria-hidden="true"></span>
 			<span className="next-copy">
-				<span className="kicker" id="next-title">
-					Up next
-				</span>
 				<span className="next-title">
 					{next.title} <span aria-hidden="true">→</span>
 				</span>
@@ -92,7 +85,7 @@ const Credits = ({credit}: {credit: Credit}) => (
 );
 
 export default function ElementPage({params}: Route.ComponentProps) {
-	const {payloadHtml, texture} = useLoaderData<typeof loader>();
+	const {payloadHtml} = useLoaderData<typeof loader>();
 	const entry = entryFor(params.slug)!;
 	const isWrapper = entry.category === 'effects';
 	const wrapperName = entry.name;
@@ -144,6 +137,7 @@ import {Halo} from './halo.element';
 										slug={entry.slug as PreviewKind}
 										editable
 										installTargetId={`${entry.slug}-studio-actions`}
+										remotionNew={!isWrapper}
 										controlsTargetId={`${entry.slug}-preview-controls`}
 									/>
 								</Suspense>
@@ -156,9 +150,6 @@ import {Halo} from './halo.element';
 							/>
 							<div id={`${entry.slug}-studio-actions`}></div>
 							<div className="source-links">
-								<a href={`/elements/${entry.slug}.tsx`} download={`${entry.slug}.element.tsx`}>
-									Download TSX <span aria-hidden="true">↓</span>
-								</a>
 								<a
 									href={`${GITHUB}/blob/main/packages/elements/src/elements/${entry.slug}/${entry.slug}.tsx`}
 									target="_blank"
@@ -167,22 +158,9 @@ import {Halo} from './halo.element';
 									<GitHubIcon /> Source
 								</a>
 							</div>
-							<p className="install-note">
-								{isWrapper
-									? `Installs the wrapper only, not the demo. After confirming in Studio, move your existing JSX inside <${wrapperName}> in code. Inserting it as a sibling does not apply the effect.`
-									: 'Install or drag to use your preview settings. Confirm the request in Studio.'}
-							</p>
-							<details className="install-help">
-								<summary>Need help connecting?</summary>
-								<p>
-									Open a composition in a compatible Remotion Studio first. Install and drag both
-									require confirmation. On touch devices, use Install in Studio. You can also{' '}
-									<Link to="/getting-started#install-from-the-command-line">
-										install from the command line
-									</Link>
-									.
-								</p>
-							</details>
+							{isWrapper && (
+								<p className="install-note">{`Installs the wrapper only, not the demo. After confirming in Studio, move your existing JSX inside <${wrapperName}> in code. Inserting it as a sibling does not apply the effect.`}</p>
+							)}
 							{entry.credit && <Credits credit={entry.credit} />}
 						</section>
 					</div>
@@ -193,14 +171,13 @@ import {Halo} from './halo.element';
 			</div>
 
 			<div className="wrap element-docs">
-				<p className="element-description">{entry.description}</p>
 				<div className="prose">
-					<h2 id="after-installation">After installation</h2>
-					{isWrapper ? (
+					{isWrapper && (
 						<>
+							<h2 id="after-installation">After installation</h2>
+
 							<p>
-								Download the TSX or confirm installation in Studio, then wrap the Elements you want
-								to affect in{' '}
+								Confirm installation in Studio, then wrap the Elements you want to affect in{' '}
 								<code>
 									&lt;{wrapperName}&gt;…&lt;/{wrapperName}&gt;
 								</code>
@@ -217,36 +194,6 @@ import {Halo} from './halo.element';
 								wrapper in Studio for effect controls. Set <code>{bypassKey}</code> to zero for a
 								clean bypass.
 							</p>
-						</>
-					) : (
-						<>
-							<p>
-								The Studio protocol handles source installation and insertion, so this workflow does
-								not require a manual import. Confirm the request in Studio, then select the inserted
-								Element to adjust its Interactive controls.
-							</p>
-							<p>
-								No props are required. With the demo track, Studio copies it to{' '}
-								<code>public/banger-elements/</code> so the Element plays offline.
-								{texture && (
-									<>
-										{' '}
-										Studio also copies the texture to <code>{texture}</code>, unless you set your
-										own image in the preview.
-									</>
-								)}{' '}
-								With your own track, the installed source uses the audio URL from your preview.
-								Local files need a hosted URL before installation. See{' '}
-								<Link to="/getting-started#audio-setup">audio setup</Link> to use your own track, or
-								copy the configured JSX from the preview controls for use with the original source.
-							</p>
-							{entry.category === 'shaders' && (
-								<p>
-									{entry.title} fills the composition you install it into, at any aspect ratio. If
-									you change the preview's width or height, the installed Element keeps that fixed
-									size instead.
-								</p>
-							)}
 						</>
 					)}
 					<details className="reference-section" open>
@@ -272,6 +219,13 @@ import {Halo} from './halo.element';
 								see its Interactive controls.
 							</p>
 						)}
+						{entry.category === 'shaders' && (
+							<p>
+								{entry.title} fills the composition you install it into, at any aspect ratio. If you
+								change the preview's width or height, the installed Element keeps that fixed size
+								instead.
+							</p>
+						)}
 					</details>
 					<details className="reference-section" open>
 						<summary>
@@ -283,7 +237,7 @@ import {Halo} from './halo.element';
 								Depending on your rendering environment, you may need to enable ANGLE when rendering
 								with Remotion. If the element renders blank or reports a WebGL error, try adding{' '}
 								<code>--gl=angle</code> to your <code>remotion render</code> command. See{' '}
-								<Link to="/getting-started#rendering-with-angle">Rendering with ANGLE</Link>.
+								<a href="https://www.remotion.dev/docs/gl-options">Remotion's OpenGL options</a>.
 							</p>
 						)}
 						{isWrapper ? (
@@ -302,7 +256,7 @@ import {Halo} from './halo.element';
 				</div>
 			</div>
 
-			<section className="wrap element-next" aria-labelledby="next-title">
+			<section className="wrap element-next" aria-label="Next element">
 				<NextCard next={next} />
 				<div className="sibling-strip">
 					<p className="kicker">All {category.title.toLowerCase()}</p>

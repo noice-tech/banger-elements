@@ -4,13 +4,17 @@ import {
 	visualizeAudio,
 	type MediaUtilsAudioData,
 } from '@remotion/media-utils';
-import React, {useRef, useId, useMemo, useLayoutEffect} from 'react';
+import React, {useRef, useId, useMemo, useLayoutEffect, useContext, useState} from 'react';
 import {
 	Interactive,
+	Sequence,
 	useCurrentFrame,
 	useVideoConfig,
 	useDelayRender,
 	cancelRender,
+	Internals,
+	useBufferState,
+	useRemotionEnvironment,
 	type InteractiveTransformProps,
 	type InteractivitySchema,
 } from 'remotion';
@@ -153,10 +157,31 @@ function hasCompleteAudioWindow(audioData: MediaUtilsAudioData, offset: number, 
 	);
 }
 
+function usePlaybackBuffer(waiting: boolean) {
+	const buffer = useBufferState();
+	const sequence = useContext(Internals.SequenceContext);
+	const isOffscreen = sequence?.premounting || sequence?.postmounting;
+	const blocked = waiting && !isOffscreen;
+	useLayoutEffect(() => {
+		if (!blocked) return;
+		const handle = buffer.delayPlayback();
+		// EXTERNAL: the audio hooks never report a failed load, so playback must not wait forever.
+		const timeout = setTimeout(() => handle.unblock(), 15000);
+		return () => {
+			clearTimeout(timeout);
+			handle.unblock();
+		};
+	}, [blocked, buffer]);
+}
+
 function useVisualizerAudio(src: string, time: number, fps: number) {
+	const {isRendering} = useRemotionEnvironment();
+	const [duration, setDuration] = useState<number | null>(null);
+	const audioFrame = Math.max(0, time) * fps;
 	const result = useWindowedAudioData({
 		src,
-		frame: Math.max(0, time) * fps,
+		// EXTERNAL: audioData is null while loading and past the end, so learn the duration first.
+		frame: duration === null && !isRendering ? 0 : audioFrame,
 		fps,
 		windowInSeconds: decodeWindowSeconds,
 	});
@@ -177,6 +202,12 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 		const handle = delayRender('Waiting for complete visualizer audio history');
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
+	const loadedDuration = result.audioData?.durationInSeconds;
+	useLayoutEffect(() => {
+		if (loadedDuration !== undefined) setDuration(loadedDuration);
+	}, [loadedDuration]);
+	const pending = audioData === null && (duration === null || audioFrame / fps < duration);
+	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
 
@@ -631,11 +662,60 @@ const silentAudio: MediaUtilsAudioData = {
 	isRemote: false,
 };
 
+type AudioLayerProps = {
+	readonly src: string;
+	readonly enabled: boolean;
+	readonly offsetFrames: number;
+	readonly onShift: (frames: number) => void;
+	readonly name?: string;
+	readonly from?: number;
+	readonly trimBefore?: number;
+	readonly durationInFrames?: number;
+	readonly hidden?: boolean;
+};
+
+const AudioLayer = Interactive.withSchema({
+	componentName: '<Audio>',
+	schema: {
+		durationInFrames: Interactive.baseSchema.durationInFrames,
+		from: Interactive.baseSchema.from,
+		trimBefore: Interactive.baseSchema.trimBefore,
+		hidden: Interactive.baseSchema.hidden,
+	},
+	supportsEffects: false,
+	Component: ({
+		src,
+		enabled,
+		offsetFrames,
+		onShift,
+		from = 0,
+		trimBefore = 0,
+		...layer
+	}: AudioLayerProps) => {
+		const shift = trimBefore - from;
+		useLayoutEffect(() => {
+			onShift(shift);
+			return () => onShift(0);
+		}, [onShift, shift]);
+		return enabled ? (
+			<Sequence
+				layout="none"
+				showInTimeline={false}
+				from={-offsetFrames}
+				durationInFrames={Number.MAX_SAFE_INTEGER}
+			>
+				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+			</Sequence>
+		) : null;
+	},
+});
+
 const PulsarContent: React.FC<Required<PulsarOptions>> = (props) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
 	const offsetFrames = Math.round(props.audioOffsetInSeconds * fps);
-	const sourceTime = (frame + offsetFrames) / fps;
+	const [audioShift, setAudioShift] = useState(0);
+	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
 	const bars = spectrumBars(
 		{audioData: audioData ?? silentAudio, dataOffsetInSeconds, sourceTime, fps},
@@ -644,9 +724,13 @@ const PulsarContent: React.FC<Required<PulsarOptions>> = (props) => {
 	const texture = barsTexture(bars, props.intensity * 10 ** (props.inputGainDb / 20) * 60);
 	return (
 		<>
-			{props.playAudio ? (
-				<Audio src={props.audioSrc} trimBefore={offsetFrames} showInTimeline={false} />
-			) : null}
+			<AudioLayer
+				name="Audio"
+				src={props.audioSrc}
+				enabled={props.playAudio}
+				offsetFrames={offsetFrames}
+				onShift={setAudioShift}
+			/>
 			<PulsarCanvas
 				width={props.width}
 				height={props.height}

@@ -174,10 +174,7 @@ export function PreviewControls({
 	return (
 		<section className="preview-controls" aria-label={`${slug} preview controls`}>
 			<div className="controls-heading">
-				<div>
-					<strong>Preview settings</strong>
-					<span>Changes apply live.</span>
-				</div>
+				<strong>Preview settings</strong>
 				<button
 					type="button"
 					onClick={() => {
