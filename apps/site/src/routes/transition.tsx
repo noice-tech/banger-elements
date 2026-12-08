@@ -3,12 +3,7 @@ import {Link, data, type MetaArgs} from 'react-router';
 import {ClientOnly} from '../components/ClientOnly';
 import {highlightCode} from '../components/highlight';
 import {GitHubIcon} from '../components/site/GitHubIcon';
-import {
-	agentPrompt,
-	downloadCommand,
-	packagesCommand,
-	transitionUsage,
-} from '../data/transition-guide';
+import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
 import {GITHUB, pageMeta, transitionPath, type PageHandle} from '../lib/site';
 import type {Route} from './+types/transition';
@@ -53,7 +48,6 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 	const guide = `${GITHUB}/blob/main/packages/elements/src/elements/${entry.slug}/README.md`;
 	const controlsId = `${entry.slug}-preview-controls`;
 	const markdown = `${transitionPath(entry.slug)}.md`;
-	const prompt = agentPrompt({entry, seconds: 4, call: `${entry.name}()`, reactsToAudio: false});
 	const fallback = (
 		<div className="preview-block">
 			<div className="preview-stage">
@@ -89,9 +83,8 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 								<a href={markdown}>Guide for agents</a>
 							</div>
 							<p className="install-note">
-								{entry.title} is a presentation for TransitionSeries, not an Element, so Studio
-								can't install it. Download the file into your project and pass it to a transition in
-								code, or have a coding agent do it with the prompt under How to use.
+								{entry.title} is a transition, not an Element, so Studio can't install it. Download
+								the file and use it in code.
 							</p>
 						</section>
 					</div>
@@ -105,40 +98,17 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 				<p className="element-description">{entry.description}</p>
 				<div className="prose">
 					<h2 id="how-to-use">How to use</h2>
-					<h3 id="with-an-agent">With a coding agent</h3>
 					<p>
-						Paste this prompt into Claude Code, Codex, Cursor or another coding agent, and name your
-						two scenes. The agent reads the{' '}
-						<a href={markdown}>
-							<code>{entry.slug}.md</code>
-						</a>{' '}
-						guide, downloads the file, installs the packages and turns the two scenes into a{' '}
-						<code>TransitionSeries</code>. Copy prompt for an agent in the preview settings fills in
-						the settings you picked.
+						Download the file into <code>src/</code> and install the two packages it uses, at the
+						same version as <code>remotion</code>.
 					</p>
-					<pre className="prompt">
-						<code>{prompt}</code>
+					<pre>
+						<code>{`${downloadCommand(entry.slug)}\n${packagesCommand}`}</code>
 					</pre>
-					<h3 id="by-hand">By hand</h3>
-					<ol>
-						<li>
-							Download <code>{entry.slug}.tsx</code> into your project. Save it next to your
-							composition if that is not in <code>src/</code>.
-							<pre>
-								<code>{downloadCommand(entry.slug)}</code>
-							</pre>
-						</li>
-						<li>
-							Install the two packages it uses, at the same version as <code>remotion</code>.
-							<pre>
-								<code>{packagesCommand}</code>
-							</pre>
-						</li>
-						<li>
-							Pass <code>{entry.name}()</code> as the presentation of a transition. Copy code in the
-							preview settings fills in the settings you picked.
-						</li>
-					</ol>
+					<p>
+						Pass <code>{entry.name}()</code> as the presentation of a transition. Copy code in the
+						preview settings fills in the settings you picked.
+					</p>
 					<pre>
 						<code
 							dangerouslySetInnerHTML={{
@@ -153,18 +123,14 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 						</li>
 						<li>3 to 5 seconds works best. Below 2 seconds the zoom steps blur together.</li>
 						<li>
-							Set <code>premountFor</code> on the incoming sequence, so its scene mounts before the
-							transition starts. Otherwise the preview stalls on the first frame of the transition.
-						</li>
-						<li>
-							Leave <code>motionBlur</code> off on the <code>TransitionSeries.Transition</code>.{' '}
-							{entry.title} blurs along its own camera path.
-						</li>
-						<li>
-							The first frame matches the outgoing scene and the last frame matches the incoming
-							scene, so neither cut jumps.
+							Set <code>premountFor</code> on the incoming sequence. Otherwise the preview stalls on
+							the first frame of the transition.
 						</li>
 					</ul>
+					<p>
+						Using a coding agent? Click Copy prompt for an agent in the preview settings, or give
+						the agent the link to <a href={markdown}>{entry.slug}.md</a>.
+					</p>
 
 					<h2 id="your-own-imagery">Your own aerial photos</h2>
 					<p>
