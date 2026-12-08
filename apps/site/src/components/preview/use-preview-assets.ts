@@ -4,15 +4,8 @@ import {defaultAudioFor, type PreviewKind} from './examples';
 type LocalAsset = {name: string; url: string};
 
 export function usePreviewAudio(kind: PreviewKind) {
-	const [audioUrl, setAudioUrl] = useState(() => defaultAudioFor(kind));
-	const [audioDraft, setAudioDraft] = useState(audioUrl);
 	const [localAudio, setLocalAudio] = useState<LocalAsset | null>(null);
 
-	useEffect(() => {
-		const url = defaultAudioFor(kind);
-		setAudioUrl(url);
-		setAudioDraft(url);
-	}, [kind]);
 	useEffect(
 		() => () => {
 			if (localAudio) URL.revokeObjectURL(localAudio.url);
@@ -21,19 +14,11 @@ export function usePreviewAudio(kind: PreviewKind) {
 	);
 
 	return {
-		audioUrl,
-		audioDraft,
-		setAudioUrl,
-		setAudioDraft,
+		audioUrl: defaultAudioFor(kind),
 		localAudio,
 		chooseAudio: (file: File) => setLocalAudio({name: file.name, url: URL.createObjectURL(file)}),
 		clearAudio: () => setLocalAudio(null),
-		resetAudio: () => {
-			setLocalAudio(null);
-			const url = defaultAudioFor(kind);
-			setAudioUrl(url);
-			setAudioDraft(url);
-		},
+		resetAudio: () => setLocalAudio(null),
 	};
 }
 

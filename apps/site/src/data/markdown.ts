@@ -128,7 +128,7 @@ const props = (element: Element) => {
 
 const render = (element: Element) =>
 	[
-		'## Before you render',
+		'## Caveats',
 		'',
 		element.limitation,
 		...(element.renderer === 'WebGL2'
