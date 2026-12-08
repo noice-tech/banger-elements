@@ -18,13 +18,14 @@
     },
     "apps/site": {
       "name": "@banger-elements/site",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@react-router/node": "8.3.0",
         "@remotion/media": "4.0.547",
         "@remotion/media-utils": "4.0.547",
         "@remotion/player": "4.0.547",
         "@remotion/studio-protocol": "4.0.547",
+        "@remotion/transitions": "4.0.547",
         "isbot": "5.1.40",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -47,27 +48,33 @@
     },
     "apps/studio": {
       "name": "@banger-elements/studio",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@remotion/cli": "4.0.547",
+        "@remotion/media": "4.0.547",
+        "@remotion/transitions": "4.0.547",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "remotion": "4.0.547",
       },
       "devDependencies": {
         "@banger-elements/collection": "workspace:*",
+        "@remotion/bundler": "4.0.547",
+        "@remotion/renderer": "4.0.547",
         "@types/node": "24.19.2",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
+        "sharp": "0.35.5",
         "typescript": "6.0.3",
       },
     },
     "packages/elements": {
       "name": "@banger-elements/collection",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@remotion/media": "4.0.547",
         "@remotion/media-utils": "4.0.547",
+        "@remotion/transitions": "4.0.547",
         "react": "19.3.1",
         "remotion": "4.0.547",
       },
@@ -545,6 +552,8 @@
 
     "@remotion/media-utils": ["@remotion/media-utils@4.0.547", "", { "dependencies": { "mediabunny": "1.66.0", "remotion": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-c2vp8D9eoLh9i1wpV1qpWHx8jkHYHrZH3gvjup4XjCz+sc+AqZ/Y9II2+EdKZpPB0yvtxXCIZOzTZrQrzOxomw=="],
 
+    "@remotion/motion-blur": ["@remotion/motion-blur@4.0.547", "", { "dependencies": { "remotion": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-HEH03+jepFWvmAChznx7SadJ0cS5/Cw4uTG81G/OuT+pKMfGPs9CBNuzDYGMyi9SmT/6CVyM6A3Xy5izvkoPxw=="],
+
     "@remotion/openai-whisper": ["@remotion/openai-whisper@4.0.547", "", { "dependencies": { "@remotion/captions": "4.0.547", "zod": "4.6.7" } }, "sha512-nlN2CwG4GxEZAeubx2t3A84uCX4H5OVyDOMqFIphRhm8aGncAvvU1eR/i/BWpGKMhqHqeFPjY9Qbytv9rewKAg=="],
 
     "@remotion/paths": ["@remotion/paths@4.0.547", "", { "dependencies": { "remotion": "4.0.547" } }, "sha512-wfdvhIWOFYWDwL+3DawhtBbRoaRWChDFny5RRpkMp5d82/wxaCUz03jmclHm3hYitbQ6sDyQbOy037JRJytvSg=="],
@@ -554,6 +563,8 @@
     "@remotion/renderer": ["@remotion/renderer@4.0.547", "", { "dependencies": { "@remotion/licensing": "4.0.547", "@remotion/streaming": "4.0.547", "execa": "5.1.1", "remotion": "4.0.547", "source-map": "0.8.0", "ws": "8.21.0" }, "optionalDependencies": { "@remotion/compositor-darwin-arm64": "4.0.547", "@remotion/compositor-darwin-x64": "4.0.547", "@remotion/compositor-linux-arm64-gnu": "4.0.547", "@remotion/compositor-linux-arm64-musl": "4.0.547", "@remotion/compositor-linux-x64-gnu": "4.0.547", "@remotion/compositor-linux-x64-musl": "4.0.547", "@remotion/compositor-win32-x64-msvc": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-JSKTpIaqEfH5jEAeIhH0kPdljotY5PD1bej0v/Ru2Mg0YZ7eQd5hE+b9KnCaC1cwDbqrQ6FwCHq/IiMOtEK0Gg=="],
 
     "@remotion/sdk": ["@remotion/sdk@4.0.547", "", { "dependencies": { "@remotion/player": "4.0.547", "@remotion/studio-shared": "4.0.547", "remotion": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-ZweDLpPyFpL7uywAMBQaue8UXmLpx4uYLD4v6WBLImDTY9qaBt2EUL5VTePdEZd6gKnUa/GCmw4c1AdE6MLxlg=="],
+
+    "@remotion/shapes": ["@remotion/shapes@4.0.547", "", { "dependencies": { "@remotion/paths": "4.0.547", "remotion": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-C/bwkFMjtM5iIJ+JAdrqZuWKEl7L5+R28d0Bb/kE3VntFuq6cR5LRn27Oki80gYywde1nal1ODlwo24uIqrTwA=="],
 
     "@remotion/streaming": ["@remotion/streaming@4.0.547", "", {}, "sha512-vuYdV1V0g9yG3cgf4UNed5uP9Qjao+iZI2PkPsFHCaAOKWbGUMVNj1T3ClotkZdKONukh+PzN7Cft6WdCGtoLw=="],
 
@@ -566,6 +577,8 @@
     "@remotion/studio-shared": ["@remotion/studio-shared@4.0.547", "", { "dependencies": { "remotion": "4.0.547" } }, "sha512-hExmmCKSKZy5U2McLBy4Fz5zp0/4CaFZgf3EM/zMsvoTInfgj8YP+BfwOsRIgfhsKCGh+pgBbVXOTxcR4GyVNg=="],
 
     "@remotion/timeline-utils": ["@remotion/timeline-utils@4.0.547", "", { "dependencies": { "mediabunny": "1.66.0", "remotion": "4.0.547" } }, "sha512-nVvvHaHap94apT6Q0FFdzfdr+0uStsAWe6/CRs0x8q2y5RPB9eBiYyrUZYsEbdSICeZoamVeoK1jdpuyCIwyHA=="],
+
+    "@remotion/transitions": ["@remotion/transitions@4.0.547", "", { "dependencies": { "@remotion/motion-blur": "4.0.547", "@remotion/paths": "4.0.547", "@remotion/shapes": "4.0.547", "remotion": "4.0.547" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-NZdFS+6HyihcU3+xMUxjp3SGDq13/+/Kq59xjg8ey8fII0c7FgXg9tiZ3/qXWrHCMeOG/muyPdXhBPOefJkmgA=="],
 
     "@remotion/web-renderer": ["@remotion/web-renderer@4.0.547", "", { "dependencies": { "@mediabunny/aac-encoder": "1.66.0", "@mediabunny/flac-encoder": "1.66.0", "@mediabunny/mp3-encoder": "1.66.0", "@remotion/licensing": "4.0.547", "mediabunny": "1.66.0", "remotion": "4.0.547" }, "peerDependencies": { "react": ">=18.0.0", "react-dom": ">=18.0.0" } }, "sha512-IJq24tzI2UQXTs7V9I6iUit694KU41j8rKcp6nhcXClVOPMHwOQwYnEuAWpQemaNgxuBh3OyeTDk0ooYblrB/Q=="],
 

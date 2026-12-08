@@ -5,6 +5,7 @@ const SITE_NAME = 'Banger Elements';
 export const GITHUB = 'https://github.com/noice-tech/banger-elements';
 
 export const elementPath = (slug: string) => `/elements/${slug}`;
+export const transitionPath = (slug: string) => `/transitions/${slug}`;
 
 export const pageMeta = ({
 	title,

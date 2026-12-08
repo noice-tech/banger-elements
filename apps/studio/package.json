@@ -1,6 +1,6 @@
 {
 	"name": "@banger-elements/studio",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"private": true,
 	"description": "Remotion compositions for developing and testing Banger Elements.",
 	"license": "MIT",
@@ -12,21 +12,28 @@
 	"type": "module",
 	"scripts": {
 		"studio": "remotion studio",
+		"lab": "remotion studio src/lab/sky-shift-root.tsx",
+		"lab:ends": "node scripts/sky-shift-ends.mjs",
 		"typecheck": "tsc --noEmit",
 		"smoke": "node scripts/smoke.mjs",
 		"render": "remotion render src/fixtures/render-root.tsx HaloAndParticles ../../out/halo.mp4 --public-dir=../../public --gl=angle --concurrency=1"
 	},
 	"dependencies": {
 		"@remotion/cli": "4.0.547",
+		"@remotion/media": "4.0.547",
+		"@remotion/transitions": "4.0.547",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"remotion": "4.0.547"
 	},
 	"devDependencies": {
 		"@banger-elements/collection": "workspace:*",
+		"@remotion/bundler": "4.0.547",
+		"@remotion/renderer": "4.0.547",
 		"@types/node": "24.19.2",
 		"@types/react": "19.3.0",
 		"@types/react-dom": "19.3.0",
+		"sharp": "0.35.5",
 		"typescript": "6.0.3"
 	}
 }
