@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import {Link, useLocation} from 'react-router';
 import {elementCategories, elements} from '../../data/elements';
+import {transitionsSection} from '../../data/transitions';
 import {elementPath} from '../../lib/site';
 
 export const SiteNav = ({
@@ -22,6 +23,11 @@ export const SiteNav = ({
 			label: category.title,
 			active: activeCategory === category.id,
 		})),
+		{
+			href: '/transitions',
+			label: transitionsSection.title,
+			active: current === '/transitions' || current.startsWith('/transitions/'),
+		},
 	];
 	return (
 		<nav className={className} aria-label={label}>

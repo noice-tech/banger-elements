@@ -10,7 +10,12 @@
 			"ignoreDependencies": ["@banger-elements/collection"]
 		},
 		"apps/studio": {
-			"entry": ["remotion.config.ts", "src/fixtures/render-root.tsx", "scripts/*.mjs"],
+			"entry": [
+				"remotion.config.ts",
+				"src/fixtures/render-root.tsx",
+				"src/lab/*.tsx",
+				"scripts/*.mjs"
+			],
 			"ignoreDependencies": ["@banger-elements/collection"]
 		},
 		"tools/oxlint": {

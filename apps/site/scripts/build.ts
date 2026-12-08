@@ -14,6 +14,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {elementCategories, elements} from '../src/data/elements';
+import {transitions} from '../src/data/transitions';
 import {SITE} from '../src/lib/site';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,6 +63,14 @@ for (const {slug} of catalog) {
 	);
 }
 
+await mkdir(path.join(dist, 'transitions'), {recursive: true});
+for (const {slug} of transitions) {
+	await copyFile(
+		path.resolve(workspace, `../../packages/elements/src/elements/${slug}/${slug}.tsx`),
+		path.join(dist, 'transitions', `${slug}.tsx`),
+	);
+}
+
 const moved = [
 	...elements.flatMap(({slug}) => [
 		[`/${slug}`, `/elements/${slug}`],
@@ -73,6 +82,7 @@ const moved = [
 	['/getting-started', '/'],
 	['/getting-started.html', '/'],
 	['/getting-started.md', '/llms.txt'],
+	['/transitions.html', '/transitions'],
 	...elementCategories.map(({id}) => [`/${id}.html`, `/${id}`]),
 ];
 await writeFile(
@@ -84,6 +94,8 @@ const pages = [
 	'/',
 	...elementCategories.map(({id}) => `/${id}`),
 	...elements.map(({slug}) => `/elements/${slug}`),
+	'/transitions',
+	...transitions.map(({slug}) => `/transitions/${slug}`),
 ];
 await writeFile(
 	path.join(dist, 'sitemap.xml'),

@@ -5,6 +5,7 @@ import test from 'node:test';
 import {ELEMENT_PAYLOAD_MIME_TYPE, StudioProtocolInternals} from '@remotion/studio-protocol';
 import sharp from 'sharp';
 import {sceneClip, sceneTimings, tracks} from '../src/components/scenes/timing';
+import {transitions} from '../src/data/transitions';
 
 const workspace = path.resolve(import.meta.dirname, '..');
 const repository = path.resolve(workspace, '../..');
@@ -211,7 +212,22 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 		assert.ok(markdown.includes('| Prop | Type | Default |'), slug);
 		assert.ok(llms.includes(`](${site}/elements/${slug}.md)`), `${slug}: listed in llms.txt`);
 	}
-	const markdownFiles = (await readdir(dist)).filter((name) => name.endsWith('.md'));
+	for (const {slug} of transitions) {
+		const html = await readFile(path.join(dist, `transitions/${slug}.html`), 'utf8');
+		assert.match(
+			html,
+			new RegExp(`<link rel="alternate" type="text/markdown" href="/transitions/${slug}.md"`),
+		);
+		const markdown = await readFile(path.join(dist, `transitions/${slug}.md`), 'utf8');
+		assert.ok(markdown.includes(`\nTransition page: ${site}/transitions/${slug}\n`), slug);
+		assert.ok(markdown.includes(`-o src/${slug}.tsx ${site}/transitions/${slug}.tsx`), slug);
+		assert.ok(markdown.includes('| Option '), `${slug}: options table from the README`);
+		assert.ok(llms.includes(`](${site}/transitions/${slug}.md)`), `${slug}: listed in llms.txt`);
+	}
+	const markdownFiles = [
+		...(await readdir(dist)).filter((name) => name.endsWith('.md')),
+		...transitions.map(({slug}) => `transitions/${slug}.md`),
+	];
 	for (const file of [...markdownFiles, 'llms.txt']) {
 		const text = await readFile(path.join(dist, file), 'utf8');
 		for (const [, href] of text.matchAll(/\]\((https:\/\/banger-elements\.dev[^)\s#]*)/g)) {

@@ -1,6 +1,6 @@
 {
 	"name": "@banger-elements/collection",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"private": true,
 	"description": "Editable audio-reactive elements for Remotion.",
 	"license": "MIT",
@@ -18,6 +18,7 @@
 	"dependencies": {
 		"@remotion/media": "4.0.547",
 		"@remotion/media-utils": "4.0.547",
+		"@remotion/transitions": "4.0.547",
 		"react": "19.3.1",
 		"remotion": "4.0.547"
 	},
