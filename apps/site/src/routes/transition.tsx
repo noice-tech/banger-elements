@@ -3,6 +3,12 @@ import {Link, data, type MetaArgs} from 'react-router';
 import {ClientOnly} from '../components/ClientOnly';
 import {highlightCode} from '../components/highlight';
 import {GitHubIcon} from '../components/site/GitHubIcon';
+import {
+	agentPrompt,
+	downloadCommand,
+	packagesCommand,
+	transitionUsage,
+} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
 import {GITHUB, pageMeta, transitionPath, type PageHandle} from '../lib/site';
 import type {Route} from './+types/transition';
@@ -27,26 +33,9 @@ export const meta = ({params}: MetaArgs) => {
 		path: transitionPath(entry.slug),
 		image: `/share/${entry.slug}.jpg`,
 		imageAlt: `${entry.title}: ${entry.tagline}`,
+		markdown: `${transitionPath(entry.slug)}.md`,
 	});
 };
-
-const install = 'npx remotion add @remotion/transitions @remotion/media-utils';
-
-const usage = `import {linearTiming, TransitionSeries} from '@remotion/transitions';
-import {skyShift} from './sky-shift';
-
-<TransitionSeries>
-  <TransitionSeries.Sequence durationInFrames={150}>
-    <SceneA />
-  </TransitionSeries.Sequence>
-  <TransitionSeries.Transition
-    presentation={skyShift()}
-    timing={linearTiming({durationInFrames: 120})}
-  />
-  <TransitionSeries.Sequence durationInFrames={150} premountFor={30}>
-    <SceneB />
-  </TransitionSeries.Sequence>
-</TransitionSeries>`;
 
 const imagery = `skyShift({
   images: [
@@ -63,6 +52,8 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 	const source = `packages/elements/src/elements/${entry.slug}/${entry.slug}.tsx`;
 	const guide = `${GITHUB}/blob/main/packages/elements/src/elements/${entry.slug}/README.md`;
 	const controlsId = `${entry.slug}-preview-controls`;
+	const markdown = `${transitionPath(entry.slug)}.md`;
+	const prompt = agentPrompt({entry, seconds: 4, call: `${entry.name}()`, reactsToAudio: false});
 	const fallback = (
 		<div className="preview-block">
 			<div className="preview-stage">
@@ -95,10 +86,12 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 								<a href={`${GITHUB}/blob/main/${source}`} target="_blank" rel="noreferrer">
 									<GitHubIcon /> Source
 								</a>
+								<a href={markdown}>Guide for agents</a>
 							</div>
 							<p className="install-note">
-								{entry.title} is a presentation for TransitionSeries, not an Element, so it does not
-								install into Studio. Download the file into your project and use it in code.
+								{entry.title} is a presentation for TransitionSeries, not an Element, so Studio
+								can't install it. Download the file into your project and pass it to a transition in
+								code, or have a coding agent do it with the prompt under How to use.
 							</p>
 						</section>
 					</div>
@@ -112,27 +105,50 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 				<p className="element-description">{entry.description}</p>
 				<div className="prose">
 					<h2 id="how-to-use">How to use</h2>
+					<h3 id="with-an-agent">With a coding agent</h3>
+					<p>
+						Paste this prompt into Claude Code, Codex, Cursor or another coding agent, and name your
+						two scenes. The agent reads the{' '}
+						<a href={markdown}>
+							<code>{entry.slug}.md</code>
+						</a>{' '}
+						guide, downloads the file, installs the packages and turns the two scenes into a{' '}
+						<code>TransitionSeries</code>. Copy prompt for an agent in the preview settings fills in
+						the settings you picked.
+					</p>
+					<pre className="prompt">
+						<code>{prompt}</code>
+					</pre>
+					<h3 id="by-hand">By hand</h3>
 					<ol>
 						<li>
-							Download <code>{entry.slug}.tsx</code> and save it next to your composition.
+							Download <code>{entry.slug}.tsx</code> into your project. Save it next to your
+							composition if that is not in <code>src/</code>.
+							<pre>
+								<code>{downloadCommand(entry.slug)}</code>
+							</pre>
 						</li>
 						<li>
 							Install the two packages it uses, at the same version as <code>remotion</code>.
 							<pre>
-								<code>{install}</code>
+								<code>{packagesCommand}</code>
 							</pre>
 						</li>
 						<li>
-							Pass <code>{entry.name}()</code> as the presentation of a transition. The preview
-							settings panel copies this code with your settings filled in.
+							Pass <code>{entry.name}()</code> as the presentation of a transition. Copy code in the
+							preview settings fills in the settings you picked.
 						</li>
 					</ol>
 					<pre>
-						<code dangerouslySetInnerHTML={{__html: highlightCode(usage)}} />
+						<code
+							dangerouslySetInnerHTML={{
+								__html: highlightCode(transitionUsage(entry.name, entry.slug)),
+							}}
+						/>
 					</pre>
 					<ul>
 						<li>
-							Use <code>linearTiming</code>. The camera has its own easing, and a spring would bend
+							Use <code>linearTiming</code>. The camera has its own easing, and a spring would ease
 							it a second time.
 						</li>
 						<li>3 to 5 seconds works best. Below 2 seconds the zoom steps blur together.</li>

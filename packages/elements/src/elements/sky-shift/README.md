@@ -56,6 +56,7 @@ All options are optional.
 | `tintColor`            | `'#ff8a3d'`    | CSS color of that wash.                                                                                                                                                     |
 | `bloom`                | `0.5`          | How much the picture brightens at the same moments, 0 to 3.                                                                                                                 |
 | `blur`                 | `0.5`          | How much the picture softens at the same moments, 0 to 1. `motionBlur` is separate.                                                                                         |
+| `traffic`              | `0`            | Cars on the streets of the procedural world, 0 to 1. Image plates have no cars. Adds about 30% to Swangle render times.                                                     |
 | `images`               | `[]`           | Your own images placed in the world. See below.                                                                                                                             |
 | `from`, `to`           | see below      | The views where the camera starts and lands, as `{x, y, size}`.                                                                                                             |
 | `background`           | `'procedural'` | What shows where no image covers the world: `'procedural'` or a CSS color.                                                                                                  |
@@ -93,7 +94,7 @@ The look comes from nested aerial frames: each frame shows the previous one from
 2. One or two wide frames that cover the whole route.
 3. The same three or four frames around the destination, in reverse.
 
-A WMS or ArcGIS `exportImage` endpoint returns one ready frame per request, so this costs about 8 requests instead of hundreds of tiles. `apps/studio/src/lab/sky-shift-root.tsx` builds the Geneva example from swisstopo SWISSIMAGE this way. It converts longitude and latitude to Web Mercator meters and uses those meters as world units. Swiss, Dutch, French, Spanish, Luxembourg, North Rhine-Westphalia, Berlin and US (NAIP) services all return frames like this.
+A WMS or ArcGIS `exportImage` endpoint returns one ready frame per request, so this costs about 8 requests instead of hundreds of tiles. The [Geneva example](https://github.com/noice-tech/banger-elements/blob/main/apps/studio/src/lab/sky-shift-root.tsx) builds its frames from swisstopo SWISSIMAGE this way. It converts longitude and latitude to Web Mercator meters and uses those meters as world units. Swiss, Dutch, French, Spanish, Luxembourg, North Rhine-Westphalia, Berlin and US (NAIP) services all return frames like this.
 
 Check the license before you publish. swisstopo requires the credit "© swisstopo" next to the imagery or at the end of the video. Luxembourg (CC0), North Rhine-Westphalia (DL-DE Zero) and US NAIP (public domain) need no credit. For repeated renders, download the frames once into `public/` and use `staticFile()`, so renders work offline and don't hit the service every time.
 
@@ -107,12 +108,11 @@ skyShift({style: 'digital', audio: staticFile('song.mp3'), reactivity: 1.4});
 
 The transition reads the song at the composition's current frame, so it stays in sync wherever the transition sits. It doesn't play the audio; keep your own `<Audio>`.
 
-- Bass brightens the picture on each kick and lifts the vignette. It never moves the camera or the ground, because a jolt on a moving camera reads as a dropped frame.
-- Each kick also lights the clouds in the tint color, strongest on their shaded side, and the glow fades before the next kick. In the digital style the clouds glow brighter instead. The clouds never change shape, because a cloud edge that moves with the music reads as flicker.
-- Mids thicken the haze.
-- Highs drive glow, which is strongest in the digital style, and color fringing.
+- On each kick the camera dips toward the ground, up to 3.5% closer at reactivity 1, and eases back before the next kick. The dip is deepest about 0.1 s after the kick. It starts and ends smoothly and is part of the motion blur, so it doesn't jump between frames.
+- Mids raise the exposure, up to 8% at reactivity 1.
+- Highs raise the contrast a little.
 
-`reactivity` sets how strong these are, and `grade` doesn't change them. Every reaction fades to zero over the first and last 12% of the transition. The camera path never depends on audio, so it always lands on the incoming scene.
+Mids and highs rise over about 0.1 s and fall over about 0.5 s, so single notes don't make the picture flicker. `reactivity` scales all three, and `grade` doesn't change them. Every reaction fades to zero over the first and last 12% of the transition. The dip only changes how close the camera is, not where it goes, so the camera still lands on the incoming scene.
 
 ## Performance
 

@@ -199,17 +199,21 @@ export const toShiftProps = (
 		options(settings, defaultColors, audio).map(({key, value}) => [key, value]),
 	) as SkyShiftProps;
 
+/** The `skyShift(...)` call with every option that differs from the element defaults. */
+export function configuredCall(settings: Settings, defaultColors: readonly string[], indent = '') {
+	const list = options(settings, defaultColors, '');
+	if (list.length === 0) return 'skyShift()';
+	const lines = list.map(({key, code}) => `${indent}  ${key}: ${code},`);
+	return `skyShift({\n${lines.join('\n')}\n${indent}})`;
+}
+
 export function configuredCode(
 	settings: Settings,
 	defaultColors: readonly string[],
 	fps: number,
 	holdFrames: number,
 ) {
-	const list = options(settings, defaultColors, '');
-	const call =
-		list.length === 0
-			? 'skyShift()'
-			: `skyShift({\n${list.map(({key, code}) => `      ${key}: ${code},`).join('\n')}\n    })`;
+	const call = configuredCall(settings, defaultColors, '    ');
 	const frames = Math.round(Number(settings.seconds) * fps);
 	const imports = [
 		"import {linearTiming, TransitionSeries} from '@remotion/transitions';",

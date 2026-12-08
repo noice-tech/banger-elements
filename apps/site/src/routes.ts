@@ -5,6 +5,7 @@ export default [
 	route('index.md', 'routes/index.md.ts'),
 	route('llms.txt', 'routes/llms.txt.ts'),
 	route('elements/:slug.md', 'routes/element.md.ts'),
+	route('transitions/:slug.md', 'routes/transition.md.ts'),
 	route(':category.md', 'routes/category.md.ts'),
 	layout('routes/layout.tsx', [
 		index('routes/home.tsx'),

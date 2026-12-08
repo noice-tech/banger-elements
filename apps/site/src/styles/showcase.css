@@ -1643,6 +1643,14 @@ body.showcase {
 .prose > h2 {
 	margin-top: 1rem;
 }
+.prose h3 {
+	margin: 1.5rem 0 0.5rem;
+	font-size: 1.05rem;
+	letter-spacing: -0.01em;
+}
+.prose pre.prompt code {
+	white-space: pre-wrap;
+}
 .prose p,
 .prose li {
 	color: var(--text-2);
