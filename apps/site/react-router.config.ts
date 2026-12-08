@@ -14,6 +14,6 @@ export default {
 		...elementCategories.flatMap(({id}) => [`/${id}`, `/${id}.md`]),
 		...elements.flatMap(({slug}) => [`/elements/${slug}`, `/elements/${slug}.md`]),
 		'/transitions',
-		...transitions.map(({slug}) => `/transitions/${slug}`),
+		...transitions.flatMap(({slug}) => [`/transitions/${slug}`, `/transitions/${slug}.md`]),
 	],
 } satisfies Config;

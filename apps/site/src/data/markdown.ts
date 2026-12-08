@@ -2,6 +2,8 @@ import fields from '../../../../packages/elements/dist/fields.json';
 import {elementTextureFile} from './element-payloads';
 import {SITE} from '../lib/site';
 import {elementCategories, elements} from './elements';
+import {transitionMarkdownUrl} from './transition-guide';
+import {transitions, transitionsSection} from './transitions';
 
 type Field = {
 	name: string;
@@ -226,6 +228,14 @@ export function indexMarkdown() {
 			...list(category.id),
 			'',
 		]),
+		`## ${transitionsSection.title}`,
+		'',
+		`${transitionsSection.description} Transitions are not Elements, so \`remotion elements use\` can't install them. Each document below has a download command and the steps to add the transition between two scenes.`,
+		'',
+		...transitions.map(
+			(entry) => `- [${entry.title}](${transitionMarkdownUrl(entry.slug)}): ${entry.tagline}`,
+		),
+		'',
 		'## More',
 		'',
 		`- [Source on GitHub](https://github.com/noice-tech/banger-elements)`,

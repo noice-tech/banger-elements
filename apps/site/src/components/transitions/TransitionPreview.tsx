@@ -3,6 +3,7 @@ import {useEffect, useMemo, useRef, useState, type SyntheticEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {getHtmlInCanvasUnsupportedMessage, HtmlInCanvas} from 'remotion';
 import {skyShiftColors} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
+import {agentPrompt} from '../../data/transition-guide';
 import {highlightCode} from '../highlight';
 import {RecordedClip} from '../site/RecordedClip';
 import type {PreviewValue} from '../preview-config';
@@ -25,6 +26,7 @@ import {
 	TERRAIN_CONTROLS,
 	activePreset,
 	colorControls,
+	configuredCall,
 	configuredCode,
 	presetSettings,
 	toShiftProps,
@@ -66,6 +68,12 @@ function Controls({
 		settings.environment as 'coast' | 'islands' | 'mountains' | 'city',
 	);
 	const code = configuredCode(settings, defaultColors, DEMO_FPS, holdFrames);
+	const promptText = agentPrompt({
+		entry: {slug: 'sky-shift', title: 'Sky Shift'},
+		seconds: Number(settings.seconds),
+		call: configuredCall(settings, defaultColors),
+		reactsToAudio: Boolean(settings.react),
+	});
 	useEffect(() => setCopyMessage(''), [code]);
 	const update = (key: string, value: PreviewValue) =>
 		setSettings((current) => ({...current, [key]: value}));
@@ -78,12 +86,12 @@ function Controls({
 			disabled={control.key === 'reactivity' && !settings.react}
 		/>
 	);
-	const copy = async () => {
+	const copy = async (text: string, done: string, failed: string) => {
 		try {
-			await navigator.clipboard.writeText(code);
-			setCopyMessage('Copied. Paste it inside your composition.');
+			await navigator.clipboard.writeText(text);
+			setCopyMessage(done);
 		} catch {
-			setCopyMessage('Clipboard unavailable. Select and copy the code below.');
+			setCopyMessage(failed);
 		}
 	};
 	const preset = activePreset(settings);
@@ -207,9 +215,32 @@ function Controls({
 				)}
 			</div>
 			<details className="configuration-export" open={!supported}>
-				<summary>Use these settings in code</summary>
-				<button type="button" className="button" onClick={copy}>
+				<summary>Use these settings in your project</summary>
+				<button
+					type="button"
+					className="button"
+					onClick={() =>
+						copy(
+							code,
+							'Copied. Paste it inside your composition.',
+							'Clipboard unavailable. Select and copy the code below.',
+						)
+					}
+				>
 					Copy code
+				</button>
+				<button
+					type="button"
+					className="button"
+					onClick={() =>
+						copy(
+							promptText,
+							'Copied. Paste it into your coding agent and replace <first scene> and <second scene> with the names of your scenes.',
+							'Clipboard unavailable. Copy the prompt under "With a coding agent" on this page.',
+						)
+					}
+				>
+					Copy prompt for an agent
 				</button>
 				<p className="control-note" role="status">
 					{copyMessage}

@@ -64,7 +64,7 @@ export type SkyShiftProps = {
 
 type ShaderProps = SkyShiftProps & {
 	readonly bitmaps: readonly ImageBitmap[];
-	readonly bands: readonly number[];
+	readonly reaction: readonly number[];
 	readonly fps: number;
 };
 
@@ -117,7 +117,10 @@ const MAX_SAMPLES = 28;
 const MAX_PLATE_SIZE = 4096;
 const PLATE_BUDGET = 320 * 1024 * 1024;
 const NOISE_SIZE = 256;
-const SILENT_BANDS = [0, 0, 0, 0] as const;
+const SILENT_REACTION = [0, 0, 0, 0] as const;
+const KICK_PUSH = 0.035;
+const MID_EXPOSURE = 0.08;
+const HIGH_CONTRAST = 0.12;
 const RELEASE_DELAY_MS = 10_000;
 const NO_BITMAPS: readonly ImageBitmap[] = [];
 
@@ -250,6 +253,10 @@ function tintAt(route: Route, progress: number) {
 	const ends = Math.min(clamp01(progress), 1 - clamp01(progress));
 	const share = route.jumpShare;
 	return smooth(0, share, ends) * (1 - smooth(share, share * 2.5, ends));
+}
+
+function reactionAt(world: World, progress: number) {
+	return world.reactivity * smooth(0, 0.12, Math.min(progress, 1 - progress));
 }
 
 function glareAt(route: Route, progress: number) {
@@ -1686,7 +1693,7 @@ uniform float glare;
 uniform float defocus;
 uniform float fringe;
 uniform float flash;
-uniform vec3 audio;
+uniform vec2 audio;
 uniform int digital;
 uniform vec3 airColor;
 uniform vec3 cloudShade;
@@ -1828,19 +1835,13 @@ void main() {
     float clouds = clamp(sky.y, 0.0, 1.0);
     float light = sky.z / max(clouds, 0.001);
     vec3 cloud = mix(cloudShade, cloudLight, clamp(light, 0.0, 1.0));
-    vec3 warm = tint.rgb * tint.rgb;
-    warm /= max(max(warm.r, warm.g), max(warm.b, 0.001));
-    float kick = min(1.0, audio.z * 0.7);
     if (digital == 1) {
-      color = mix(color, cloud * 0.2, clouds * 0.35) + cloud * clouds * (0.12 + 0.5 * kick);
+      color = mix(color, cloud * 0.2, clouds * 0.35) + cloud * clouds * 0.12;
     } else {
-      float shade = 1.0 - clamp(light, 0.0, 1.0);
-      cloud *= mix(vec3(1.0), mix(vec3(1.0), warm, 0.35) * (1.25 + 0.45 * shade), kick);
       color = mix(color, cloud, clouds * 0.94);
     }
   }
-  float bloomGain = (digital == 1 ? 0.6 : 0.1) * look + audio.y * (digital == 1 ? 0.72 : 0.45);
-  color += glow * bloomGain;
+  color += glow * (digital == 1 ? 0.6 : 0.1) * look;
   color = mix(color, airColor, haze * (0.06 + 0.14 * smoothstep(0.1, 1.0, radius)));
   color *= 1.0 + flash;
   vec3 graded;
@@ -1855,12 +1856,13 @@ void main() {
     float luminance = dot(graded, vec3(0.2126, 0.7152, 0.0722));
     graded *= mix(vec3(0.9, 1.0, 1.1), vec3(1.07, 1.0, 0.9), smoothstep(0.03, 0.55, luminance));
   }
-  graded *= 1.0 - 0.5 * smoothstep(0.1, 1.1, radius) * (1.0 - audio.x * 0.5);
+  graded *= 1.0 - 0.5 * smoothstep(0.1, 1.1, radius);
   color = mix(color, max(graded, 0.0), look);
   layer *= sceneMix / float(sampleCount);
   float alpha = clamp(layer.a + (1.0 - layer.a) * worldMix, 0.0, 1.0);
   vec3 blended = layer.rgb + color * worldMix * (1.0 - layer.a);
-  vec3 encoded = sqrt(clamp(blended / max(alpha, 0.001), 0.0, 1.0));
+  vec3 encoded = sqrt(clamp(blended * (1.0 + audio.x) / max(alpha, 0.001), 0.0, 1.0));
+  encoded = mix(encoded, encoded * encoded * (3.0 - 2.0 * encoded), audio.y);
   encoded = 1.0 - (1.0 - encoded) * exp(-glare * (0.35 + 0.7 * encoded));
   vec3 overlay = mix(2.0 * encoded * tint.rgb, 1.0 - 2.0 * (1.0 - encoded) * (1.0 - tint.rgb), step(0.5, encoded));
   encoded = mix(encoded, overlay, tint.a) + (jitter - 0.5) / 255.0 * look;
@@ -2511,17 +2513,25 @@ function drawWorld(
 	const frameLength = 1 / Math.max(1, params.presentationDurationInFrames - 1);
 	const ends = Math.min(progress, 1 - progress);
 	const look = smooth(0, route.jumpShare * 0.3, ends) * world.grade;
-	const envelope = smooth(0, 0.12, ends);
 	const shutter = world.motionBlur * frameLength * smooth(0, route.jumpShare * 0.4, ends);
-	const middle = cameraAt(route, progress);
-	const openCamera = cameraAt(route, progress - shutter / 2);
-	const closeCamera = cameraAt(route, progress + shutter / 2);
+	const seconds = (params.presentationDurationInFrames - 1) / passedProps.fps;
+	const [push = 0, pushSpeed = 0, mids = 0, highs = 0] = passedProps.reaction;
+	const drive = reactionAt(world, progress);
+	const camera = (at: number) => {
+		const lift = Math.max(0, push + pushSpeed * (at - progress) * seconds);
+		const dip = Math.log2(1 + KICK_PUSH * reactionAt(world, at) * lift);
+		const base = cameraAt(route, at);
+		return dip > 0 ? {...base, scale: base.scale * 2 ** -dip, level: base.level - dip} : base;
+	};
+	const middle = camera(progress);
+	const openCamera = camera(progress - shutter / 2);
+	const closeCamera = camera(progress + shutter / 2);
 	const open = relativeCamera(openCamera, middle);
 	const close = relativeCamera(closeCamera, middle);
 	const sceneMix = sceneCoverAt(route, progress);
 	const sceneShutter = shutter * SCENE_BLUR_GAIN;
-	const sceneOpen = relativeCamera(cameraAt(route, progress - sceneShutter / 2), middle);
-	const sceneClose = relativeCamera(cameraAt(route, progress + sceneShutter / 2), middle);
+	const sceneOpen = relativeCamera(camera(progress - sceneShutter / 2), middle);
+	const sceneClose = relativeCamera(camera(progress + sceneShutter / 2), middle);
 	const travel = Math.max(
 		screenTravel(open, close, route),
 		sceneMix > 0 ? screenTravel(sceneOpen, sceneClose, route) : 0,
@@ -2595,7 +2605,6 @@ function drawWorld(
 
 	if (traffic && layers) {
 		const {uniform} = traffic.cars;
-		const seconds = (params.presentationDurationInFrames - 1) / passedProps.fps;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, state.framebuffer);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layers.paint, 0);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, layers.shade, 0);
@@ -2654,9 +2663,6 @@ function drawWorld(
 	gl.bindTexture(gl.TEXTURE_2D, state.noise);
 	gl.uniform1i(uniform('noiseMap'), PLATE_SLOTS + 1);
 
-	const [low, mid, high, kick] = passedProps.bands;
-	const drive = world.reactivity * envelope;
-	const pulse = Math.min(1.5, (low ?? 0) ** 3 * drive);
 	const short = Math.min(width, height);
 	const topScale = 2 ** route.topLevel;
 	const endScale = 2 ** (progress < 0.5 ? route.fromLevel : route.toLevel);
@@ -2674,7 +2680,7 @@ function drawWorld(
 		(middle.level - Math.min(route.fromLevel, route.toLevel)) /
 			Math.max(0.1, route.topLevel - Math.min(route.fromLevel, route.toLevel)),
 	);
-	gl.uniform1f(uniform('haze'), world.haze * altitude * 1.6 + (mid ?? 0) * drive * 0.3);
+	gl.uniform1f(uniform('haze'), world.haze * altitude * 1.6);
 	gl.uniform1f(uniform('look'), look);
 	gl.uniform1f(uniform('worldMix'), smooth(0, 0.02, ends));
 	const [tintRed, tintGreen, tintBlue] = world.tintColor;
@@ -2685,13 +2691,13 @@ function drawWorld(
 		Math.sqrt(tintBlue),
 		world.tint * tintAt(route, progress),
 	);
-	gl.uniform1f(uniform('glare'), world.bloom * glare + 0.3 * pulse);
-	gl.uniform1f(uniform('fringe'), 0.55 * smooth(4, 90, travel) * look + 0.6 * (high ?? 0) * drive);
+	gl.uniform1f(uniform('glare'), world.bloom * glare);
+	gl.uniform1f(uniform('fringe'), 0.55 * smooth(4, 90, travel) * look);
 	gl.uniform1f(
 		uniform('flash'),
-		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look + 0.2 * pulse,
+		0.14 * smooth(0.06, 0.5, Math.abs(Math.log2(close[2] / open[2]))) * look,
 	);
-	gl.uniform3f(uniform('audio'), pulse, (high ?? 0) * drive, (kick ?? 0) * drive);
+	gl.uniform2f(uniform('audio'), MID_EXPOSURE * mids * drive, HIGH_CONTRAST * highs * drive);
 	const accent = world.palette[3];
 	const glowColor = world.palette[2];
 	if (world.digital) {
@@ -2789,7 +2795,7 @@ function skyShiftShader(output: OffscreenCanvas) {
 			if (!params.prevImage && !params.nextImage) return;
 			const {passedProps, width, height} = params;
 			const settings = JSON.stringify(passedProps, (name: string, value: unknown) =>
-				name === 'bitmaps' || name === 'bands' ? undefined : value,
+				name === 'bitmaps' || name === 'reaction' ? undefined : value,
 			);
 			const frames = params.presentationDurationInFrames;
 			const key = `${settings}|${width}|${height}|${frames}`;
@@ -2817,7 +2823,7 @@ function skyShiftShader(output: OffscreenCanvas) {
 const presentation = makeHtmlInCanvasPresentation<ShaderProps>(skyShiftShader);
 const BasePresentation = presentation({
 	bitmaps: NO_BITMAPS,
-	bands: SILENT_BANDS,
+	reaction: SILENT_REACTION,
 	fps: 30,
 }).component;
 
@@ -2989,28 +2995,53 @@ function bandEnvelopes(audioData: MediaUtilsAudioData, offset: number, now: numb
 
 const kickFloor = 0.2;
 const kickFull = 0.85;
-const kickHoldTaps = Math.round(0.05 * bandRate);
-const kickReleaseTaps = 0.15 * bandRate;
-const kickTaps = kickHoldTaps + Math.round(kickReleaseTaps * 4);
+const kickDecay = Math.exp(-1 / (0.2 * bandRate));
+const pushStiffness = 40;
+const pushWindowTaps = Math.round(0.9 * bandRate);
+const levelRise = 1 - Math.exp(-1 / (0.12 * bandRate));
+const levelFall = 1 - Math.exp(-1 / (0.5 * bandRate));
+const levelWindowTaps = Math.round(1.5 * bandRate);
 
-function kickEnvelope(audioData: MediaUtilsAudioData, offset: number, now: number) {
+function kickPush(audioData: MediaUtilsAudioData, offset: number, tapTime: number) {
 	let kick = 0;
-	for (let step = 0; step <= kickTaps; step++) {
-		const low = bandEnvelopes(audioData, offset, now - step)[0] ?? 0;
-		const hit = clamp01((low ** 3 - kickFloor) / (kickFull - kickFloor));
-		const age = Math.max(0, step - kickHoldTaps);
-		kick = Math.max(kick, hit * Math.exp(-age / kickReleaseTaps));
+	let position = 0;
+	let velocity = 0;
+	for (let tap = Math.floor(tapTime) - pushWindowTaps; tap < Math.ceil(tapTime); tap++) {
+		const low = bandEnvelopes(audioData, offset, tap)[0] ?? 0;
+		kick = Math.max(clamp01((low ** 3 - kickFloor) / (kickFull - kickFloor)), kick * kickDecay);
+		const step = Math.min(1, tapTime - tap) / bandRate;
+		const error = position - kick;
+		const swing = velocity + pushStiffness * error;
+		const fade = Math.exp(-pushStiffness * step);
+		position = kick + (error + swing * step) * fade;
+		velocity = (velocity - pushStiffness * swing * step) * fade;
 	}
-	return kick;
+	return [position, velocity] as const;
 }
 
-function audioBands(audioData: MediaUtilsAudioData, offset: number, time: number) {
-	if (time < 0 || time >= audioData.durationInSeconds) return SILENT_BANDS;
+function smoothedLevel(audioData: MediaUtilsAudioData, offset: number, now: number, band: number) {
+	const first = now - levelWindowTaps;
+	let level = bandEnvelopes(audioData, offset, first)[band] ?? 0;
+	for (let tap = first + 1; tap <= now; tap++) {
+		const value = bandEnvelopes(audioData, offset, tap)[band] ?? 0;
+		level += (value - level) * (value > level ? levelRise : levelFall);
+	}
+	return level;
+}
+
+function audioReaction(audioData: MediaUtilsAudioData, offset: number, time: number) {
+	if (time < 0 || time >= audioData.durationInSeconds) return SILENT_REACTION;
 	const now = Math.floor(time * bandRate + 1e-6);
-	return [...bandEnvelopes(audioData, offset, now), kickEnvelope(audioData, offset, now)];
+	const [push, pushSpeed] = kickPush(audioData, offset, time * bandRate);
+	return [
+		push,
+		pushSpeed,
+		smoothedLevel(audioData, offset, now, 1),
+		smoothedLevel(audioData, offset, now, 2),
+	];
 }
 
-function useAudioBands(src: string, offsetInSeconds: number) {
+function useAudioReaction(src: string, offsetInSeconds: number) {
 	const {fps} = useVideoConfig();
 	const absoluteFrame = Internals.useTimelinePosition();
 	const time = Math.max(0, absoluteFrame / fps + bounded(offsetInSeconds, 0, 86400, 0));
@@ -3038,15 +3069,15 @@ function useAudioBands(src: string, offsetInSeconds: number) {
 		return () => continueRender(handle);
 	}, [complete, delayRender, continueRender]);
 	return audioData && complete
-		? audioBands(audioData, result.dataOffsetInSeconds, time)
-		: SILENT_BANDS;
+		? audioReaction(audioData, result.dataOffsetInSeconds, time)
+		: SILENT_REACTION;
 }
 
 type PresentationProps = TransitionPresentationComponentProps<SkyShiftProps>;
 
 function withExtras(
 	props: PresentationProps,
-	extras: Pick<ShaderProps, 'bitmaps' | 'bands' | 'fps'>,
+	extras: Pick<ShaderProps, 'bitmaps' | 'reaction' | 'fps'>,
 ): TransitionPresentationComponentProps<ShaderProps> {
 	return {...props, passedProps: {...props.passedProps, ...extras}};
 }
@@ -3056,12 +3087,12 @@ function ReactivePresentation({
 	audio,
 	...props
 }: PresentationProps & {bitmaps: readonly ImageBitmap[]; audio: string}) {
-	const bands = useAudioBands(audio, props.passedProps.audioOffsetInSeconds ?? 0);
+	const reaction = useAudioReaction(audio, props.passedProps.audioOffsetInSeconds ?? 0);
 	const {fps} = useVideoConfig();
 	const forwardImage = props.onElementImage;
 	// EXTERNAL: HtmlInCanvasPresentation repaints on a new onElementImage, not on new passedProps.
 	const onElementImage: typeof forwardImage = (image, draw) => forwardImage(image, draw);
-	return <BasePresentation {...withExtras({...props, onElementImage}, {bitmaps, bands, fps})} />;
+	return <BasePresentation {...withExtras({...props, onElementImage}, {bitmaps, reaction, fps})} />;
 }
 
 function ActivePresentation(props: PresentationProps) {
@@ -3077,14 +3108,16 @@ function ActivePresentation(props: PresentationProps) {
 		);
 	const {audio} = props.passedProps;
 	if (audio) return <ReactivePresentation {...props} bitmaps={bitmaps} audio={audio} />;
-	return <BasePresentation {...withExtras(props, {bitmaps, bands: SILENT_BANDS, fps})} />;
+	return <BasePresentation {...withExtras(props, {bitmaps, reaction: SILENT_REACTION, fps})} />;
 }
 
 function SkyShiftPresentation(props: PresentationProps) {
 	const {fps} = useVideoConfig();
 	if (props.bothEnteringAndExiting && props.presentationDirection === 'exiting')
 		return (
-			<BasePresentation {...withExtras(props, {bitmaps: NO_BITMAPS, bands: SILENT_BANDS, fps})} />
+			<BasePresentation
+				{...withExtras(props, {bitmaps: NO_BITMAPS, reaction: SILENT_REACTION, fps})}
+			/>
 		);
 	return <ActivePresentation {...props} />;
 }
