@@ -115,7 +115,7 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 					<input
 						ref={input}
 						type="search"
-						placeholder="Filter by name or mood"
+						placeholder="Search elements..."
 						autoComplete="off"
 						value={query}
 						onChange={(event) => updateQuery(event.target.value)}

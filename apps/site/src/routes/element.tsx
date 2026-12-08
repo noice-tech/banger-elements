@@ -4,7 +4,6 @@ import {ClientOnly} from '../components/ClientOnly';
 import {highlightCode} from '../components/highlight';
 import type {PreviewKind} from '../components/preview/examples';
 import {GitHubIcon} from '../components/site/GitHubIcon';
-import {useHoverPlay} from '../components/site/media';
 import {elementPayloadHtml, elementPayloadMimeType} from '../data/element-payloads';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
@@ -35,32 +34,6 @@ export const meta = ({params}: MetaArgs) => {
 		markdown: `${elementPath(entry.slug)}.md`,
 		payload: `/elements/${entry.slug}.json`,
 	});
-};
-
-const NextCard = ({next}: {next: (typeof elements)[number]}) => {
-	const {video, hoverProps} = useHoverPlay();
-	return (
-		<Link className="next-card" to={elementPath(next.slug)} {...hoverProps}>
-			<video
-				ref={video}
-				muted
-				loop
-				playsInline
-				preload="none"
-				poster={`/posters/${next.slug}.webp`}
-				aria-hidden="true"
-			>
-				<source src={`/previews/${next.slug}.webm`} type="video/webm" />
-			</video>
-			<span className="tile-shade" aria-hidden="true"></span>
-			<span className="next-copy">
-				<span className="next-title">
-					{next.title} <span aria-hidden="true">→</span>
-				</span>
-				<span className="next-tagline">{next.tagline}</span>
-			</span>
-		</Link>
-	);
 };
 
 const SourceLink = ({source}: {source: CreditSource}) => (
@@ -107,11 +80,6 @@ import {Halo} from './halo.element';
 	const siblings = elements
 		.filter((element) => element.category === entry.category)
 		.sort((a, b) => rank(a.slug) - rank(b.slug));
-	const position = siblings.findIndex((element) => element.slug === entry.slug);
-	const next =
-		siblings.length > 1
-			? siblings[(position + 1) % siblings.length]!
-			: elements.find((element) => element.slug !== entry.slug)!;
 	const fallback = (
 		<div className="preview-block">
 			<div className="preview-stage">
@@ -229,37 +197,25 @@ import {Halo} from './halo.element';
 					</details>
 					<details className="reference-section" open>
 						<summary>
-							<h2 id="limitations">Before you render</h2>
+							<h2 id="caveats">Caveats</h2>
 						</summary>
-						<aside className="limitation">{entry.limitation}</aside>
-						{entry.renderer === 'WebGL2' && (
-							<p>
-								Depending on your rendering environment, you may need to enable ANGLE when rendering
-								with Remotion. If the element renders blank or reports a WebGL error, try adding{' '}
-								<code>--gl=angle</code> to your <code>remotion render</code> command. See{' '}
-								<a href="https://www.remotion.dev/docs/gl-options">Remotion's OpenGL options</a>.
-							</p>
-						)}
-						{isWrapper ? (
-							<p>
-								{entry.title} does not play or analyze audio. Enable audio on only one child when
-								stacking visualizers. Child motion remains driven by Remotion's timeline.
-							</p>
-						) : (
-							<p>
-								Playback is enabled by default. Stacking elements? Enable only one audio track.
-								Analysis gain affects visuals, not playback volume. Each instance decodes its own
-								fixed audio windows, so stacked instances use more memory.
-							</p>
-						)}
+						<p>
+							{entry.renderer === 'WebGL2' ? (
+								<>
+									If it renders blank, add <code>--gl=angle</code> to your render command, and when
+									stacking elements, let only one play audio.
+								</>
+							) : (
+								'When stacking elements, let only one play audio.'
+							)}
+						</p>
 					</details>
 				</div>
 			</div>
 
-			<section className="wrap element-next" aria-label="Next element">
-				<NextCard next={next} />
+			<section className="wrap element-next" aria-labelledby="sibling-heading">
 				<div className="sibling-strip">
-					<p className="kicker">All {category.title.toLowerCase()}</p>
+					<h2 id="sibling-heading">All {category.title.toLowerCase()}</h2>
 					<ul>
 						{siblings.map((element) => (
 							<li key={element.slug}>

@@ -52,14 +52,12 @@ export default function Preview({
 	const inputProps = useMemo<PreviewProps>(
 		() => ({
 			...customProps,
-			...(selected === 'halo'
-				? {artworkSrc: artworkFile ? (localArtwork?.url ?? '') : (customProps.artworkSrc ?? '')}
-				: {}),
+			...(selected === 'halo' ? {artworkSrc: localArtwork?.url ?? ''} : {}),
 			audioSrc: localAudio?.url ?? audioUrl,
 			audioOffsetInSeconds: Number(customProps.audioOffsetInSeconds ?? 0),
-			playAudio: Boolean(customProps.playAudio ?? true),
+			playAudio: true,
 		}),
-		[audioUrl, customProps, localAudio, selected, artworkFile, localArtwork],
+		[audioUrl, customProps, localAudio, selected, localArtwork],
 	);
 	const reset = () => {
 		audio.resetAudio();
@@ -132,7 +130,6 @@ export default function Preview({
 						<PreviewControls
 							slug={selected}
 							customProps={customProps}
-							inputProps={inputProps}
 							setCustomProps={setCustomProps}
 							reset={reset}
 							audio={audio}

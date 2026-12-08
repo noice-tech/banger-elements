@@ -1,21 +1,18 @@
-import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
+import {useState, type Dispatch, type SetStateAction} from 'react';
 import {
-	configuredJsx,
 	isAdvancedControl,
 	isWrapper as isWrapperElement,
 	isControlVisible,
 } from '../preview-config';
 import {examples, type PreviewKind} from './examples';
-import {booleanControl, numberControl, type Control} from './controls';
+import {numberControl, type Control} from './controls';
 import {ControlField} from './ControlField';
-import {highlightCode} from '../highlight';
 import type {PreviewProps, PreviewValue} from './types';
 import type {usePreviewAudio, usePreviewArtwork} from './use-preview-assets';
 
 type PreviewControlsProps = {
 	slug: PreviewKind;
 	customProps: PreviewProps;
-	inputProps: PreviewProps;
 	setCustomProps: Dispatch<SetStateAction<PreviewProps>>;
 	reset: () => void;
 	audio: ReturnType<typeof usePreviewAudio>;
@@ -33,13 +30,9 @@ function tabKeyTarget(key: string, index: number, count: number) {
 function HaloArtworkControls({
 	customProps,
 	artwork,
-	update,
-	onArtworkChange,
 }: {
 	customProps: PreviewProps;
 	artwork: PreviewControlsProps['artwork'];
-	update: (key: string, value: PreviewValue) => void;
-	onArtworkChange: () => void;
 }) {
 	const {artworkFile, setArtworkFile, localArtwork, artworkError} = artwork;
 	return (
@@ -49,18 +42,8 @@ function HaloArtworkControls({
 					The center is transparent. Color and artwork settings are kept for Filled mode.
 				</p>
 			) : null}
-			<label className="wide-control">
-				<span>Optional artwork URL</span>
-				<input
-					type="url"
-					value={String(customProps.artworkSrc ?? '')}
-					disabled={Boolean(artworkFile) || customProps.centerMode === 'transparent'}
-					onChange={(event) => update('artworkSrc', event.target.value)}
-					placeholder="https://example.com/cover.jpg"
-				/>
-			</label>
 			<label className="file-control">
-				<span>Or choose local artwork</span>
+				<span>Artwork</span>
 				<input
 					type="file"
 					accept="image/*"
@@ -70,7 +53,6 @@ function HaloArtworkControls({
 						event.currentTarget.value = '';
 						if (!file) return;
 						setArtworkFile(file);
-						onArtworkChange();
 					}}
 				/>
 			</label>
@@ -80,13 +62,7 @@ function HaloArtworkControls({
 						{artworkFile.name}
 						{!localArtwork && !artworkError ? ' — loading…' : ''}
 					</p>
-					<button
-						type="button"
-						onClick={() => {
-							setArtworkFile(null);
-							update('artworkSrc', '');
-						}}
-					>
+					<button type="button" onClick={() => setArtworkFile(null)}>
 						Remove artwork
 					</button>
 				</>
@@ -96,7 +72,6 @@ function HaloArtworkControls({
 					{artworkError}
 				</p>
 			) : null}
-			<p className="control-note">Local images stay in your browser and are never uploaded.</p>
 		</div>
 	);
 }
@@ -104,7 +79,6 @@ function HaloArtworkControls({
 export function PreviewControls({
 	slug,
 	customProps,
-	inputProps,
 	setCustomProps,
 	reset,
 	audio,
@@ -113,17 +87,13 @@ export function PreviewControls({
 	const selected = slug;
 	const isWrapper = isWrapperElement(selected);
 	const example: {props: PreviewProps; controls: readonly Control[]} = examples[selected];
-	const tabLabels = {look: 'Look', audio: isWrapper ? 'Demo audio' : 'Audio', more: 'More'};
+	const tabLabels = {look: 'Look', audio: isWrapper ? 'Demo audio' : 'Audio'};
 	const fallbackValue = (key: string) => {
 		if (selected !== 'halo' || key !== 'leadingColor') return example.props[key];
 		return customProps.colorMode === 'gradient' ? customProps.startColor : '#ffffff';
 	};
-	const [panel, setPanel] = useState<'look' | 'audio' | 'more'>('look');
-	const [copyMessage, setCopyMessage] = useState('');
-	const {audioUrl, audioDraft, setAudioUrl, setAudioDraft, localAudio, chooseAudio, clearAudio} =
-		audio;
-	const {localArtwork} = artwork;
-	useEffect(() => setCopyMessage(''), [inputProps]);
+	const [panel, setPanel] = useState<'look' | 'audio'>('look');
+	const {localAudio, chooseAudio, clearAudio} = audio;
 	const update = (key: string, value: PreviewValue) => {
 		setCustomProps((current) => ({...current, [key]: value}));
 	};
@@ -158,35 +128,17 @@ export function PreviewControls({
 	const activePreset = presets.findIndex((preset) =>
 		Object.entries(preset.props).every(([key, value]) => customProps[key] === value),
 	);
-	const copyConfiguration = async () => {
-		try {
-			await navigator.clipboard.writeText(configuredJsx(slug, inputProps, Boolean(localAudio)));
-			setCopyMessage(
-				!isWrapper && (localAudio || localArtwork)
-					? 'Copied. Replace local asset paths with your project files.'
-					: 'Configuration copied. Paste inside your composition.',
-			);
-		} catch {
-			setCopyMessage('Clipboard unavailable. Select and copy the configuration below.');
-		}
-	};
 
 	return (
 		<section className="preview-controls" aria-label={`${slug} preview controls`}>
 			<div className="controls-heading">
 				<strong>Preview settings</strong>
-				<button
-					type="button"
-					onClick={() => {
-						setCopyMessage('');
-						reset();
-					}}
-				>
+				<button type="button" onClick={reset}>
 					Reset
 				</button>
 			</div>
 			<div className="inspector-tabs" role="tablist" aria-label="Preview settings">
-				{(['look', 'audio', 'more'] as const).map((tab, index, tabs) => (
+				{(['look', 'audio'] as const).map((tab, index, tabs) => (
 					<button
 						key={tab}
 						type="button"
@@ -221,44 +173,28 @@ export function PreviewControls({
 					</p>
 				) : null}
 				<div className="audio-controls">
-					<label className="wide-control">
-						<span>Audio URL</span>
-						<input
-							type="url"
-							value={audioDraft}
-							disabled={Boolean(localAudio)}
-							onChange={(event) => setAudioDraft(event.target.value)}
-							placeholder="https://example.com/track.mp3"
-						/>
-					</label>
-					<button
-						type="button"
-						disabled={Boolean(localAudio) || audioDraft === audioUrl}
-						onClick={() => setAudioUrl(audioDraft)}
-					>
-						Use audio URL
-					</button>
 					<label className="file-control">
-						<span>Or choose local audio</span>
+						<span>Try your own track</span>
 						<input
 							type="file"
 							accept="audio/*"
 							onChange={(event) => {
-								const file = event.target.files?.[0];
+								const file = event.currentTarget.files?.[0];
+								event.currentTarget.value = '';
 								if (!file) return;
 								chooseAudio(file);
 							}}
 						/>
 					</label>
 					{localAudio ? (
-						<button
-							type="button"
-							onClick={() => {
-								clearAudio();
-							}}
-						>
-							Use URL instead
-						</button>
+						<>
+							<p className="control-note" role="status">
+								{localAudio.name}
+							</p>
+							<button type="button" onClick={clearAudio}>
+								Use demo track
+							</button>
+						</>
 					) : null}
 					<label>
 						<span>
@@ -275,49 +211,6 @@ export function PreviewControls({
 							onChange={(event) => update('audioOffsetInSeconds', Number(event.target.value))}
 						/>
 					</label>
-					<ControlField
-						control={booleanControl('playAudio', 'Play audio')}
-						value={customProps.playAudio ?? true}
-						update={(value) => update('playAudio', value)}
-					/>
-				</div>
-				<p className="control-note">
-					Remote media must allow CORS. Local files stay in your browser and are never uploaded.
-				</p>
-			</div>
-			<div
-				role="tabpanel"
-				id={`${slug}-panel-more`}
-				aria-labelledby={`${slug}-tab-more`}
-				hidden={panel !== 'more'}
-				tabIndex={0}
-			>
-				<p className="inspector-section-label">CANVAS & ADVANCED</p>
-				<div className="visual-controls">
-					<ControlField
-						control={numberControl('width', 'Element width', 16, 3840, 1)}
-						value={customProps.width}
-						update={(value) => update('width', value)}
-					/>
-					<ControlField
-						control={numberControl('height', 'Element height', 16, 3840, 1)}
-						value={customProps.height}
-						update={(value) => update('height', value)}
-					/>
-					{example.controls
-						.filter(
-							(control) =>
-								isAdvancedControl(control.key) &&
-								isControlVisible(selected, customProps, control.key),
-						)
-						.map((control) => (
-							<ControlField
-								key={control.key}
-								control={control}
-								value={customProps[control.key] ?? example.props[control.key]}
-								update={(value) => update(control.key, value)}
-							/>
-						))}
 				</div>
 			</div>
 			<div
@@ -349,7 +242,6 @@ export function PreviewControls({
 						</select>
 					</label>
 				) : null}
-				<p className="inspector-section-label">SHAPE & APPEARANCE</p>
 				<div className="visual-controls">
 					{example.controls
 						.filter(
@@ -393,33 +285,38 @@ export function PreviewControls({
 					</p>
 				) : null}
 				{selected === 'halo' ? (
-					<HaloArtworkControls
-						customProps={customProps}
-						artwork={artwork}
-						update={update}
-						onArtworkChange={() => setCopyMessage('')}
-					/>
+					<HaloArtworkControls customProps={customProps} artwork={artwork} />
 				) : null}
+				<details className="advanced-controls">
+					<summary>Advanced</summary>
+					<div className="visual-controls">
+						<ControlField
+							control={numberControl('width', 'Element width', 16, 3840, 1)}
+							value={customProps.width}
+							update={(value) => update('width', value)}
+						/>
+						<ControlField
+							control={numberControl('height', 'Element height', 16, 3840, 1)}
+							value={customProps.height}
+							update={(value) => update('height', value)}
+						/>
+						{example.controls
+							.filter(
+								(control) =>
+									isAdvancedControl(control.key) &&
+									isControlVisible(selected, customProps, control.key),
+							)
+							.map((control) => (
+								<ControlField
+									key={control.key}
+									control={control}
+									value={customProps[control.key] ?? example.props[control.key]}
+									update={(value) => update(control.key, value)}
+								/>
+							))}
+					</div>
+				</details>
 			</div>
-			<details className="configuration-export">
-				<summary>Use these settings in code</summary>
-				<p className="control-note">
-					Preview settings are separate from the installed source defaults.
-				</p>
-				<button type="button" className="button" onClick={copyConfiguration}>
-					Copy configured JSX
-				</button>
-				<p className="control-note" role="status">
-					{copyMessage}
-				</p>
-				<pre tabIndex={0} aria-label="Configured JSX">
-					<code
-						dangerouslySetInnerHTML={{
-							__html: highlightCode(configuredJsx(slug, inputProps, Boolean(localAudio))),
-						}}
-					/>
-				</pre>
-			</details>
 		</section>
 	);
 }
