@@ -10,7 +10,7 @@ import {
 } from '../preview/controls';
 
 export type Settings = Readonly<Record<string, PreviewValue>>;
-export type Tab = 'look' | 'camera' | 'audio' | 'more';
+export type Tab = 'look' | 'camera' | 'audio';
 
 const ELEMENT_DEFAULTS: Settings = {
 	style: 'satellite',
@@ -90,7 +90,7 @@ export const colorControls = (settings: Settings) =>
 		color(key, colorLabels[settings.style === 'digital' ? 'digital' : 'satellite'][index]!),
 	);
 
-export const CONTROLS: Readonly<Record<Exclude<Tab, 'more'>, readonly Control[]>> = {
+export const CONTROLS: Readonly<Record<Tab, readonly Control[]>> = {
 	look: [
 		select('style', 'Style', [
 			{value: 'satellite', label: 'Satellite'},

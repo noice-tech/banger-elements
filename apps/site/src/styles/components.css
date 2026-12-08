@@ -225,7 +225,8 @@ summary {
 	font-weight: 600;
 	letter-spacing: -0.01em;
 }
-.control-note {
+.showcase .control-note {
+	margin: 0.75rem 0 0;
 	color: var(--text-3);
 	font-size: 0.74rem;
 	line-height: 1.6;
@@ -250,16 +251,14 @@ summary {
 }
 .inspector-tabs {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
+	grid-auto-columns: 1fr;
+	grid-auto-flow: column;
 	gap: 2px;
 	margin-bottom: 1.25rem;
 	padding: 3px;
 	border-radius: 999px;
 	background: var(--bg);
 	border: 1px solid var(--line);
-}
-.inspector-tabs[data-tabs='4'] {
-	grid-template-columns: repeat(4, 1fr);
 }
 .inspector-tabs button {
 	min-height: 32px;
@@ -280,12 +279,6 @@ summary {
 }
 .preview-controls .preset-picker {
 	margin-bottom: 1.25rem;
-}
-.inspector-section-label {
-	margin-bottom: 0.9rem;
-	color: var(--text-3);
-	font: 0.68rem/1.4 var(--font-mono);
-	letter-spacing: 0.02em;
 }
 .audio-controls,
 .visual-controls,
@@ -318,7 +311,7 @@ summary {
 }
 .preview-controls output {
 	color: var(--text);
-	font: 0.72rem var(--font-mono);
+	font: 0.72rem var(--font-sans);
 	font-variant-numeric: tabular-nums;
 }
 .preview-controls input[type='url'],
@@ -339,7 +332,28 @@ summary {
 .preview-controls input:disabled {
 	opacity: 0.55;
 }
-.preview-controls .wide-control,
+.preview-controls input[type='file'] {
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-3);
+	font-size: 0.74rem;
+}
+.preview-controls input[type='file']::file-selector-button {
+	min-height: 32px;
+	margin-right: 0.7rem;
+	padding: 0 0.85rem;
+	border: 1px solid var(--line-strong);
+	border-radius: 999px;
+	background: var(--surface-3);
+	color: var(--text);
+	font: inherit;
+	cursor: pointer;
+}
+.preview-controls input[type='file']::file-selector-button:hover {
+	border-color: rgb(255 255 255 / 0.22);
+}
 .artwork-control {
 	grid-column: 1 / -1;
 }
@@ -461,9 +475,6 @@ input[type='range']:focus-visible {
 .artwork-controls .control-note {
 	overflow-wrap: anywhere;
 }
-.control-note {
-	margin: 0.75rem 0 0;
-}
 .configuration-export {
 	min-width: 0;
 	max-width: 100%;
@@ -492,6 +503,20 @@ input[type='range']:focus-visible {
 	border-radius: var(--radius-sm);
 	background: var(--bg);
 	font: 0.7rem/1.7 var(--font-mono);
+}
+.advanced-controls {
+	margin-top: 1.4rem;
+	padding-top: 0.9rem;
+	border-top: 1px solid var(--line);
+}
+.advanced-controls summary {
+	min-height: 28px;
+	color: var(--text-2);
+	font-size: 0.78rem;
+	cursor: pointer;
+}
+.advanced-controls[open] summary {
+	margin-bottom: 0.8rem;
 }
 
 @media (max-width: 600px) {

@@ -39,7 +39,6 @@ const TABS: readonly {readonly id: Tab; readonly label: string}[] = [
 	{id: 'look', label: 'Look'},
 	{id: 'camera', label: 'Camera'},
 	{id: 'audio', label: 'Audio'},
-	{id: 'more', label: 'More'},
 ];
 
 const isPictureClick = (event: SyntheticEvent) =>
@@ -124,12 +123,7 @@ function Controls({
 					))}
 				</select>
 			</label>
-			<div
-				className="inspector-tabs"
-				data-tabs={TABS.length}
-				role="tablist"
-				aria-label="Preview settings"
-			>
+			<div className="inspector-tabs" role="tablist" aria-label="Preview settings">
 				{TABS.map(({id, label}, index) => (
 					<button
 						key={id}
@@ -162,6 +156,35 @@ function Controls({
 					tabIndex={0}
 				>
 					<div className="visual-controls">{CONTROLS[id].map(field)}</div>
+					{id === 'look' ? (
+						<details className="advanced-controls">
+							<summary>Advanced</summary>
+							<div className="visual-controls">
+								{TERRAIN_CONTROLS.map(field)}
+								{colorControls(settings).map((control, index) => (
+									<ControlField
+										key={control.key}
+										control={control}
+										value={settings[control.key] ?? defaultColors[index]!}
+										automatic={settings[control.key] === undefined}
+										reset={() =>
+											setSettings((current) => {
+												const next = {...current};
+												delete next[control.key];
+												return next;
+											})
+										}
+										update={(value) => update(control.key, value)}
+									/>
+								))}
+							</div>
+							{COLOR_KEYS.some((key) => settings[key] !== undefined) ? null : (
+								<p className="control-note">
+									Colors follow the style and environment until you pick one.
+								</p>
+							)}
+						</details>
+					) : null}
 					{id === 'camera' ? (
 						<p className="control-note">
 							Zoom works like map zoom levels. 16 is the default ground view, and each step lower
@@ -180,40 +203,6 @@ function Controls({
 					) : null}
 				</div>
 			))}
-			<div
-				role="tabpanel"
-				id="sky-shift-panel-more"
-				aria-labelledby="sky-shift-tab-more"
-				hidden={tab !== 'more'}
-				tabIndex={0}
-			>
-				<p className="inspector-section-label">TERRAIN</p>
-				<div className="visual-controls">{TERRAIN_CONTROLS.map(field)}</div>
-				<p className="inspector-section-label">COLORS</p>
-				<div className="visual-controls">
-					{colorControls(settings).map((control, index) => (
-						<ControlField
-							key={control.key}
-							control={control}
-							value={settings[control.key] ?? defaultColors[index]!}
-							automatic={settings[control.key] === undefined}
-							reset={() =>
-								setSettings((current) => {
-									const next = {...current};
-									delete next[control.key];
-									return next;
-								})
-							}
-							update={(value) => update(control.key, value)}
-						/>
-					))}
-				</div>
-				{COLOR_KEYS.some((key) => settings[key] !== undefined) ? null : (
-					<p className="control-note">
-						Colors follow the style and environment until you pick one.
-					</p>
-				)}
-			</div>
 			<details className="configuration-export" open={!supported}>
 				<summary>Use these settings in your project</summary>
 				<button
