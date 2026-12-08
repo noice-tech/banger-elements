@@ -94,7 +94,9 @@ The look comes from nested aerial frames: each frame shows the previous one from
 2. One or two wide frames that cover the whole route.
 3. The same three or four frames around the destination, in reverse.
 
-A WMS or ArcGIS `exportImage` endpoint returns one ready frame per request, so this costs about 8 requests instead of hundreds of tiles. The [Geneva example](https://github.com/noice-tech/banger-elements/blob/main/apps/studio/src/lab/sky-shift-root.tsx) builds its frames from swisstopo SWISSIMAGE this way. It converts longitude and latitude to Web Mercator meters and uses those meters as world units. Swiss, Dutch, French, Spanish, Luxembourg, North Rhine-Westphalia, Berlin and US (NAIP) services all return frames like this.
+A WMS or ArcGIS `exportImage` endpoint returns one ready frame per request, so this costs about 8 requests instead of hundreds of tiles. Swiss, Dutch, French, Spanish, Luxembourg, North Rhine-Westphalia, Berlin and US (NAIP) services all return frames like this.
+
+Request the frames in Web Mercator (`EPSG:3857`) and use its meters as world units. Ask for the same aspect ratio in pixels as the bounding box, so the frame isn't stretched. Web Mercator's y points north, so a frame with the box `minX, minY, maxX, maxY` goes in as `{x: minX, y: -maxY, width: maxX - minX, height: maxY - minY}`.
 
 Check the license before you publish. swisstopo requires the credit "© swisstopo" next to the imagery or at the end of the video. Luxembourg (CC0), North Rhine-Westphalia (DL-DE Zero) and US NAIP (public domain) need no credit. For repeated renders, download the frames once into `public/` and use `staticFile()`, so renders work offline and don't hit the service every time.
 

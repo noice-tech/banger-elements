@@ -25,7 +25,7 @@ export const transitions = [
 			'audio is the track to react to, audioOffsetInSeconds is where in the track the composition starts, and reactivity sets how strong the reaction is.',
 		],
 		limitation:
-			'The live preview uses HTML-in-canvas, which needs Chrome 149 or newer with Canvas Draw Element turned on at chrome://flags/#canvas-draw-element. In other browsers this page plays a recorded clip, and the preview in your own project shows a hard cut halfway through. Rendering needs Remotion 4.0.456 or newer with ANGLE or Swangle. Swangle renders on the CPU and is slow. On our 28-core test machine, a 6 second 1080p clip with a 4 second transition took about 5 minutes.',
+			'The live preview uses HTML-in-canvas, which needs Chrome 149 or newer with Canvas Draw Element turned on at chrome://flags/#canvas-draw-element. In other browsers this page plays a recorded clip, and the preview in your own project shows a hard cut halfway through. Rendering needs Remotion 4.0.456 or newer with ANGLE or Swangle. Swangle renders on the CPU and is slow.',
 	},
 ] as const;
 
