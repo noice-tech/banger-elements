@@ -102,7 +102,6 @@ function Controls({
 			<div className="controls-heading">
 				<div>
 					<strong>Preview settings</strong>
-					<span>{supported ? 'Changes apply live.' : 'Changes update the code below.'}</span>
 				</div>
 				<button type="button" onClick={() => setSettings(() => DEFAULT_SETTINGS)}>
 					Reset
@@ -237,7 +236,7 @@ function Controls({
 						copy(
 							promptText,
 							'Copied. Paste it into your coding agent and replace <first scene> and <second scene> with the names of your scenes.',
-							'Clipboard unavailable. Copy the prompt under "With a coding agent" on this page.',
+							'Clipboard unavailable. Give your agent the Guide for agents link under the preview.',
 						)
 					}
 				>
