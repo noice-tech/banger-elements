@@ -53,7 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	zoomTill: 15.5,
 	distance: 3,
 	rotation: 0,
-	react: true,
+	react: false,
 	reactivity: 1.5,
 	playAudio: true,
 };
@@ -135,6 +135,39 @@ export const TERRAIN_CONTROLS: readonly Control[] = [
 	range('roughness', 'Roughness', 0, 1, 0.05),
 	range('detail', 'Detail', 0, 1, 0.05),
 ];
+
+const WORLD_REBUILDING_SLIDERS = [
+	'seed',
+	'traffic',
+	'seconds',
+	'speed',
+	'handoffInSeconds',
+	'zoomFrom',
+	'zoomTill',
+	'distance',
+	'steps',
+	'rotation',
+	'terrainScale',
+	'roughness',
+	'detail',
+	...COLOR_KEYS,
+] as const;
+
+/**
+ * What the preview draws: `settled` values for sliders that move the camera path or change the
+ * generated world, `live` values for the rest. Each new world value makes Sky Shift rebuild its
+ * world textures, about 30 Mpx of shader work mid-flight, and the GPU stall freezes the whole page,
+ * slider thumb included. The other settings only change shader uniforms.
+ */
+export function previewSettings(live: Settings, settled: Settings): Settings {
+	const result: Record<string, PreviewValue> = {...live};
+	for (const key of WORLD_REBUILDING_SLIDERS) {
+		const value = settled[key];
+		if (value === undefined) delete result[key];
+		else result[key] = value;
+	}
+	return result;
+}
 
 const OPTION_KEYS = [
 	'style',
