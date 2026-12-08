@@ -29,6 +29,7 @@ import {
 	configuredCall,
 	configuredCode,
 	presetSettings,
+	previewSettings,
 	toShiftProps,
 	type Settings,
 	type Tab,
@@ -253,27 +254,58 @@ function Controls({
 	);
 }
 
+const SLIDER_SETTLE_MS = 250;
+
+function usePointerHeld() {
+	const [held, setHeld] = useState(false);
+	useEffect(() => {
+		const press = () => setHeld(true);
+		const release = () => setHeld(false);
+		window.addEventListener('pointerdown', press);
+		window.addEventListener('pointerup', release);
+		window.addEventListener('pointercancel', release);
+		return () => {
+			window.removeEventListener('pointerdown', press);
+			window.removeEventListener('pointerup', release);
+			window.removeEventListener('pointercancel', release);
+		};
+	}, []);
+	return held;
+}
+
+function usePreviewSettings(settings: Settings) {
+	const [settled, setSettled] = useState(settings);
+	const sliderHeld = usePointerHeld();
+	useEffect(() => {
+		if (sliderHeld) return;
+		const timer = setTimeout(() => setSettled(settings), SLIDER_SETTLE_MS);
+		return () => clearTimeout(timer);
+	}, [settings, sliderHeld]);
+	return useMemo(() => previewSettings(settings, settled), [settings, settled]);
+}
+
 export default function TransitionPreview({controlsTargetId}: {controlsTargetId: string}) {
 	const playerRef = useRef<PlayerRef>(null);
 	const [supported] = useState(() => HtmlInCanvas.isSupported());
 	const ready = usePlayerReady(playerRef, 'sky-shift', supported);
 	const [touchOnly] = useState(() => window.matchMedia('(hover: none)').matches);
 	const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-	const seconds = Number(settings.seconds);
+	const shown = usePreviewSettings(settings);
+	const seconds = Number(shown.seconds);
 	const inputProps = useMemo(
 		() => ({
 			shift: toShiftProps(
-				settings,
+				shown,
 				skyShiftColors(
-					settings.style === 'digital' ? 'digital' : 'satellite',
-					settings.environment as 'coast' | 'islands' | 'mountains' | 'city',
+					shown.style === 'digital' ? 'digital' : 'satellite',
+					shown.environment as 'coast' | 'islands' | 'mountains' | 'city',
 				),
 				DEMO_TRACK,
 			),
 			seconds,
-			playAudio: Boolean(settings.playAudio),
+			playAudio: Boolean(shown.playAudio),
 		}),
-		[settings, seconds],
+		[shown, seconds],
 	);
 	const controlsTarget = document.getElementById(controlsTargetId);
 
