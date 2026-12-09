@@ -5,7 +5,7 @@ import {
 } from '@remotion/studio-protocol';
 import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {elementCategories, elements} from '../../data/elements';
-import {nextStep} from '../studio-messages';
+import StudioFallback, {type StudioFailure} from './StudioFallback';
 import {ElementTile} from './ElementTile';
 import {SYNC_MEDIA_EVENT} from './media';
 
@@ -22,8 +22,9 @@ const payloadFor = (slug: string) => {
 		request = fetch(`/elements/${slug}.json`).then(async (response) => {
 			if (!response.ok)
 				throw new Error(`Could not load ${slug} (${response.status}). Reload to retry.`);
-			const {type, version, element} = (await response.json()) as StudioElementPayload;
-			const payload = {type, version, element} as StudioElementPayload;
+			const {type, version, durationInFrames, element} =
+				(await response.json()) as StudioElementPayload;
+			const payload: StudioElementPayload = {type, version, durationInFrames, element};
 			loaded.set(slug, payload);
 			return payload;
 		});
@@ -40,8 +41,15 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 	const [toast, setToast] = useState('');
 	const [sending, setSending] = useState<string | null>(null);
 	const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+	const [fallback, setFallback] = useState<{
+		slug: string;
+		title: string;
+		failure: StudioFailure;
+		failures: number;
+	} | null>(null);
 	const toastTimer = useRef(0);
 	const input = useRef<HTMLInputElement>(null);
+	const trigger = useRef<HTMLButtonElement | null>(null);
 
 	useEffect(() => {
 		const restore = () => setQuery(new URLSearchParams(location.search).get('q') ?? '');
@@ -74,18 +82,28 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 	};
 	const use = async (slug: string, title: string) => {
 		setSending(slug);
-		announce(`Sending ${title} to Remotion Studio…`);
+		const retrying = fallback?.slug === slug;
+		if (!retrying) announce(`Sending ${title} to Remotion Studio…`);
+		const fail = (failure: StudioFailure) => {
+			setToast('');
+			setFallback((previous) => ({
+				slug,
+				title,
+				failure,
+				failures: previous?.slug === slug ? previous.failures + 1 : 1,
+			}));
+		};
 		try {
 			const result = await installInStudio({payload: await payloadFor(slug)});
-			if (result.success) setSent((previous) => new Set(previous).add(slug));
-			announce(
-				result.success
-					? `Confirm ${title} in ${result.target.studioOrigin} to finish installing it.`
-					: (nextStep[result.code] ??
-							`${result.message} Try again, or install it with npx remotion elements use.`),
-			);
+			if (!result.success) {
+				fail({code: result.code, message: result.message});
+				return;
+			}
+			setFallback(null);
+			setSent((previous) => new Set(previous).add(slug));
+			announce(`Confirm ${title} in ${result.target.studioOrigin} to finish installing it.`);
 		} catch (error) {
-			announce(error instanceof Error ? error.message : String(error));
+			fail({code: null, message: error instanceof Error ? error.message : String(error)});
 		} finally {
 			setSending(null);
 		}
@@ -154,7 +172,10 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 									sending={sending === entry.slug}
 									sent={sent.has(entry.slug)}
 									onWarm={() => void payloadFor(entry.slug).catch(() => {})}
-									onUse={() => void use(entry.slug, entry.title)}
+									onUse={(button) => {
+										trigger.current = button;
+										void use(entry.slug, entry.title);
+									}}
 									onDrag={drag(entry.slug)}
 								/>
 							))}
@@ -179,6 +200,18 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 			<p className="studio-toast" role="status" aria-live="polite" hidden={!toast}>
 				{toast}
 			</p>
+			{fallback ? (
+				<StudioFallback
+					slug={fallback.slug}
+					payload={loaded.get(fallback.slug) ?? null}
+					failure={fallback.failure}
+					failures={fallback.failures}
+					pending={sending === fallback.slug}
+					onRetry={() => void use(fallback.slug, fallback.title)}
+					onClose={() => setFallback(null)}
+					trigger={trigger}
+				/>
+			) : null}
 		</div>
 	);
 };
