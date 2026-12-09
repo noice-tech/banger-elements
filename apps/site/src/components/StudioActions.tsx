@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState, type DragEvent} from 'react';
 import {configuredPayload, type SourcePayload} from './configured-source';
 import type {PreviewProps} from './preview/types';
 import {setElementDragImage} from './drag-image';
-import {nextStep} from './studio-messages';
+import StudioFallback, {type StudioFailure} from './site/StudioFallback';
 import {
 	addElementLibraryToStudio,
 	buildOpenInRemotionNewUrl,
@@ -37,7 +37,11 @@ export default function StudioActions({
 	const [message, setMessage] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [needsDrag, setNeedsDrag] = useState(false);
+	const [failure, setFailure] = useState<StudioFailure | null>(null);
+	const [failures, setFailures] = useState(0);
+	const [fallbackOpen, setFallbackOpen] = useState(false);
 	const posterRef = useRef<HTMLImageElement | null>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
 		posterRef.current = null;
 		if (!slug) return;
@@ -65,7 +69,13 @@ export default function StudioActions({
 	const request = async (library: boolean) => {
 		setBusy(true);
 		setNeedsDrag(false);
-		setMessage('Contacting Studio…');
+		setMessage(fallbackOpen ? '' : 'Contacting Studio…');
+		const fail = (next: StudioFailure) => {
+			setFailure(next);
+			setFailures((count) => count + 1);
+			setFallbackOpen(true);
+			setMessage('');
+		};
 		try {
 			const result = library
 				? await addElementLibraryToStudio({
@@ -74,14 +84,18 @@ export default function StudioActions({
 						displayName: 'Banger Elements',
 					})
 				: await installInStudio({payload: payload!});
-			setNeedsDrag(!result.success && result.code === 'no-installable-target');
+			if (!result.success) {
+				setNeedsDrag(result.code === 'no-installable-target');
+				fail({code: result.code, message: result.message});
+				return;
+			}
+			setFallbackOpen(false);
+			setFailures(0);
 			setMessage(
-				result.success
-					? `Awaiting confirmation in ${result.target.studioOrigin}. Review and approve there; nothing is installed yet.${library ? ' After approval, restart Studio to load the catalog.' : ''}`
-					: `${result.message} ${nextStep[result.code] ?? 'Try again, or install it with npx remotion elements use.'}`,
+				`Awaiting confirmation in ${result.target.studioOrigin}. Review and approve there; nothing is installed yet.${library ? ' After approval, restart Studio to load the catalog.' : ''}`,
 			);
 		} catch (error) {
-			setMessage(error instanceof Error ? error.message : String(error));
+			fail({code: null, message: error instanceof Error ? error.message : String(error)});
 		} finally {
 			setBusy(false);
 		}
@@ -113,6 +127,7 @@ export default function StudioActions({
 								className="primary"
 								disabled={!payload || busy}
 								draggable={showHandle && Boolean(payload)}
+								ref={trigger}
 								onClick={() => request(false)}
 								onDragStart={onDragStart}
 							>
@@ -159,7 +174,7 @@ export default function StudioActions({
 					</>
 				) : null}
 				{!slug && !insideStudio ? (
-					<button disabled={busy} onClick={() => request(true)}>
+					<button ref={trigger} disabled={busy} onClick={() => request(true)}>
 						Add to Remotion Studio
 					</button>
 				) : null}
@@ -167,6 +182,18 @@ export default function StudioActions({
 			<p role="status" aria-live="polite">
 				{error || message}
 			</p>
+			{fallbackOpen ? (
+				<StudioFallback
+					slug={slug}
+					payload={payload}
+					failure={failure}
+					failures={failures}
+					pending={busy}
+					onRetry={() => void request(!slug)}
+					onClose={() => setFallbackOpen(false)}
+					trigger={trigger}
+				/>
+			) : null}
 		</div>
 	);
 }
