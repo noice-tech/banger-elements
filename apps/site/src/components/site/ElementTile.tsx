@@ -21,7 +21,7 @@ export const ElementTile = ({
 	sending: boolean;
 	sent: boolean;
 	onWarm: () => void;
-	onUse: () => void;
+	onUse: (button: HTMLButtonElement) => void;
 	onDrag: (event: DragEvent) => void;
 }) => {
 	const {video, hoverProps} = useHoverPlay();
@@ -63,7 +63,7 @@ export const ElementTile = ({
 				aria-label={`Use ${title} in Studio`}
 				aria-busy={sending || undefined}
 				disabled={sending}
-				onClick={onUse}
+				onClick={(event) => onUse(event.currentTarget)}
 			>
 				{sent ? 'Sent' : 'Use'}
 			</button>
