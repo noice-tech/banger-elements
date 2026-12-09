@@ -16,15 +16,15 @@
 		"test": "tsx --test tests/*.test.ts"
 	},
 	"dependencies": {
-		"@remotion/media": "4.0.547",
-		"@remotion/media-utils": "4.0.547",
-		"@remotion/transitions": "4.0.547",
+		"@remotion/media": "4.0.549",
+		"@remotion/media-utils": "4.0.549",
+		"@remotion/transitions": "4.0.549",
 		"react": "19.3.1",
-		"remotion": "4.0.547"
+		"remotion": "4.0.549"
 	},
 	"devDependencies": {
-		"@remotion/player": "4.0.547",
-		"@remotion/studio-protocol": "4.0.547",
+		"@remotion/player": "4.0.549",
+		"@remotion/studio-protocol": "4.0.549",
 		"@types/node": "24.19.2",
 		"@types/react": "19.3.0",
 		"@types/react-dom": "19.3.0",
