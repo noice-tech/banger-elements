@@ -22,7 +22,7 @@ Elements need Remotion 4.0.536 or later. Downloaded files import only React, `re
 
 1. Open your Remotion project in Studio.
 2. Pick an element on the [site](https://banger-elements.dev) and adjust its preview settings.
-3. Click **Install in Studio** and confirm the request in Studio. The installed file uses your preview settings as its defaults. You can also download the source from `https://banger-elements.dev/elements/<name>.tsx`.
+3. Click **Use** and confirm the request in Studio. The installed file uses your preview settings as its defaults. You can also download the source from `https://banger-elements.dev/elements/<name>.tsx`.
 4. Pass your audio to a visualizer or shader, or move your existing layers inside an effect.
 
 ### Install from the command line
