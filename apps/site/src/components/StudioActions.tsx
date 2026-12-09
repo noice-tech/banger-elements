@@ -116,7 +116,7 @@ export default function StudioActions({
 								onClick={() => request(false)}
 								onDragStart={onDragStart}
 							>
-								Install in Studio
+								Use
 							</button>
 							{showHandle ? (
 								<span
