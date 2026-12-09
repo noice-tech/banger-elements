@@ -39,7 +39,7 @@ export default function Preview({
 	// EXTERNAL: Remotion fades controls in on hover; on touch the first tap only revealed them.
 	const [touchOnly] = useState(() => window.matchMedia('(hover: none)').matches);
 	const [customProps, setCustomProps] = useState<PreviewProps>(initialProps);
-	const audio = usePreviewAudio(selected);
+	const audio = usePreviewAudio();
 	const artwork = usePreviewArtwork();
 	const {artworkFile, setArtworkFile, localArtwork} = artwork;
 	const {audioUrl, localAudio} = audio;
