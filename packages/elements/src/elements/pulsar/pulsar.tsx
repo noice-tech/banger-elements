@@ -44,7 +44,7 @@ const pulsarSchema = {
 	audioSrc: {
 		type: 'asset',
 		assetType: 'audio',
-		default: 'https://remotion.media/elements/remotion-made-this-picture-move.mp3',
+		default: 'https://banger-elements.dev/audio/tracks/banger-demo-song.mp3',
 		description: 'Audio source',
 		keyframable: false,
 	},
@@ -108,7 +108,7 @@ const pulsarSchema = {
 	},
 	intensity: {
 		type: 'number',
-		default: 2.5,
+		default: 1,
 		min: 0.1,
 		max: 10,
 		step: 0.1,
