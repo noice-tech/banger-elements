@@ -4,6 +4,8 @@ export const transitionsSection = {
 	title: 'Transitions',
 	description:
 		'Presentations for TransitionSeries that move from one scene to the next and can react to your track.',
+	/** Shown only inside Remotion Studio's Browse Elements, where the download and copy buttons don't work. */
+	studio: "Studio can't add transitions. Open this page in your browser to download one.",
 };
 
 export const transitions = [

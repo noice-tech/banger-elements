@@ -598,6 +598,20 @@ input[type='range']:focus-visible {
 	color: var(--text);
 	background: rgb(255 255 255 / 0.08);
 }
+/* Transitions aren't Elements, so they sit after a divider. */
+.nav-divider {
+	align-self: center;
+	width: 1px;
+	height: 1rem;
+	margin-inline: 0.35rem;
+	background: var(--line-strong);
+}
+.mobile-menu-panel .nav-divider {
+	width: auto;
+	height: 1px;
+	margin: 0.3rem 0.75rem;
+	background: var(--line);
+}
 .site-header-end {
 	display: flex;
 	align-items: center;
@@ -671,4 +685,27 @@ input[type='range']:focus-visible {
 }
 [data-studio] .page-home #collection {
 	padding-top: clamp(2rem, 5vw, 3rem);
+}
+/* Studio can't install transitions, so they leave the nav and their pages say so. */
+[data-studio] .nav-divider,
+[data-studio] .nav-transitions {
+	display: none;
+}
+.studio-note {
+	display: none;
+}
+[data-studio] .studio-note {
+	display: block;
+	max-width: 36rem;
+	margin-top: 1.25rem;
+	padding: 0.8rem 1rem;
+	border-radius: var(--radius);
+	background: var(--surface-2);
+	color: var(--text-2);
+	font-size: 0.875rem;
+	line-height: 1.6;
+}
+[data-studio] .studio-note a {
+	color: var(--text);
+	white-space: nowrap;
 }

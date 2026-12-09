@@ -2,6 +2,7 @@ import {lazy, Suspense} from 'react';
 import {Link, data, type MetaArgs} from 'react-router';
 import {ClientOnly} from '../components/ClientOnly';
 import {highlightCode} from '../components/highlight';
+import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
 import {GitHubIcon} from '../components/site/GitHubIcon';
 import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
@@ -62,6 +63,7 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 				<header className="element-head">
 					<h1 id="_top">{entry.title}</h1>
 					<p className="element-tagline">{entry.tagline}</p>
+					<StudioTransitionNote path={transitionPath(entry.slug)} />
 				</header>
 				<div className="element-workbench">
 					<div className="element-preview">
