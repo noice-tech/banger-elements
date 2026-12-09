@@ -1,3 +1,5 @@
+const skyShiftRemotion = '4.0.547';
+
 export const transitionsSection = {
 	title: 'Transitions',
 	description:
@@ -10,6 +12,8 @@ export const transitions = [
 		name: 'skyShift',
 		title: 'Sky Shift',
 		tagline: 'Pull up out of one scene, fly over a world and drop into the next.',
+		minRemotionVersion: skyShiftRemotion,
+		packages: ['@remotion/transitions', 'mediabunny'],
 		description:
 			'Sky Shift generates a world of coastline, islands, mountains or city blocks and draws it like satellite photos or as a neon map. On each kick the camera dips toward the ground, and mids and highs lift the exposure and contrast a little.',
 		controls: [
@@ -24,8 +28,7 @@ export const transitions = [
 			'images places your own photos in the world, and from and to set where the camera starts and lands.',
 			'audio is the track to react to, audioOffsetInSeconds is where in the track the composition starts, and reactivity sets how strong the reaction is.',
 		],
-		limitation:
-			'The live preview uses HTML-in-canvas, which needs Chrome 149 or newer with Canvas Draw Element turned on at chrome://flags/#canvas-draw-element. In other browsers this page plays a recorded clip, and the preview in your own project shows a hard cut halfway through. Rendering needs Remotion 4.0.456 or newer with ANGLE or Swangle. Swangle renders on the CPU and is slow.',
+		limitation: `The live preview uses HTML-in-canvas, which needs Chrome 149 or newer with Canvas Draw Element turned on at chrome://flags/#canvas-draw-element. In other browsers this page plays a recorded clip, and the preview in your own project shows a hard cut halfway through. Rendering needs Remotion ${skyShiftRemotion} or newer with ANGLE or Swangle. Swangle renders on the CPU and is slow.`,
 	},
 ] as const;
 

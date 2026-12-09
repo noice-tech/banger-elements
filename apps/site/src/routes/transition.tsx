@@ -99,11 +99,11 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 				<div className="prose">
 					<h2 id="how-to-use">How to use</h2>
 					<p>
-						Download the file into <code>src/</code> and install the two packages it uses, at the
-						same version as <code>remotion</code>.
+						Use Remotion {entry.minRemotionVersion} or newer. Download the file into{' '}
+						<code>src/</code>, then install its dependencies.
 					</p>
 					<pre>
-						<code>{`${downloadCommand(entry.slug)}\n${packagesCommand}`}</code>
+						<code>{`${downloadCommand(entry.slug)}\n${packagesCommand(entry.packages)}`}</code>
 					</pre>
 					<p>
 						Pass <code>{entry.name}()</code> as the presentation of a transition. Copy code in the
