@@ -17,25 +17,26 @@ export const SiteNav = ({
 	const activeCategory =
 		elementCategories.find((category) => current === `/${category.id}`)?.id ??
 		elements.find((entry) => current === elementPath(entry.slug))?.category;
-	const links = [
-		...elementCategories.map((category) => ({
-			href: `/${category.id}`,
-			label: category.title,
-			active: activeCategory === category.id,
-		})),
-		{
-			href: '/transitions',
-			label: transitionsSection.title,
-			active: current === '/transitions' || current.startsWith('/transitions/'),
-		},
-	];
+	const transitionsActive = current === '/transitions' || current.startsWith('/transitions/');
 	return (
 		<nav className={className} aria-label={label}>
-			{links.map((link) => (
-				<Link key={link.href} to={link.href} aria-current={link.active ? 'page' : undefined}>
-					{link.label}
+			{elementCategories.map((category) => (
+				<Link
+					key={category.id}
+					to={`/${category.id}`}
+					aria-current={activeCategory === category.id ? 'page' : undefined}
+				>
+					{category.title}
 				</Link>
 			))}
+			<span className="nav-divider" aria-hidden="true"></span>
+			<Link
+				className="nav-transitions"
+				to="/transitions"
+				aria-current={transitionsActive ? 'page' : undefined}
+			>
+				{transitionsSection.title}
+			</Link>
 			{children}
 		</nav>
 	);
