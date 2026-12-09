@@ -7,7 +7,8 @@ const transitionFileUrl = (slug: string) => `${SITE}${transitionPath(slug)}.tsx`
 
 export const downloadCommand = (slug: string) =>
 	`curl -fsSL -o src/${slug}.tsx ${transitionFileUrl(slug)}`;
-export const packagesCommand = 'npx remotion add @remotion/transitions @remotion/media-utils';
+export const packagesCommand = (packages: readonly string[]) =>
+	`npx remotion add ${packages.join(' ')}`;
 
 export const transitionUsage = (
 	name: string,
@@ -85,17 +86,17 @@ export function transitionMarkdown(entry: TransitionEntry, readme: string) {
 		'',
 		'## Install',
 		'',
-		`Run these in the root of the Remotion project. ${entry.title} needs Remotion 4.0.456 or later.`,
+		`Run these in the root of the Remotion project. Upgrade to Remotion ${entry.minRemotionVersion} or later before installing ${entry.title}.`,
 		'',
-		fence('sh', [downloadCommand(entry.slug), packagesCommand].join('\n')),
+		fence('sh', [downloadCommand(entry.slug), packagesCommand(entry.packages)].join('\n')),
 		'',
-		`If the composition is not in \`src/\`, save \`${entry.slug}.tsx\` next to it instead. \`npx remotion add\` installs both packages at the same version as \`remotion\`.`,
+		`If the composition is not in \`src/\`, save \`${entry.slug}.tsx\` next to it instead. \`npx remotion add\` installs each package at the version that matches \`remotion\`.`,
 		'',
 		'## Add it between two scenes',
 		'',
-		'1. Find the two scenes in the composition. If they are `<Series.Sequence>` elements, replace `Series` with `TransitionSeries`. If they are `<Sequence>` elements with `from`, put them in a `<TransitionSeries>` in playback order as `<TransitionSeries.Sequence>`, keep `durationInFrames` and remove `from`.',
+		'1. Find the two scenes and note their original start and end frames. For back-to-back scenes, move them into a `<TransitionSeries>` as `<TransitionSeries.Sequence>` elements in playback order, keeping their durations. Preserve the first scene’s start with a wrapping `<Sequence from={...}>` if it does not start at frame 0. If there is already a gap or overlap, do not just remove `from`: keep the existing timing or agree on which frames the new transition should replace.',
 		`2. Put a \`<TransitionSeries.Transition>\` between them, with \`presentation={${entry.name}()}\` and \`timing={linearTiming({durationInFrames})}\`.`,
-		'3. Both scenes play during the transition, so the series gets shorter by the length of the transition. Lengthen the scenes or shorten the composition so nothing ends early. Each scene must be at least as long as the transition.',
+		'3. Both scenes play during the transition, so the series gets shorter by the length of the transition. Recheck the new start and end frames against the original timeline. Extend a scene if needed to keep later scenes or audio cues in place. Only shorten the composition if an earlier end is intended. Each scene must be at least as long as the transition.',
 		'4. Set `premountFor` on the incoming scene, for example one second of frames. Otherwise the preview stalls on the first frame of the transition.',
 		`5. If the composition plays music, pass the same file as \`audio\`, for example \`audio: staticFile('song.mp3')\`. Keep the existing \`<Audio>\`, because ${entry.title} reads the track but does not play it. If that \`<Audio>\` has \`trimBefore\`, pass the trim in seconds as \`audioOffsetInSeconds\`.`,
 		'',
