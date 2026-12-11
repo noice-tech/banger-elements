@@ -1,4 +1,5 @@
 import {Link} from 'react-router';
+import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
 import {useHoverPlay} from '../components/site/media';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
 import {pageMeta, transitionPath, type PageHandle} from '../lib/site';
@@ -49,9 +50,10 @@ export default function TransitionsPage() {
 					{transitionsSection.title} <span className="tone">for Remotion.</span>
 				</h1>
 				<p className="lede">
-					{transitionsSection.description} Open one to play it and change its settings, then
-					download the file into your project.
+					{transitionsSection.description} Transitions aren't Elements, so Studio can't add them.
+					Open one to play it and change its settings, then download the file into your project.
 				</p>
+				<StudioTransitionNote path="/transitions" />
 			</header>
 			<section className="collection-category" aria-labelledby="transitions">
 				<h2 id="transitions" className="sr-only">

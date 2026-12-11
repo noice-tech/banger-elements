@@ -204,7 +204,7 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 		assert.ok(markdown.includes('| Prop | Type | Default |'), slug);
 		assert.ok(llms.includes(`](${site}/elements/${slug}.md)`), `${slug}: listed in llms.txt`);
 	}
-	for (const {slug} of transitions) {
+	for (const {slug, minRemotionVersion, packages} of transitions) {
 		const html = await readFile(path.join(dist, `transitions/${slug}.html`), 'utf8');
 		assert.match(
 			html,
@@ -213,6 +213,8 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 		const markdown = await readFile(path.join(dist, `transitions/${slug}.md`), 'utf8');
 		assert.ok(markdown.includes(`\nTransition page: ${site}/transitions/${slug}\n`), slug);
 		assert.ok(markdown.includes(`-o src/${slug}.tsx ${site}/transitions/${slug}.tsx`), slug);
+		assert.ok(markdown.includes(`Remotion ${minRemotionVersion} or later`), slug);
+		assert.ok(markdown.includes(`\nnpx remotion add ${packages.join(' ')}\n`), slug);
 		assert.ok(markdown.includes('| Option '), `${slug}: options table from the README`);
 		assert.ok(llms.includes(`](${site}/transitions/${slug}.md)`), `${slug}: listed in llms.txt`);
 	}

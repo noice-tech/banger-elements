@@ -108,7 +108,7 @@ const pulsarSchema = {
 	},
 	intensity: {
 		type: 'number',
-		default: 2.5,
+		default: 1,
 		min: 0.1,
 		max: 10,
 		step: 0.1,
@@ -721,7 +721,7 @@ const PulsarContent: React.FC<Required<PulsarOptions>> = (props) => {
 		{audioData: audioData ?? silentAudio, dataOffsetInSeconds, sourceTime, fps},
 		2048,
 	);
-	const texture = barsTexture(bars, props.intensity * 10 ** (props.inputGainDb / 20) * 12);
+	const texture = barsTexture(bars, props.intensity * 10 ** (props.inputGainDb / 20) * 60);
 	return (
 		<>
 			<AudioLayer
