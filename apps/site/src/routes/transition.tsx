@@ -7,6 +7,7 @@ import {downloadCommand, packagesCommand, transitionUsage} from '../data/transit
 import {transitions, transitionsSection} from '../data/transitions';
 import {GITHUB, pageMeta, transitionPath, type PageHandle} from '../lib/site';
 import type {Route} from './+types/transition';
+import {media} from '../lib/media';
 
 const TransitionPreview = lazy(() => import('../components/transitions/TransitionPreview'));
 
@@ -26,7 +27,7 @@ export const meta = ({params}: MetaArgs) => {
 		title: `${entry.title} transition for Remotion`,
 		description: entry.description,
 		path: transitionPath(entry.slug),
-		image: `/share/${entry.slug}.jpg`,
+		image: media(`share/${entry.slug}.jpg`),
 		imageAlt: `${entry.title}: ${entry.tagline}`,
 		markdown: `${transitionPath(entry.slug)}.md`,
 	});

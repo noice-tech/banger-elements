@@ -4,6 +4,7 @@ import {
 	isWrapper as isWrapperElement,
 	isControlVisible,
 } from '../preview-config';
+import {DEMO_DROP_SECONDS} from '../scenes/timing';
 import {examples, type PreviewKind} from './examples';
 import {numberControl, type Control} from './controls';
 import {ControlField} from './ControlField';
@@ -183,6 +184,7 @@ export function PreviewControls({
 								event.currentTarget.value = '';
 								if (!file) return;
 								chooseAudio(file);
+								update('audioOffsetInSeconds', 0);
 							}}
 						/>
 					</label>
@@ -191,7 +193,13 @@ export function PreviewControls({
 							<p className="control-note" role="status">
 								{localAudio.name}
 							</p>
-							<button type="button" onClick={clearAudio}>
+							<button
+								type="button"
+								onClick={() => {
+									clearAudio();
+									update('audioOffsetInSeconds', DEMO_DROP_SECONDS);
+								}}
+							>
 								Use demo track
 							</button>
 						</>

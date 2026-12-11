@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {configuredPayload, type SourcePayload} from '../src/components/configured-source';
-import {examples, defaultAudioFor} from '../src/components/preview/examples';
+import {examples, DEMO_SONG_AUDIO} from '../src/components/preview/examples';
 import {sourceSettings} from '../../../packages/elements/scripts/source-settings';
 import {catalog} from '../../../packages/elements/src/catalog';
 
@@ -23,7 +23,7 @@ test('each element generates source defaults directly from its preview settings'
 			...(category === 'effects'
 				? {}
 				: {
-						audioSrc: defaultAudioFor(slug as keyof typeof examples),
+						audioSrc: DEMO_SONG_AUDIO,
 						playAudio: false,
 					}),
 		};

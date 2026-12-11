@@ -3,6 +3,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {createPortal} from 'react-dom';
 import StudioActions from './StudioActions';
 import {examples, playbackAudio, type PreviewKind} from './preview/examples';
+import {DEMO_DROP_SECONDS} from './scenes/timing';
 import {PreviewRenderer, PREVIEW_WIDTH, PREVIEW_HEIGHT} from './preview/PreviewRenderer';
 import {PreviewControls} from './preview/PreviewControls';
 import {usePreviewAudio, usePreviewArtwork} from './preview/use-preview-assets';
@@ -33,13 +34,18 @@ export default function Preview({
 	const example = examples[selected];
 	const durationInSeconds = previewDurationInSeconds(selected);
 	const initialProps = useMemo<PreviewProps>(
-		() => ({...example.props, width: example.width, height: example.height}),
+		() => ({
+			...example.props,
+			audioOffsetInSeconds: DEMO_DROP_SECONDS,
+			width: example.width,
+			height: example.height,
+		}),
 		[example],
 	);
 	// EXTERNAL: Remotion fades controls in on hover; on touch the first tap only revealed them.
 	const [touchOnly] = useState(() => window.matchMedia('(hover: none)').matches);
 	const [customProps, setCustomProps] = useState<PreviewProps>(initialProps);
-	const audio = usePreviewAudio(selected);
+	const audio = usePreviewAudio();
 	const artwork = usePreviewArtwork();
 	const {artworkFile, setArtworkFile, localArtwork} = artwork;
 	const {audioUrl, localAudio} = audio;

@@ -1,3 +1,4 @@
+import {media} from '../../lib/media';
 export const RecordedClip = ({slug, note}: {slug: string; note: string}) => (
 	<>
 		<div className="preview-stage" data-ready="true">
@@ -8,10 +9,10 @@ export const RecordedClip = ({slug, note}: {slug: string; note: string}) => (
 				muted
 				playsInline
 				preload="metadata"
-				poster={`/posters/${slug}.webp`}
+				poster={media(`posters/${slug}.webp`)}
 				style={{display: 'block', width: '100%', aspectRatio: '16 / 9'}}
 			>
-				<source src={`/previews/${slug}.webm`} type="video/webm" />
+				<source src={media(`previews/${slug}.webm`)} type="video/webm" />
 			</video>
 		</div>
 		<p className="control-note preview-note" role="note">

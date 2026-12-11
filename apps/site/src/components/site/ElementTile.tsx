@@ -2,6 +2,7 @@ import type {DragEvent} from 'react';
 import {Link} from 'react-router';
 import {elementPath} from '../../lib/site';
 import {useHoverPlay} from './media';
+import {media} from '../../lib/media';
 
 export const ElementTile = ({
 	slug,
@@ -46,10 +47,10 @@ export const ElementTile = ({
 					loop
 					playsInline
 					preload="none"
-					poster={`/posters/${slug}.webp`}
+					poster={media(`posters/${slug}.webp`)}
 					aria-hidden="true"
 				>
-					<source src={`/previews/${slug}.webm`} type="video/webm" />
+					<source src={media(`previews/${slug}.webm`)} type="video/webm" />
 				</video>
 				<span className="tile-shade" aria-hidden="true"></span>
 				<span className="tile-copy">

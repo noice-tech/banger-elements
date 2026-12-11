@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compositions} from '../src/fixtures/compositions.ts';
+import {DEMO_DROP_SECONDS} from '../../site/src/components/scenes/timing.ts';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repository = path.resolve(workspace, '../..');
@@ -13,6 +14,7 @@ const cli = path.join(
 	'remotion-cli.js',
 );
 const output = path.join(repository, 'out');
+const posterFrame = Math.round((DEMO_DROP_SECONDS + 1.6) * 60);
 mkdirSync(output, {recursive: true});
 
 const requested = new Set(process.argv.slice(2));
@@ -32,7 +34,7 @@ for (const {id: composition} of fixtures) {
 			'src/fixtures/render-root.tsx',
 			composition,
 			path.join(output, `${composition}.png`),
-			'--frame=96',
+			`--frame=${posterFrame}`,
 			`--gl=${process.env.REMOTION_GL ?? 'angle'}`,
 			'--log=error',
 			`--public-dir=${path.join(repository, 'public')}`,

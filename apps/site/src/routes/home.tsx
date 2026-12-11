@@ -1,6 +1,7 @@
 import {Collection} from '../components/site/Collection';
 import {PlayVideo} from '../components/site/PlayVideo';
 import {pageMeta, type PageHandle} from '../lib/site';
+import {media} from '../lib/media';
 
 const pitch =
 	'Visualizers and shaders for Remotion that react to your music, plus effects to wrap them in.';
@@ -33,7 +34,7 @@ export default function Home() {
 									disablePictureInPicture
 									onPlaying={(event) => event.currentTarget.toggleAttribute('data-playing', true)}
 								>
-									<source src="/hero/word.webm" type="video/webm" />
+									<source src={media('hero/word.webm')} type="video/webm" />
 								</PlayVideo>
 							</span>
 							visuals

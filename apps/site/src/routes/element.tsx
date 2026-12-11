@@ -7,6 +7,7 @@ import {GitHubIcon} from '../components/site/GitHubIcon';
 import {elementPayloadHtml, elementPayloadMimeType} from '../data/element-payloads';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
+import {media} from '../lib/media';
 import {GITHUB, elementPath, pageMeta, type PageHandle} from '../lib/site';
 import type {Route} from './+types/element';
 
@@ -29,7 +30,7 @@ export const meta = ({params}: MetaArgs) => {
 		title: entry.title,
 		description: entry.description,
 		path: elementPath(entry.slug),
-		image: `/share/${entry.slug}.jpg`,
+		image: media(`share/${entry.slug}.jpg`),
 		imageAlt: `${entry.title}: ${entry.tagline}`,
 		markdown: `${elementPath(entry.slug)}.md`,
 		payload: `/elements/${entry.slug}.json`,
@@ -224,7 +225,7 @@ import {Halo} from './halo.element';
 									aria-current={element.slug === entry.slug ? 'page' : undefined}
 								>
 									<img
-										src={`/posters/${element.slug}.webp`}
+										src={media(`posters/${element.slug}.webp`)}
 										alt=""
 										width="96"
 										height="54"

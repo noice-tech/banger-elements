@@ -3,9 +3,9 @@ import {readFile, readdir, access} from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import {ELEMENT_PAYLOAD_MIME_TYPE, StudioProtocolInternals} from '@remotion/studio-protocol';
-import sharp from 'sharp';
 import {sceneClip, sceneTimings, tracks} from '../src/components/scenes/timing';
 import {transitions} from '../src/data/transitions';
+import {media} from '../src/lib/media';
 
 const workspace = path.resolve(import.meta.dirname, '..');
 const repository = path.resolve(workspace, '../..');
@@ -76,14 +76,10 @@ test('every catalog entry has a detail page with a source link, poster and galle
 			),
 			`${slug}: missing GitHub source`,
 		);
-		assert.ok(galleries.includes(`/posters/${slug}.webp`), `${slug}: missing gallery poster`);
+		assert.ok(galleries.includes(media(`posters/${slug}.webp`)), `${slug}: missing gallery poster`);
 		assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${slug}: one page title`);
 		assert.ok(galleries.includes(`href="/elements/${slug}"`), `${slug}: missing gallery link`);
-		assert.ok(galleries.includes(`/previews/${slug}.webm`), `${slug}: missing preview`);
-		const poster = await readFile(path.join(dist, `posters/${slug}.webp`));
-		assert.equal(poster.toString('ascii', 8, 12), 'WEBP');
-		const preview = await readFile(path.join(dist, `previews/${slug}.webm`));
-		assert.deepEqual([...preview.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);
+		assert.ok(galleries.includes(media(`previews/${slug}.webm`)), `${slug}: missing preview`);
 	}
 	assert.ok(!/<video[^>]*autoplay/.test(overview + galleries), 'Gallery must not force autoplay');
 });
@@ -177,22 +173,18 @@ test('every page switches to Studio mode before it paints inside Remotion Studio
 	}
 });
 
-test('every page has a 1200x630 share image and an extensionless canonical URL', async () => {
+test('every page has an uploaded share image and an extensionless canonical URL', async () => {
 	const site = 'https://banger-elements.dev';
 	for (const file of await htmlPages()) {
 		if (file === '404.html') continue;
 		const html = await readFile(path.join(dist, file), 'utf8');
 		const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
 		assert.ok(image, `${file}: og:image`);
-		assert.ok(image.startsWith(`${site}/share/`), `${file}: og:image`);
-		const {width, height, format} = await sharp(
-			path.join(dist, new URL(image).pathname.slice(1)),
-		).metadata();
-		assert.deepEqual([width, height, format], [1200, 630, 'jpeg'], file);
+		assert.match(image, /^https:\/\/media\.banger-elements\.dev\/share\/[\w-]+\.\w+\.jpg$/, file);
 		const page = file === 'index.html' ? '/' : `/${file.replace(/\.html$/, '')}`;
 		assert.match(html, new RegExp(`<link rel="canonical" href="${site}${page}"\\s?/?>`), file);
 		const slug = catalog.find((entry) => elementPage(entry.slug) === file)?.slug;
-		if (slug) assert.equal(image, `${site}/share/${slug}.jpg`, file);
+		if (slug) assert.equal(image, media(`share/${slug}.jpg`), file);
 	}
 });
 
