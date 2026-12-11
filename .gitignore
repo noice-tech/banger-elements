@@ -10,3 +10,5 @@ public/
 *.log
 .DS_Store
 .remotion/
+# Renders; scripts/media.mjs uploads them to R2.
+/apps/site/media/

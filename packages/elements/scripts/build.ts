@@ -12,11 +12,6 @@ const dist = path.join(workspace, 'dist');
 
 const downloads = [
 	{
-		path: 'banger-elements/remotion-made-this-picture-move.mp3',
-		type: 'url',
-		url: 'https://remotion.media/elements/remotion-made-this-picture-move.mp3',
-	},
-	{
 		path: 'banger-elements/banger-demo-song.mp3',
 		type: 'url',
 		url: 'https://banger-elements.dev/audio/tracks/banger-demo-song.mp3',

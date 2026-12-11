@@ -2,6 +2,7 @@ import {useLocation, type MetaArgs} from 'react-router';
 import {Collection} from '../components/site/Collection';
 import {elementCategories} from '../data/elements';
 import {pageMeta, type PageHandle} from '../lib/site';
+import {media} from '../lib/media';
 
 const categoryAt = (pathname: string) =>
 	elementCategories.find(({id}) => pathname.replace(/\/$/, '') === `/${id}`)!;
@@ -14,7 +15,7 @@ export const meta = ({location}: MetaArgs) => {
 		title: `${category.title} for Remotion`,
 		description: `${category.description} Open one to play it and change its settings, then add it to Remotion Studio.`,
 		path: `/${category.id}`,
-		image: `/share/${category.id}.jpg`,
+		image: media(`share/${category.id}.jpg`),
 		imageAlt: `A grid of Banger Elements ${category.title.toLowerCase()}`,
 		markdown: `/${category.id}.md`,
 	});

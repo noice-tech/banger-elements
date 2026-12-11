@@ -2,6 +2,7 @@ import {Link} from 'react-router';
 import {useHoverPlay} from '../components/site/media';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
 import {pageMeta, transitionPath, type PageHandle} from '../lib/site';
+import {media} from '../lib/media';
 
 export const handle: PageHandle = {pageClass: 'page-category'};
 
@@ -10,7 +11,7 @@ export const meta = () =>
 		title: `${transitionsSection.title} for Remotion`,
 		description: `${transitionsSection.description} Open one to play it and change its settings.`,
 		path: '/transitions',
-		image: '/share/sky-shift.jpg',
+		image: media('share/sky-shift.jpg'),
 		imageAlt: 'Sky Shift flying over a coastline between two scenes',
 	});
 
@@ -25,10 +26,10 @@ const TransitionTile = ({entry}: {entry: TransitionEntry}) => {
 					loop
 					playsInline
 					preload="none"
-					poster={`/posters/${entry.slug}.webp`}
+					poster={media(`posters/${entry.slug}.webp`)}
 					aria-hidden="true"
 				>
-					<source src={`/previews/${entry.slug}.webm`} type="video/webm" />
+					<source src={media(`previews/${entry.slug}.webm`)} type="video/webm" />
 				</video>
 				<span className="tile-shade" aria-hidden="true"></span>
 				<span className="tile-copy">

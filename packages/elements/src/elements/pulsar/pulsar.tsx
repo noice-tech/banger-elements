@@ -44,7 +44,7 @@ const pulsarSchema = {
 	audioSrc: {
 		type: 'asset',
 		assetType: 'audio',
-		default: 'https://remotion.media/elements/remotion-made-this-picture-move.mp3',
+		default: 'https://banger-elements.dev/audio/tracks/banger-demo-song.mp3',
 		description: 'Audio source',
 		keyframable: false,
 	},
@@ -721,7 +721,7 @@ const PulsarContent: React.FC<Required<PulsarOptions>> = (props) => {
 		{audioData: audioData ?? silentAudio, dataOffsetInSeconds, sourceTime, fps},
 		2048,
 	);
-	const texture = barsTexture(bars, props.intensity * 10 ** (props.inputGainDb / 20) * 60);
+	const texture = barsTexture(bars, props.intensity * 10 ** (props.inputGainDb / 20) * 12);
 	return (
 		<>
 			<AudioLayer

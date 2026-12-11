@@ -1,4 +1,5 @@
 import type {MetaDescriptor} from 'react-router';
+import {media} from './media';
 
 export const SITE = 'https://banger-elements.dev';
 const SITE_NAME = 'Banger Elements';
@@ -11,7 +12,7 @@ export const pageMeta = ({
 	title,
 	description,
 	path,
-	image = '/share/site.jpg',
+	image = media('share/site.jpg'),
 	imageAlt = 'A grid of Banger Elements visualizers, shaders and effects',
 	markdown = '/llms.txt',
 	payload,

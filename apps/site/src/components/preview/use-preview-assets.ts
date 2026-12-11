@@ -1,9 +1,9 @@
 import {useEffect, useState} from 'react';
-import {defaultAudioFor, type PreviewKind} from './examples';
+import {DEMO_SONG_AUDIO} from './examples';
 
 type LocalAsset = {name: string; url: string};
 
-export function usePreviewAudio(kind: PreviewKind) {
+export function usePreviewAudio() {
 	const [localAudio, setLocalAudio] = useState<LocalAsset | null>(null);
 
 	useEffect(
@@ -14,7 +14,7 @@ export function usePreviewAudio(kind: PreviewKind) {
 	);
 
 	return {
-		audioUrl: defaultAudioFor(kind),
+		audioUrl: DEMO_SONG_AUDIO,
 		localAudio,
 		chooseAudio: (file: File) => setLocalAudio({name: file.name, url: URL.createObjectURL(file)}),
 		clearAudio: () => setLocalAudio(null),
