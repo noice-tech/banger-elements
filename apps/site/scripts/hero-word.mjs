@@ -11,7 +11,7 @@ const cli = path.join(
 	path.dirname(require.resolve('@remotion/cli/package.json')),
 	'remotion-cli.js',
 );
-const output = path.join(workspace, 'static/hero');
+const output = path.join(workspace, 'media/hero');
 mkdirSync(output, {recursive: true});
 
 const remotion = (args) => {
@@ -55,5 +55,5 @@ if (still) {
 		'--crf=36',
 		'--muted',
 	]);
-	console.log('Updated static/hero/word.webm.');
+	console.log('Updated media/hero/word.webm.');
 }

@@ -15,16 +15,16 @@
 		"build": "tsx scripts/build.ts",
 		"serve": "sirv dist --host 127.0.0.1 --port ${PORT:-3300}",
 		"typecheck": "react-router typegen && tsc --noEmit",
-		"posters": "node scripts/posters.mjs && node scripts/poster-sizes.mjs",
+		"posters": "node scripts/posters.mjs",
 		"previews": "node scripts/previews.mjs",
 		"clips": "node scripts/clips.mjs",
-		"poster-sizes": "node scripts/poster-sizes.mjs",
 		"hero-word": "node scripts/hero-word.mjs",
 		"reel": "node scripts/reel.mjs",
 		"scenes": "node scripts/scenes.mjs",
 		"test": "tsx --test tests/*.test.ts",
 		"wrap": "node scripts/wrap.mjs",
-		"share-images": "node scripts/share-images.mjs"
+		"share-images": "node scripts/share-images.mjs",
+		"media": "node scripts/media.mjs"
 	},
 	"dependencies": {
 		"@react-router/node": "8.3.0",

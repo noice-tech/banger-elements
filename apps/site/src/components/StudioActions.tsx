@@ -11,6 +11,7 @@ import {
 	setStudioDragData,
 	type StudioElementPayload,
 } from '@remotion/studio-protocol';
+import {media} from '../lib/media';
 
 export default function StudioActions({
 	slug,
@@ -46,7 +47,7 @@ export default function StudioActions({
 		posterRef.current = null;
 		if (!slug) return;
 		const poster = new Image();
-		poster.src = `/posters/${slug}.webp`;
+		poster.src = media(`posters/${slug}.webp`);
 		posterRef.current = poster;
 	}, [slug]);
 	const insideStudio = isInsideStudio();

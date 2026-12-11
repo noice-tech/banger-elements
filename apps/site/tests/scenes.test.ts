@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
@@ -204,17 +204,4 @@ test('every element a scene can draw loads lazily, and renders get the same set'
 		assert.equal(loadedElements[slug], (sceneElements as Record<string, unknown>)[slug], slug);
 	}
 	await assert.rejects(async () => loadSceneElements(['not-an-element']), /not registered/);
-});
-
-test('every poster has a filmstrip thumbnail and an icon', () => {
-	const posters = path.join(site, 'static/posters');
-	const full = readdirSync(posters).filter((file) => file.endsWith('.webp'));
-	assert.ok(full.length > 0);
-	for (const file of full) {
-		for (const dir of ['thumbs', 'icons']) {
-			const small = path.join(posters, dir, file);
-			assert.ok(existsSync(small), `${dir}/${file} comes from scripts/poster-sizes.mjs`);
-			assert.ok(statSync(small).size < statSync(path.join(posters, file)).size, `${dir}/${file}`);
-		}
-	}
 });

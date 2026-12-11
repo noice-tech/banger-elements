@@ -23,10 +23,6 @@
 # Element defaults point here, so Studio and other origins can analyze the demo song.
 /audio/tracks/banger-demo-song.mp3
   Access-Control-Allow-Origin: *
-/previews/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/posters/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /scenes/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /tuner/*
@@ -35,9 +31,5 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /reel/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/hero/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /brand/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-/share/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
