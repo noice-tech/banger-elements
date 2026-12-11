@@ -45,6 +45,9 @@ export const tracks: Record<TrackId, Track> = {
 	},
 };
 
+/** Where previews start the demo song: just before its first kick at 2.56s, skipping the quiet intro. */
+export const DEMO_DROP_SECONDS = 2.5;
+
 export const barSeconds = (track: Track) => (60 / track.bpm) * 4;
 
 export type SceneTiming = {

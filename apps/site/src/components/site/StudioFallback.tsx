@@ -8,6 +8,7 @@ import {
 import {useEffect, useId, useRef, useState, type ReactNode, type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {setElementDragImage} from '../drag-image';
+import {media} from '../../lib/media';
 
 export type StudioFailure = {
 	code: InstallInStudioErrorCode | AddElementLibraryToStudioErrorCode | null;
@@ -135,7 +136,7 @@ export default function StudioFallback({
 		poster.current = null;
 		if (!slug) return;
 		const image = new Image();
-		image.src = `/posters/${slug}.webp`;
+		image.src = media(`posters/${slug}.webp`);
 		poster.current = image;
 	}, [slug]);
 	useEffect(() => {
@@ -209,7 +210,7 @@ export default function StudioFallback({
 								setElementDragImage(event.dataTransfer, poster.current);
 							}}
 						>
-							<img src={`/posters/${slug}.webp`} alt="" width="96" height="54" />
+							<img src={media(`posters/${slug}.webp`)} alt="" width="96" height="54" />
 							<span>Drag into Studio</span>
 						</button>
 					</section>

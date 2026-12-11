@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import {compositions} from '../../studio/src/fixtures/compositions.ts';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(workspace, 'static/share');
+const out = path.join(workspace, 'media/share');
 const WIDTH = 1200;
 const HEIGHT = 630;
 const STAGE = '#080a10';
@@ -82,4 +82,4 @@ await collage(
 	4,
 	'site',
 );
-console.log('Updated Open Graph images in static/share from the frame 96 smoke renders.');
+console.log('Updated Open Graph images in media/share from the smoke renders.');
