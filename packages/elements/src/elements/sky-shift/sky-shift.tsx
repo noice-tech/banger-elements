@@ -1,11 +1,19 @@
-import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
 import {
 	makeHtmlInCanvasPresentation,
 	type HtmlInCanvasShaderDrawParams,
 	type TransitionPresentation,
 	type TransitionPresentationComponentProps,
 } from '@remotion/transitions';
-import React, {useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {
+	ALL_FORMATS,
+	AudioBufferSink,
+	Input,
+	MATROSKA,
+	UrlSource,
+	WEBM,
+	type InputAudioTrack,
+} from 'mediabunny';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
 	AbsoluteFill,
 	Easing,
@@ -2906,28 +2914,177 @@ const bandSin = Float64Array.from(
 const silentBandLevels = audioBandRanges.map(() => -120);
 const bandLevelCache = new Map<string, number[]>();
 
-function hasCompleteAudioWindow(audioData: MediaUtilsAudioData, offset: number, time: number) {
-	const chunk = Math.floor(time / decodeWindowSeconds);
-	const start = Math.max(0, (chunk - 1) * decodeWindowSeconds);
-	const end = Math.min(audioData.durationInSeconds, (chunk + 2) * decodeWindowSeconds);
-	return (
-		Math.abs(offset - start) < 1 / audioData.sampleRate &&
-		audioData.channelWaveforms[0].length >= Math.round((end - start) * audioData.sampleRate) - 2
-	);
+type AudioWindow = {
+	readonly id: number;
+	readonly samples: Float32Array;
+	readonly start: number;
+	readonly sampleRate: number;
+	readonly durationInSeconds: number;
+};
+
+type AudioTrackInfo = {
+	readonly track: InputAudioTrack;
+	readonly durationInSeconds: number;
+	readonly sampleRate: number;
+	readonly decodeFromZero: boolean;
+};
+
+type AudioSegment = {readonly samples: Float32Array; readonly sampleRate: number};
+
+type AudioSource = {
+	readonly src: string;
+	readonly input: Input;
+	readonly info: Promise<AudioTrackInfo>;
+	readonly segments: Map<number, Promise<AudioSegment>>;
+	users: number;
+};
+
+const idleAudioSources = 2;
+const cachedAudioSegments = 6;
+const cachedAudioWindows = 4;
+const audioSources = new Map<string, AudioSource>();
+const audioDurations = new Map<string, number>();
+const audioWindows = new Map<string, AudioWindow>();
+const audioWindowLoads = new Map<string, Promise<AudioWindow>>();
+let nextAudioWindowId = 0;
+
+function keepRecent<K, V>(cache: Map<K, V>, key: K, value: V, limit: number) {
+	cache.delete(key);
+	cache.set(key, value);
+	for (const oldest of cache.keys()) {
+		if (cache.size <= limit) return;
+		cache.delete(oldest);
+	}
 }
 
-function bandLevels(audioData: MediaUtilsAudioData, offset: number, tap: number) {
+async function readAudioTrack(input: Input): Promise<AudioTrackInfo> {
+	const track = await input.getPrimaryAudioTrack();
+	if (!track || (await track.isLive()) || (await track.isRelativeToUnixEpoch()))
+		throw new Error('Sky Shift audio needs a finite, non-live audio track.');
+	const [durationInSeconds, sampleRate, format] = await Promise.all([
+		track.computeDuration(),
+		track.getSampleRate(),
+		input.getFormat(),
+	]);
+	// EXTERNAL: Matroska/WebM may need to decode from zero.
+	const decodeFromZero = format === MATROSKA || format === WEBM;
+	return {track, durationInSeconds, sampleRate, decodeFromZero};
+}
+
+function openAudioSource(src: string) {
+	let source = audioSources.get(src);
+	if (!source) {
+		const input = new Input({
+			formats: ALL_FORMATS,
+			source: new UrlSource(src, {
+				// EXTERNAL: A failed read-ahead is otherwise an unhandled rejection, which fails a render.
+				handleUnhandledError: (error) =>
+					console.warn(`Sky Shift could not prefetch ${src}.`, error),
+			}),
+		});
+		source = {src, input, info: readAudioTrack(input), segments: new Map(), users: 0};
+	}
+	source.users++;
+	keepRecent(audioSources, src, source, Infinity);
+	return source;
+}
+
+function closeAudioSource(source: AudioSource) {
+	source.users--;
+	if (source.users === 0 && audioSources.get(source.src) !== source) source.input.dispose();
+	const idle = [...audioSources.values()].filter((entry) => entry.users === 0);
+	for (const entry of idle.slice(0, -idleAudioSources)) {
+		audioSources.delete(entry.src);
+		entry.input.dispose();
+	}
+}
+
+async function decodeAudioSegment(info: AudioTrackInfo, index: number): Promise<AudioSegment> {
+	const from = index * decodeWindowSeconds;
+	const to = Math.min(info.durationInSeconds, from + decodeWindowSeconds);
+	// EXTERNAL: Codecs need preroll before `from`.
+	const seek = info.decodeFromZero ? 0 : Math.max(0, from - 1.5);
+	let segment: AudioSegment | null = null;
+	for await (const {buffer, timestamp} of new AudioBufferSink(info.track).buffers(seek, to)) {
+		// EXTERNAL: The decoded rate can differ from the rate the container reports.
+		segment ??= {
+			samples: new Float32Array(Math.max(0, Math.round((to - from) * buffer.sampleRate))),
+			sampleRate: buffer.sampleRate,
+		};
+		const at = Math.round((timestamp - from) * segment.sampleRate);
+		const first = Math.max(0, -at);
+		const last = Math.min(buffer.length, segment.samples.length - at);
+		if (first < last)
+			segment.samples.set(buffer.getChannelData(0).subarray(first, last), at + first);
+	}
+	return segment ?? {samples: new Float32Array(0), sampleRate: info.sampleRate};
+}
+
+function audioSegment(source: AudioSource, info: AudioTrackInfo, index: number) {
+	const segment = source.segments.get(index) ?? decodeAudioSegment(info, index);
+	keepRecent(source.segments, index, segment, cachedAudioSegments);
+	return segment;
+}
+
+async function loadAudioWindow(src: string, chunk: number) {
+	const source = openAudioSource(src);
+	try {
+		const info = await source.info;
+		audioDurations.set(src, info.durationInSeconds);
+		const indices = [chunk - 1, chunk, chunk + 1].filter(
+			(index) => index >= 0 && index * decodeWindowSeconds < info.durationInSeconds,
+		);
+		const segments = await Promise.all(indices.map((index) => audioSegment(source, info, index)));
+		const start = Math.max(0, chunk - 1) * decodeWindowSeconds;
+		const end = Math.min(info.durationInSeconds, (chunk + 2) * decodeWindowSeconds);
+		const sampleRate =
+			segments.find((part) => part.samples.length > 0)?.sampleRate ?? info.sampleRate;
+		const samples = new Float32Array(Math.max(0, Math.round((end - start) * sampleRate)));
+		for (const [position, part] of segments.entries()) {
+			const segmentStart = indices[position] * decodeWindowSeconds;
+			const at = Math.round((segmentStart - start) * sampleRate);
+			samples.set(part.samples.subarray(0, samples.length - at), at);
+		}
+		const decoded: AudioWindow = {
+			id: nextAudioWindowId++,
+			samples,
+			start,
+			sampleRate,
+			durationInSeconds: info.durationInSeconds,
+		};
+		keepRecent(audioWindows, `${src}\n${chunk}`, decoded, cachedAudioWindows);
+		return decoded;
+	} catch (error) {
+		if (audioSources.get(src) === source) audioSources.delete(src);
+		throw error;
+	} finally {
+		closeAudioSource(source);
+	}
+}
+
+function requestAudioWindow(src: string, chunk: number) {
+	const key = `${src}\n${chunk}`;
+	const pending =
+		audioWindowLoads.get(key) ??
+		loadAudioWindow(src, chunk).finally(() => {
+			audioWindowLoads.delete(key);
+		});
+	audioWindowLoads.set(key, pending);
+	return pending;
+}
+
+function bandLevels(audioData: AudioWindow, tap: number) {
 	const time = tap / bandRate;
 	if (time < 0 || time >= audioData.durationInSeconds) return silentBandLevels;
-	const key = `${audioData.resultId}:${offset}:${tap}`;
+	const key = `${audioData.id}:${tap}`;
 	const cached = bandLevelCache.get(key);
 	if (cached) return cached;
-	const samples = audioData.channelWaveforms[0];
-	const start = Math.floor((time - offset) * audioData.sampleRate) - bandFftSize / 2;
+	const {samples} = audioData;
+	const first = Math.floor((time - audioData.start) * audioData.sampleRate) - bandFftSize / 2;
 	const real = new Float64Array(bandFftSize);
 	const imaginary = new Float64Array(bandFftSize);
 	for (let index = 0; index < bandFftSize; index++)
-		real[bandReversed[index]] = (samples[start + index] ?? 0) * bandWindow[index];
+		real[bandReversed[index]] = (samples[first + index] ?? 0) * bandWindow[index];
 	for (let size = 2; size <= bandFftSize; size <<= 1) {
 		const half = size >> 1;
 		const stride = bandFftSize / size;
@@ -2961,13 +3118,13 @@ function bandLevels(audioData: MediaUtilsAudioData, offset: number, tap: number)
 const silentEnvelopes = audioBandRanges.map(() => 0);
 const bandEnvelopeCache = new Map<string, number[]>();
 
-function bandEnvelopes(audioData: MediaUtilsAudioData, offset: number, now: number) {
+function bandEnvelopes(audioData: AudioWindow, now: number) {
 	if (now < 0 || now / bandRate >= audioData.durationInSeconds) return silentEnvelopes;
-	const key = `${audioData.resultId}:${offset}:${now}`;
+	const key = `${audioData.id}:${now}`;
 	const cached = bandEnvelopeCache.get(key);
 	if (cached) return cached;
 	const envelopes = audioBandRanges.map(({floorDb, releaseSeconds}, band) => {
-		let reference = Math.max(floorDb, bandLevels(audioData, offset, now)[band]);
+		let reference = Math.max(floorDb, bandLevels(audioData, now)[band]);
 		const first = now - bandPeakSeconds * bandRate;
 		for (
 			let tap = first - (first % bandPeakStep);
@@ -2976,13 +3133,13 @@ function bandEnvelopes(audioData: MediaUtilsAudioData, offset: number, now: numb
 		)
 			reference = Math.max(
 				reference,
-				bandLevels(audioData, offset, tap)[band] -
+				bandLevels(audioData, tap)[band] -
 					(Math.abs(now - tap) / bandRate) * bandPeakDecayDbPerSecond,
 			);
 		const releaseTaps = Math.round(releaseSeconds * bandRate);
 		let envelope = 0;
 		for (let step = 0; step <= releaseTaps; step++) {
-			const level = bandLevels(audioData, offset, now - step)[band];
+			const level = bandLevels(audioData, now - step)[band];
 			const value = (level - reference + bandRangeDb) / bandRangeDb;
 			envelope = Math.max(envelope, Math.min(1, value) - step / releaseTaps);
 		}
@@ -3002,12 +3159,12 @@ const levelRise = 1 - Math.exp(-1 / (0.12 * bandRate));
 const levelFall = 1 - Math.exp(-1 / (0.5 * bandRate));
 const levelWindowTaps = Math.round(1.5 * bandRate);
 
-function kickPush(audioData: MediaUtilsAudioData, offset: number, tapTime: number) {
+function kickPush(audioData: AudioWindow, tapTime: number) {
 	let kick = 0;
 	let position = 0;
 	let velocity = 0;
 	for (let tap = Math.floor(tapTime) - pushWindowTaps; tap < Math.ceil(tapTime); tap++) {
-		const low = bandEnvelopes(audioData, offset, tap)[0] ?? 0;
+		const low = bandEnvelopes(audioData, tap)[0] ?? 0;
 		kick = Math.max(clamp01((low ** 3 - kickFloor) / (kickFull - kickFloor)), kick * kickDecay);
 		const step = Math.min(1, tapTime - tap) / bandRate;
 		const error = position - kick;
@@ -3019,58 +3176,49 @@ function kickPush(audioData: MediaUtilsAudioData, offset: number, tapTime: numbe
 	return [position, velocity] as const;
 }
 
-function smoothedLevel(audioData: MediaUtilsAudioData, offset: number, now: number, band: number) {
+function smoothedLevel(audioData: AudioWindow, now: number, band: number) {
 	const first = now - levelWindowTaps;
-	let level = bandEnvelopes(audioData, offset, first)[band] ?? 0;
+	let level = bandEnvelopes(audioData, first)[band] ?? 0;
 	for (let tap = first + 1; tap <= now; tap++) {
-		const value = bandEnvelopes(audioData, offset, tap)[band] ?? 0;
+		const value = bandEnvelopes(audioData, tap)[band] ?? 0;
 		level += (value - level) * (value > level ? levelRise : levelFall);
 	}
 	return level;
 }
 
-function audioReaction(audioData: MediaUtilsAudioData, offset: number, time: number) {
+function audioReaction(audioData: AudioWindow, time: number) {
 	if (time < 0 || time >= audioData.durationInSeconds) return SILENT_REACTION;
 	const now = Math.floor(time * bandRate + 1e-6);
-	const [push, pushSpeed] = kickPush(audioData, offset, time * bandRate);
-	return [
-		push,
-		pushSpeed,
-		smoothedLevel(audioData, offset, now, 1),
-		smoothedLevel(audioData, offset, now, 2),
-	];
+	const [push, pushSpeed] = kickPush(audioData, time * bandRate);
+	return [push, pushSpeed, smoothedLevel(audioData, now, 1), smoothedLevel(audioData, now, 2)];
 }
 
-function useAudioReaction(src: string, offsetInSeconds: number) {
+function useAudioReaction(src: string, offsetInSeconds: number, needed: boolean) {
 	const {fps} = useVideoConfig();
 	const absoluteFrame = Internals.useTimelinePosition();
 	const time = Math.max(0, absoluteFrame / fps + bounded(offsetInSeconds, 0, 86400, 0));
-	const result = useWindowedAudioData({
-		src,
-		frame: time * fps,
-		fps,
-		windowInSeconds: decodeWindowSeconds,
-	});
-	const instanceId = useId();
-	const revision = useRef(0);
-	const audioData = useMemo(
-		() =>
-			result.audioData
-				? {...result.audioData, resultId: `${instanceId}:${revision.current++}`}
-				: null,
-		[result.audioData, instanceId],
-	);
-	const complete =
-		audioData === null || hasCompleteAudioWindow(audioData, result.dataOffsetInSeconds, time);
-	const {delayRender, continueRender} = useDelayRender();
+	const chunk = Math.floor(time / decodeWindowSeconds);
+	const key = `${src}\n${chunk}`;
+	const [held, setHeld] = useState<{key: string; audio: AudioWindow} | null>(null);
+	const audible = needed && time < (audioDurations.get(src) ?? Infinity);
+	const current = held?.key === key ? held.audio : audioWindows.get(key);
+	const audio = audible ? current : undefined;
+	const missing = audible && !audio;
+	const {delayRender, continueRender, cancelRender} = useDelayRender();
 	useLayoutEffect(() => {
-		if (complete) return;
-		const handle = delayRender('Waiting for Sky Shift audio');
-		return () => continueRender(handle);
-	}, [complete, delayRender, continueRender]);
-	return audioData && complete
-		? audioReaction(audioData, result.dataOffsetInSeconds, time)
-		: SILENT_REACTION;
+		if (!missing) return;
+		let active = true;
+		const handle = delayRender('Loading Sky Shift audio');
+		requestAudioWindow(src, chunk).then(
+			(decoded) => active && setHeld({key: `${src}\n${chunk}`, audio: decoded}),
+			(error: unknown) => active && cancelRender(error),
+		);
+		return () => {
+			active = false;
+			continueRender(handle);
+		};
+	}, [missing, src, chunk, delayRender, continueRender, cancelRender]);
+	return audio ? audioReaction(audio, time) : SILENT_REACTION;
 }
 
 type PresentationProps = TransitionPresentationComponentProps<SkyShiftProps>;
@@ -3087,7 +3235,12 @@ function ReactivePresentation({
 	audio,
 	...props
 }: PresentationProps & {bitmaps: readonly ImageBitmap[]; audio: string}) {
-	const reaction = useAudioReaction(audio, props.passedProps.audioOffsetInSeconds ?? 0);
+	// EXTERNAL: TransitionSeries draws through the entering instance, premounted at progress 0.
+	const reaction = useAudioReaction(
+		audio,
+		props.passedProps.audioOffsetInSeconds ?? 0,
+		props.presentationDirection === 'entering' && props.presentationProgress < 1,
+	);
 	const {fps} = useVideoConfig();
 	const forwardImage = props.onElementImage;
 	// EXTERNAL: HtmlInCanvasPresentation repaints on a new onElementImage, not on new passedProps.

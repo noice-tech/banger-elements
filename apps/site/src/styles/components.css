@@ -175,6 +175,143 @@ summary {
 	overflow-wrap: anywhere;
 }
 
+/* Shown when Use or Add to Remotion Studio can't reach Studio. */
+.studio-fallback {
+	width: min(32rem, calc(100vw - 2rem));
+	max-height: calc(100dvh - 2rem);
+	margin: auto;
+	padding: 0;
+	overflow-y: auto;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	background: var(--bg-raised);
+	color: var(--text);
+	box-shadow: var(--shadow-raised);
+}
+.studio-fallback::backdrop {
+	background: rgb(0 0 0 / 0.55);
+}
+.studio-fallback-body {
+	padding: 1.4rem 1.5rem 1.5rem;
+	color: var(--text-2);
+	font-size: 0.875rem;
+	line-height: 1.6;
+}
+.studio-fallback header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 1rem;
+}
+.studio-fallback h2 {
+	margin: 0;
+	color: var(--text);
+	font-size: 1.15rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+.studio-fallback h3 {
+	margin: 0;
+	color: var(--text);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+.studio-fallback p {
+	margin: 0.6rem 0 0;
+}
+.studio-fallback a {
+	color: var(--accent-hi);
+	text-underline-offset: 3px;
+}
+.studio-fallback code {
+	font-family: var(--font-mono);
+	font-size: 0.8em;
+	color: var(--text);
+}
+.studio-fallback strong {
+	color: var(--text);
+	font-weight: 500;
+}
+.studio-fallback pre {
+	margin: 0.6rem 0 0;
+	padding: 0.6rem 0.75rem;
+	overflow-x: auto;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.studio-fallback .actions {
+	margin-top: 0.9rem;
+}
+.studio-fallback section {
+	margin-top: 1.25rem;
+	padding-top: 1.1rem;
+	border-top: 1px solid var(--line);
+}
+.studio-fallback-close {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	flex: none;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--text-2);
+	cursor: pointer;
+}
+.studio-fallback-close:hover {
+	background: var(--surface-2);
+	color: var(--text);
+}
+/* Touch has no drag and drop. */
+.studio-fallback-drag {
+	display: none;
+}
+@media (any-pointer: fine) {
+	.studio-fallback-drag {
+		display: block;
+	}
+}
+.studio-fallback-card {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	margin-top: 0.75rem;
+	padding: 0.5rem;
+	border: 1px dashed var(--line-strong);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	color: var(--text);
+	font-size: 0.875rem;
+	font-weight: 500;
+	cursor: grab;
+}
+.studio-fallback-card:active {
+	cursor: grabbing;
+}
+.studio-fallback-card img {
+	width: 96px;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	border-radius: 6px;
+}
+.studio-fallback-status:empty {
+	display: none;
+}
+.studio-fallback nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.25rem;
+	margin-top: 1.25rem;
+	padding-top: 1.1rem;
+	border-top: 1px solid var(--line);
+	font-size: 0.8rem;
+}
+
 /* Preview stage ----------------------------------------------------------- */
 .preview-stage {
 	display: flex;
@@ -598,6 +735,20 @@ input[type='range']:focus-visible {
 	color: var(--text);
 	background: rgb(255 255 255 / 0.08);
 }
+/* Transitions aren't Elements, so they sit after a divider. */
+.nav-divider {
+	align-self: center;
+	width: 1px;
+	height: 1rem;
+	margin-inline: 0.35rem;
+	background: var(--line-strong);
+}
+.mobile-menu-panel .nav-divider {
+	width: auto;
+	height: 1px;
+	margin: 0.3rem 0.75rem;
+	background: var(--line);
+}
 .site-header-end {
 	display: flex;
 	align-items: center;
@@ -671,4 +822,27 @@ input[type='range']:focus-visible {
 }
 [data-studio] .page-home #collection {
 	padding-top: clamp(2rem, 5vw, 3rem);
+}
+/* Studio can't install transitions, so they leave the nav and their pages say so. */
+[data-studio] .nav-divider,
+[data-studio] .nav-transitions {
+	display: none;
+}
+.studio-note {
+	display: none;
+}
+[data-studio] .studio-note {
+	display: block;
+	max-width: 36rem;
+	margin-top: 1.25rem;
+	padding: 0.8rem 1rem;
+	border-radius: var(--radius);
+	background: var(--surface-2);
+	color: var(--text-2);
+	font-size: 0.875rem;
+	line-height: 1.6;
+}
+[data-studio] .studio-note a {
+	color: var(--text);
+	white-space: nowrap;
 }
