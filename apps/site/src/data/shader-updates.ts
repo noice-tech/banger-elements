@@ -19,7 +19,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Float above a city of audio-reactive rooftops.',
 		description:
-			'A procedural skyline with rooftop details, street lights, fog and frequency-driven lighting.',
+			'Watch pulses spread through the street grid while different districts light up with bass, melody and percussion.',
 		controls: [
 			'skyColor / buildingColor / streetColor / lightColor — city palette',
 			'cameraHeight / gridDensity / carDensity / fog — skyline and lights',
@@ -34,7 +34,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through illuminated arches and stained glass.',
 		description:
-			'A raymarched cathedral with glowing glass, stone columns and atmospheric lighting.',
+			'Kicks send light from the sanctuary through successive arches. Stained glass follows the mids and dust catches the treble.',
 		controls: [
 			'stoneColor / glassColor1 / glassColor2 / lightColor — architecture palette',
 			'columnScale / glassGlow / fog / speed — architecture and movement',
@@ -48,7 +48,8 @@ export const shaderDetails = {
 		title: 'Liquid',
 		renderer: 'WebGL2',
 		tagline: 'Flow through a swirling, luminous liquid tunnel.',
-		description: 'Organic tunnel walls, spectral ribbons and volumetric light follow the music.',
+		description:
+			'Bass pushes the tunnel walls outward. Pressure waves roll through the liquid and leave a smaller ripple behind.',
 		controls: [
 			'color1 / color2 / glowColor — liquid palette',
 			'swirl / distortion / tunnelRadius / fog — tunnel shape',
@@ -63,7 +64,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Liquid metal reflecting the shape of your sound.',
 		description:
-			'A flowing, bump-mapped metallic surface with spectrum reflections, moving lights and an optional image texture.',
+			'Impacts dent the metal and bend the reflections as the surface rebounds. Add an optional image texture.',
 		controls: [
 			'color1 / color2 / color3 — metal palette',
 			'warpIntensity / warpSpeed / bumpStrength / specularPower — metal surface',
@@ -79,7 +80,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Explore an illuminated network of neural structures.',
 		description:
-			'A procedural neural landscape with reflective surfaces, pulsing sparks and frequency-driven glow.',
+			'Electric pulses travel along branching fibers, with smaller delayed discharges and treble sparks.',
 		controls: [
 			'color1 / color2 / glowColor — neural palette',
 			'scale / thickness / reflection / fog / cameraMovement — structure and camera',
@@ -94,7 +95,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'An evolving field of colorful fractal interference.',
 		description:
-			'Layered noise creates flowing, audio-reactive patterns with an optimized kernel supporting up to 24 iterations.',
+			'Impacts shear a flowing interference field. Percussion splits the contours and treble reveals fine lines.',
 		controls: [
 			'color1 / color2 / glowColor — pattern palette',
 			'scale / iterations / spread / colorCycle / glow — structure and treatment',

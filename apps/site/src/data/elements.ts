@@ -73,22 +73,22 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Pulsating layers of luminous fractal patterns.',
 		description:
-			'A colorful procedural background with repeating shapes and audio-reactive pulses.',
+			'Bass moves the largest shapes, mids bend the folds and treble picks out the finest ridges. Louder sections reveal deeper layers.',
 		controls: [
 			'baseColor / mixColor — palette',
 			'pulsating / zoom / pattern — fractal structure',
-			'responsive / inputGainDb — audio response; responsive defaults to zero',
+			'responsive / inputGainDb — audio response and visual gain; set responsive to zero to bypass',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
-			'Requires WebGL2. Opaque within its bounds. Fractal layers are capped at 64 for extreme audio gain.',
+			'Requires WebGL2. Opaque within its bounds. Four base layers stay visible; up to three more fade in with the music.',
 	},
 	hyperloop: {
 		title: 'Hyperloop',
 		renderer: 'WebGL2',
 		tagline: 'Race through a twisting tunnel of light.',
 		description:
-			'A swirling noise tunnel with adjustable depth, rotation and bass-reactive highlights.',
+			'Kicks send compression rings down a swirling tunnel. Percussion lights up fine streaks around the rim.',
 		controls: [
 			'baseColor — tunnel tint',
 			'volume / depth / pattern — tunnel structure',
@@ -104,13 +104,14 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Dive through an intricate metallic labyrinth.',
 		description:
-			'A raymarched lattice with reflective surfaces, a looping camera path and audio-reactive lighting.',
+			'A looping descent through metallic chambers. Kicks light up the panel seams and percussion catches the edges.',
 		controls: [
 			'startColor / endColor — surface palette',
 			'textureSrc / textureScale / textureRotation — optional image surface; empty uses a procedural pattern',
 			'variant / bloating / intensity — lattice shape',
 			'bpm — camera tempo; changes alter phase',
-			'inputGainDb / timeOffsetInSeconds — audio gain and animation phase',
+			'responsive / inputGainDb — audio response and visual gain',
+			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
 			'Requires WebGL2. Raymarching and textured reflections are GPU-intensive. Image URLs need CORS access. Opaque within its bounds.',
@@ -120,14 +121,15 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Ride through a colorful fractal landscape.',
 		description:
-			'A cartoon-shaded journey with dark outlines, rolling geometry and an audio-reactive sun.',
+			'Light pulses from the sun along twin rails through a rolling, cartoon-shaded landscape.',
 		controls: [
 			'startColor / endColor — theme and sky',
 			'tintColor / tint — recolor the whole frame in one hue; tint 0 keeps the original colors',
 			'sunPosition / sunSize / intensity — sun placement and audio response',
 			'volume / sides / waves / stroke — landscape shape and outlines',
 			'textureSrc / textureScale / textureSize / textureRounded — optional flying image',
-			'inputGainDb / timeOffsetInSeconds — audio gain and animation phase',
+			'responsive / inputGainDb — audio response and visual gain',
+			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
 			'Requires WebGL2. Raymarching can be GPU-intensive. Image URLs need CORS access. Opaque within its bounds.',
@@ -236,7 +238,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through an endless field of surreal watching eyes.',
 		description:
-			'A procedural eye tunnel with alternate color treatments. Pupils widen and the tunnel brightens with the bass.',
+			'Pupils contract on hits and dilate with sustained bass. Individual eyes respond with slightly different timing.',
 		controls: [
 			'startColor / endColor / colorful / dark — color treatment',
 			'amount / smoothness / volume — eye field geometry',
@@ -251,7 +253,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'A rotating garden of geometric, audio-reactive blooms.',
 		description:
-			'Layered flower forms repeat across a hexagonal field with animated petals and glowing edges.',
+			'Waves of opening petals spread across a hexagonal garden. Different blooms follow different frequency ranges.',
 		controls: [
 			'strokeColor / backgroundColor — palette',
 			'colorMode / color — rainbow petals, or one solid petal color',
@@ -267,7 +269,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'An eclipsed moon wrapped in stars and a live spectrum.',
 		description:
-			'A procedural night sky with a moon, atmospheric glow and spectrum lines mapped around its surface.',
+			'A fixed lunar disk surrounded by a moving spectral corona. Kicks launch rings of light into the sky.',
 		controls: [
 			'startColor / moonColor — sky and moon palette',
 			'hideMoon / hideAudio — independently hide the moon or spectrum',
@@ -282,7 +284,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Glide past a neon skyline and an infinite glowing grid.',
 		description:
-			'A procedural cityscape with animated buildings, stars and a perspective ground plane. Windows light up with the music.',
+			'Light climbs the towers floor by floor while a wave rolls across the neon grid toward the viewer.',
 		controls: [
 			'startColor / endColor — buildings and sky glow',
 			'lightsColor / groundColor / shineColor — windows and grid palette',
@@ -297,7 +299,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'A restrained audio-reactive gradient sky with optional stars.',
 		description:
-			'A lightweight procedural background where the intensify color glows from the center with the bass. Add a flickering star field if you like.',
+			'Two soft pools of light drift with the bass and mids. Optional stars catch the treble.',
 		controls: [
 			'backgroundColor / intensifyColor / starsColor — palette',
 			'enableStars / stars / pattern — star field and flicker',

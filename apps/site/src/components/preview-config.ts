@@ -1,6 +1,10 @@
 export type PreviewValue = string | number | boolean;
 
 const advancedKeys = new Set([
+	'impact',
+	'responseSmoothness',
+	'detail',
+	'dynamics',
 	'shineX',
 	'shineY',
 	'shineZ',
