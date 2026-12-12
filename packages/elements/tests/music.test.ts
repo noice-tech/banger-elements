@@ -105,6 +105,45 @@ test('kick and percussion travel independently, with history at absolute audio t
 	assert.ok(frame(right, 1.033333)[8] > 0.5);
 });
 
+test('a loud entry after silence has distinct impact, section and release envelopes', () => {
+	const sound = tone(85, 48000, 0.21);
+	const samples = sound.channelWaveforms[0];
+	for (const hz of [220, 950, 3300, 7500]) {
+		const layer = tone(hz, 48000, 0.14).channelWaveforms[0];
+		for (let i = 0; i < samples.length; i++) samples[i] += layer[i];
+	}
+	const hit = frame(sound, 1.05);
+	const sustain = frame(sound, 1.75);
+	assert.ok(hit[10] > 0.4 && hit[10] > sustain[10]);
+	assert.ok(sustain[7] > hit[7] && sustain[7] > frame(sound, 2.95)[7]);
+	assert.ok(sustain[0] > 0.3 && sustain[8] < 0.04);
+	assert.ok(
+		frame(sound, 2.1, {...controls, responseSmoothness: 1})[0] >
+			frame(sound, 2.1, {...controls, responseSmoothness: 0})[0],
+	);
+	assert.equal(frame(sound, 1.75, {...controls, detail: 0})[2], 0);
+	const quiet = tone(950, 48000, 0.015);
+	assert.ok(
+		frame(quiet, 1.8, {...controls, dynamics: 1})[1] <
+			frame(quiet, 1.8, {...controls, dynamics: 0})[1],
+	);
+});
+
+test('common frame times agree at 24, 30 and 60 fps, including a decoded window change', () => {
+	const rate = 44100;
+	const samples = new Float32Array(23 * rate);
+	samples.set(tone(82, rate).channelWaveforms[0], 19 * rate);
+	const sound = {sampleRate: rate, channelWaveforms: [samples], durationInSeconds: 23};
+	const windowed = {...sound, channelWaveforms: [samples.slice(15 * rate)]};
+	for (const tick of [119, 120, 121, 122, 123]) {
+		const expected = [...frame(sound, tick / 6)];
+		for (const fps of [24, 30, 60]) {
+			const frameNumber = (tick * fps) / 6;
+			assert.deepEqual([...music.analyze(windowed, 15, frameNumber / fps, controls)], expected);
+		}
+	}
+});
+
 test('silence, master bypass and track end leave no residual modulation', () => {
 	const input = tone(65);
 	for (const values of [

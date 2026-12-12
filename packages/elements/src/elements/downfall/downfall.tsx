@@ -267,9 +267,7 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	return {...result, audioData: complete ? audioData : null};
 }
 
-// All timing comes from source audio, including the trails. No stateful playback clock.
 const music = (() => {
-	type Audio = MediaUtilsAudioData;
 	type Controls = {
 		inputGainDb: number;
 		responsive: number;
@@ -280,10 +278,10 @@ const music = (() => {
 	};
 	const unit = (x: number) => Math.min(1, Math.max(0, x));
 	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
 	const size = 2048;
 	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
-	// Approximate strong program levels in dB. Use a fixed anchor as well as a
-	// rolling reference: a quiet passage should not normalize up to a drop.
 	const anchor = [-9, -9, -14, -15, -20, -23, -29];
 	const silence = anchor.map(() => -120);
 	const window = Float32Array.from(
@@ -320,7 +318,6 @@ const music = (() => {
 				}
 			}
 		}
-		// Fractional bin overlap avoids losing sub-bass at a band boundary.
 		for (let b = 0; b < power.length; b++) {
 			const lo = (edges[b] * size) / sampleRate,
 				hi = (edges[b + 1] * size) / sampleRate;
@@ -330,17 +327,15 @@ const music = (() => {
 			}
 		}
 	}
-	// Window identity, not playback order, owns the cache. Rendering a frame in
-	// isolation uses precisely the same audio taps as sequential playback.
 	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
 	function analyze(
-		audio: Audio | null,
+		audio: MediaUtilsAudioData | null,
 		offset: number,
 		time: number,
 		controls: Controls,
 		defaultResponse = 1,
 	) {
-		const values = new Float32Array(48);
+		const values = new Float32Array(16 + impulseHistory + 2);
 		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
 			return values;
 		const {channelWaveforms: channels, sampleRate} = audio;
@@ -354,7 +349,6 @@ const music = (() => {
 			const hit = cache.get(center);
 			if (hit) return hit;
 			const power = anchor.map(() => 0);
-			// Combine powers, not waveforms: don't cancel stereo bass or lose right-only hits.
 			const count = Math.min(channels.length, 2);
 			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
 			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
@@ -371,11 +365,12 @@ const music = (() => {
 		const strength = response > 1 ? 1 + 0.7 * (1 - 1 / response) : response;
 		const peaks = anchor.map((db) => db - 18);
 		const past: number[][] = [];
-		// Sparse, absolute-time taps keep the cost of the four-second context low.
-		for (let age = now % 6; age < 240; age += 6) {
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
 			const levels = read(age);
 			past.push(levels);
-			for (let b = 0; b < 7; b++) peaks[b] = Math.max(peaks[b], levels[b] - age / 45);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
 		}
 		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
 		function level(db: number, b: number) {
@@ -400,8 +395,6 @@ const music = (() => {
 			change = 0,
 			drop = 0,
 			pressure = 0;
-		// Replay the short history oldest first. Store a half-second of impulses
-		// for spatial delays, so overlapping waves survive the next beat.
 		for (let age = 42; age >= 0; age--) {
 			const db = read(age),
 				prev = read(age + 3),
@@ -424,21 +417,30 @@ const music = (() => {
 			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
 			change = Math.max(unit(flux / 3), change * 0.82);
 			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
-			if (age <= 30 && age % 2 === 0) {
+			if (age <= impulseHistory && age % 2 === 0) {
 				values[16 + age] = kick * impact * strength;
 				values[17 + age] = percussion * impact * strength;
 			}
 			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
 				let baseline = 0;
-				for (let i = 0; i < 10; i++) baseline += energy(past[Math.ceil(age / 6) + 2 + i]) / 10;
-				drop = Math.max(drop, low * unit((energy(db) - baseline - 0.16) * 3) * Math.exp(-age / 19));
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
 			}
 		}
 		let recent = 0,
 			earlier = 0;
 		for (let i = 0; i < past.length; i++) {
-			if (i < 10) recent += energy(past[i]) / 10;
-			else earlier += energy(past[i]) / 30;
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
 		}
 		const [sub, bass, warmth, mid, presence, high, air] = envelope;
 		const body = Math.max(bass, 0.78 * sub);
@@ -960,7 +962,7 @@ float map(in vec3 q){
     }
     p = abs(fract(q*2.)*.5 - .25);
     float pan2 = min(p.x, min(p.y,p.z))-.05;    
-    panel = max(abs(panel), abs(pan2)) - .0425;    
+    panel = max(abs(panel), abs(pan2)) - .0425 - 0.012 * iSub;
     p = abs(fract(q*1.5)/1.5 - 1./3.);
  	tube = max(tube, min(max(p.x, p.y), min(max(p.y, p.z), max(p.x, p.z))) - 2./9. + .025); 
     p = abs(fract(q*3.)/3. - 1./6.);
@@ -992,7 +994,7 @@ vec3 calcNormal(in vec3 p) {
 }
 float calcAO(in vec3 pos, in vec3 nor)
 {
-    float sca = 2.0, occ = iLowFreq;
+    float sca = 2.0, occ = 0.0;
     for( int i=0; i<5; i++ ){
         float hr = 0.01 + float(i)*0.5/4.0;        
         float dd = map(nor * hr + pos);
@@ -1016,7 +1018,7 @@ void main() {
     vec3 ro = camPath(speed); 
     vec3 lk = camPath(speed + .5);  
     vec3 lp = camPath(speed + .5) + vec3(0, .25, 0); 
-    float FOV = 2.0; 
+    float FOV = 2.0 + 0.12 * iKick + 0.16 * iDrop - 0.05 * iBuild;
     vec3 fwd = normalize(lk-ro);
     vec3 rgt = normalize(vec3(fwd.z, 0, -fwd.x));
     vec3 up = (cross(fwd, rgt));
@@ -1040,7 +1042,7 @@ void main() {
         li /= lDist; 
         float occ = calcAO( pos, nor ); 
         float dif = clamp(dot(nor, li), 0.0, 1.0); 
-        dif = pow(dif, 3.)*2. * iMidFreq / 3.0;
+        dif = pow(dif, 3.) * (0.18 + 0.42 * iMidFreq);
         float spe = pow(max(dot(reflect(-li, nor), -rd), 0.), 8.); 
         float spe2 = spe*spe; 
         float refl = .35 + iMidFreq / 3.0; 
@@ -1080,7 +1082,15 @@ void main() {
             refl = .65;
         }
         col = col*(dif + .35  + vec3(.35, .45, .5)*spe) + vec3(.7, .9, 1)*spe2 + rCol*refl;
-        col *= occ*atten; 
+        col *= occ*atten;
+        vec2 surge = impulse(0.46 * (1.0 - exp(-0.15 * t)));
+        float seam = pow(1.0 - abs(dot(sNor, rd)), 3.0);
+        float strip = smoothstep(2.4, 2.9, saveObjID);
+        float conduit = pow(abs(sin(dot(pos, vec3(13.0, 17.0, 11.0)))), 36.0);
+        vec3 emission = mix(iStartColor, iEndColor, 0.5 + 0.5 * sin(floor(pos.z) * 2.5));
+        col += emission * (0.12 * iEnergy + 0.75 * surge.x) * (seam + 0.62 * strip + 0.16);
+        col += emission * iLowFreq * 0.1 * strip + vec3(0.7,0.86,1.0) * (spe * surge.y + seam * conduit * iShimmer);
+        col += iEndColor * 0.24 * iDrop * smoothstep(1.0, 8.0, t);
     }
     col = mix(min(col, 1.), vec3(0), 1.-exp(-t*t/FAR/FAR*20.));
     col = sqrt(max(col, 0.));
