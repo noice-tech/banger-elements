@@ -34,7 +34,6 @@ type ChromeOptions = {
 	readonly specularPower?: number;
 	readonly responsive?: number;
 	readonly lightMovement?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type ChromeProps = Omit<ChromeOptions, 'width' | 'height'>;
@@ -88,7 +87,7 @@ const chromeSchema = {
 		max: 10,
 		step: 0.5,
 		hiddenFromList: false,
-		description: 'Texture Scale',
+		description: 'Texture Scale (needs texture)',
 	},
 	textureBlend: {
 		type: 'number',
@@ -97,7 +96,7 @@ const chromeSchema = {
 		max: 1,
 		step: 0.1,
 		hiddenFromList: false,
-		description: 'Texture Blend',
+		description: 'Texture Blend (needs texture)',
 	},
 	warpIntensity: {
 		type: 'number',
@@ -161,15 +160,6 @@ const chromeSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Light Movement',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -607,7 +597,6 @@ uniform sampler2D iSoundTexture;
 uniform sampler2D iTexture;
 uniform float iTextureExists;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -960,13 +949,15 @@ function setupChrome(canvas: HTMLCanvasElement): ChromeState {
 		if (!audioTexture) throw new Error('Chrome could not create an audio texture.');
 		imageTexture = gl.createTexture();
 		if (!imageTexture) throw new Error('Chrome could not create an image texture.');
-		for (const texture of [audioTexture, imageTexture]) {
-			if (!texture) continue;
+		for (const [texture, wrap] of [
+			[audioTexture, gl.CLAMP_TO_EDGE],
+			[imageTexture, gl.MIRRORED_REPEAT],
+		] as const) {
 			gl.bindTexture(gl.TEXTURE_2D, texture);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
 			gl.texImage2D(
 				gl.TEXTURE_2D,
 				0,
@@ -1007,7 +998,6 @@ function setupChrome(canvas: HTMLCanvasElement): ChromeState {
 					'iSpecularPower',
 					'iResponsive',
 					'iLightMovement',
-					'iBpm',
 					'iTexture',
 					'iTextureExists',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
@@ -1047,7 +1037,6 @@ function drawChrome(state: ChromeState, frame: ChromeFrame) {
 	gl.uniform1f(uniforms.iSpecularPower, bounded(frame.specularPower, 4, 32, 12));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 10, 2));
 	gl.uniform1f(uniforms.iLightMovement, bounded(frame.lightMovement, 0, 2, 1));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.audioTexture);
 	const data = new Uint8Array(frame.bars.length * 4);
@@ -1267,7 +1256,6 @@ const ChromeInner: React.FC<ChromeProps> = ({
 	specularPower = chromeSchema.specularPower.default,
 	responsive = chromeSchema.responsive.default,
 	lightMovement = chromeSchema.lightMovement.default,
-	bpm = chromeSchema.bpm.default,
 	timeOffsetInSeconds = chromeSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -1302,7 +1290,6 @@ const ChromeInner: React.FC<ChromeProps> = ({
 				specularPower={specularPower}
 				responsive={responsive}
 				lightMovement={lightMovement}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}

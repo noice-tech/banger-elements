@@ -1,15 +1,16 @@
-import {useState, type Dispatch, type SetStateAction} from 'react';
+import {useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {
 	isAdvancedControl,
 	isWrapper as isWrapperElement,
 	isControlVisible,
+	imageInputs,
 } from '../preview-config';
 import {DEMO_DROP_SECONDS} from '../scenes/timing';
 import {examples, type PreviewKind} from './examples';
 import {numberControl, type Control} from './controls';
 import {ControlField} from './ControlField';
 import type {PreviewProps, PreviewValue} from './types';
-import type {usePreviewAudio, usePreviewArtwork} from './use-preview-assets';
+import type {usePreviewAudio, usePreviewImage} from './use-preview-assets';
 
 type PreviewControlsProps = {
 	slug: PreviewKind;
@@ -17,7 +18,7 @@ type PreviewControlsProps = {
 	setCustomProps: Dispatch<SetStateAction<PreviewProps>>;
 	reset: () => void;
 	audio: ReturnType<typeof usePreviewAudio>;
-	artwork: ReturnType<typeof usePreviewArtwork>;
+	image: ReturnType<typeof usePreviewImage>;
 };
 
 function tabKeyTarget(key: string, index: number, count: number) {
@@ -28,51 +29,52 @@ function tabKeyTarget(key: string, index: number, count: number) {
 	return -1;
 }
 
-function HaloArtworkControls({
-	customProps,
-	artwork,
+function ImageControls({
+	label,
+	disabledNote,
+	image,
+	children,
 }: {
-	customProps: PreviewProps;
-	artwork: PreviewControlsProps['artwork'];
+	label: string;
+	disabledNote: string | null;
+	image: PreviewControlsProps['image'];
+	children: ReactNode;
 }) {
-	const {artworkFile, setArtworkFile, localArtwork, artworkError} = artwork;
+	const {imageFile, setImageFile, localImage, imageError} = image;
 	return (
-		<div className="artwork-controls artwork-control">
-			{customProps.centerMode === 'transparent' ? (
-				<p className="control-note">
-					The center is transparent. Color and artwork settings are kept for Filled mode.
-				</p>
-			) : null}
+		<div className="image-controls image-control">
+			{disabledNote ? <p className="control-note">{disabledNote}</p> : null}
 			<label className="file-control">
-				<span>Artwork</span>
+				<span>{label}</span>
 				<input
 					type="file"
 					accept="image/*"
-					disabled={customProps.centerMode === 'transparent'}
+					disabled={disabledNote !== null}
 					onChange={(event) => {
 						const file = event.currentTarget.files?.[0];
 						event.currentTarget.value = '';
 						if (!file) return;
-						setArtworkFile(file);
+						setImageFile(file);
 					}}
 				/>
 			</label>
-			{artworkFile ? (
+			{imageFile ? (
 				<>
 					<p className="control-note" role="status">
-						{artworkFile.name}
-						{!localArtwork && !artworkError ? ' — loading…' : ''}
+						{imageFile.name}
+						{!localImage && !imageError ? ' — loading…' : ''}
 					</p>
-					<button type="button" onClick={() => setArtworkFile(null)}>
-						Remove artwork
+					<button type="button" onClick={() => setImageFile(null)}>
+						Remove {label.toLowerCase()}
 					</button>
 				</>
 			) : null}
-			{artworkError ? (
+			{imageError ? (
 				<p className="control-note" role="alert">
-					{artworkError}
+					{imageError}
 				</p>
 			) : null}
+			{localImage ? children : null}
 		</div>
 	);
 }
@@ -83,7 +85,7 @@ export function PreviewControls({
 	setCustomProps,
 	reset,
 	audio,
-	artwork,
+	image,
 }: PreviewControlsProps) {
 	const selected = slug;
 	const isWrapper = isWrapperElement(selected);
@@ -93,6 +95,7 @@ export function PreviewControls({
 		if (selected !== 'halo' || key !== 'leadingColor') return example.props[key];
 		return customProps.colorMode === 'gradient' ? customProps.startColor : '#ffffff';
 	};
+	const imageInput = imageInputs[selected];
 	const [panel, setPanel] = useState<'look' | 'audio'>('look');
 	const {localAudio, chooseAudio, clearAudio} = audio;
 	const update = (key: string, value: PreviewValue) => {
@@ -255,6 +258,7 @@ export function PreviewControls({
 						.filter(
 							(control) =>
 								!isAdvancedControl(control.key) &&
+								!imageInput?.dependents.includes(control.key) &&
 								isControlVisible(selected, customProps, control.key),
 						)
 						.map((control) => (
@@ -292,8 +296,27 @@ export function PreviewControls({
 						Switch to Gradient to use start/end colors. Leading edge works in both color modes.
 					</p>
 				) : null}
-				{selected === 'halo' ? (
-					<HaloArtworkControls customProps={customProps} artwork={artwork} />
+				{imageInput ? (
+					<ImageControls
+						label={imageInput.label}
+						disabledNote={
+							selected === 'halo' && customProps.centerMode === 'transparent'
+								? 'The center is transparent. Color and artwork settings are kept for Filled mode.'
+								: null
+						}
+						image={image}
+					>
+						{example.controls
+							.filter((control) => imageInput.dependents.includes(control.key))
+							.map((control) => (
+								<ControlField
+									key={control.key}
+									control={control}
+									value={customProps[control.key] ?? example.props[control.key]}
+									update={(value) => update(control.key, value)}
+								/>
+							))}
+					</ImageControls>
 				) : null}
 				<details className="advanced-controls">
 					<summary>Advanced</summary>
