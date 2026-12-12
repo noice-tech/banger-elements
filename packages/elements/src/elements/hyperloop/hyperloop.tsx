@@ -248,9 +248,7 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	return {...result, audioData: complete ? audioData : null};
 }
 
-// All timing comes from source audio, including the trails. No stateful playback clock.
 const music = (() => {
-	type Audio = MediaUtilsAudioData;
 	type Controls = {
 		inputGainDb: number;
 		responsive: number;
@@ -261,10 +259,10 @@ const music = (() => {
 	};
 	const unit = (x: number) => Math.min(1, Math.max(0, x));
 	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
 	const size = 2048;
 	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
-	// Approximate strong program levels in dB. Use a fixed anchor as well as a
-	// rolling reference: a quiet passage should not normalize up to a drop.
 	const anchor = [-9, -9, -14, -15, -20, -23, -29];
 	const silence = anchor.map(() => -120);
 	const window = Float32Array.from(
@@ -301,7 +299,6 @@ const music = (() => {
 				}
 			}
 		}
-		// Fractional bin overlap avoids losing sub-bass at a band boundary.
 		for (let b = 0; b < power.length; b++) {
 			const lo = (edges[b] * size) / sampleRate,
 				hi = (edges[b + 1] * size) / sampleRate;
@@ -311,17 +308,15 @@ const music = (() => {
 			}
 		}
 	}
-	// Window identity, not playback order, owns the cache. Rendering a frame in
-	// isolation uses precisely the same audio taps as sequential playback.
 	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
 	function analyze(
-		audio: Audio | null,
+		audio: MediaUtilsAudioData | null,
 		offset: number,
 		time: number,
 		controls: Controls,
 		defaultResponse = 1,
 	) {
-		const values = new Float32Array(48);
+		const values = new Float32Array(16 + impulseHistory + 2);
 		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
 			return values;
 		const {channelWaveforms: channels, sampleRate} = audio;
@@ -335,7 +330,6 @@ const music = (() => {
 			const hit = cache.get(center);
 			if (hit) return hit;
 			const power = anchor.map(() => 0);
-			// Combine powers, not waveforms: don't cancel stereo bass or lose right-only hits.
 			const count = Math.min(channels.length, 2);
 			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
 			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
@@ -352,11 +346,12 @@ const music = (() => {
 		const strength = response > 1 ? 1 + 0.7 * (1 - 1 / response) : response;
 		const peaks = anchor.map((db) => db - 18);
 		const past: number[][] = [];
-		// Sparse, absolute-time taps keep the cost of the four-second context low.
-		for (let age = now % 6; age < 240; age += 6) {
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
 			const levels = read(age);
 			past.push(levels);
-			for (let b = 0; b < 7; b++) peaks[b] = Math.max(peaks[b], levels[b] - age / 45);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
 		}
 		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
 		function level(db: number, b: number) {
@@ -381,8 +376,6 @@ const music = (() => {
 			change = 0,
 			drop = 0,
 			pressure = 0;
-		// Replay the short history oldest first. Store a half-second of impulses
-		// for spatial delays, so overlapping waves survive the next beat.
 		for (let age = 42; age >= 0; age--) {
 			const db = read(age),
 				prev = read(age + 3),
@@ -405,21 +398,30 @@ const music = (() => {
 			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
 			change = Math.max(unit(flux / 3), change * 0.82);
 			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
-			if (age <= 30 && age % 2 === 0) {
+			if (age <= impulseHistory && age % 2 === 0) {
 				values[16 + age] = kick * impact * strength;
 				values[17 + age] = percussion * impact * strength;
 			}
 			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
 				let baseline = 0;
-				for (let i = 0; i < 10; i++) baseline += energy(past[Math.ceil(age / 6) + 2 + i]) / 10;
-				drop = Math.max(drop, low * unit((energy(db) - baseline - 0.16) * 3) * Math.exp(-age / 19));
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
 			}
 		}
 		let recent = 0,
 			earlier = 0;
 		for (let i = 0; i < past.length; i++) {
-			if (i < 10) recent += energy(past[i]) / 10;
-			else earlier += energy(past[i]) / 30;
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
 		}
 		const [sub, bass, warmth, mid, presence, high, air] = envelope;
 		const body = Math.max(bass, 0.78 * sub);
@@ -798,13 +800,14 @@ void main()
 	vec2 q = vUv;
     vec2 nuv = (vUv - vec2(0.495, 0.473)) / vec2(0.12, 0.24);
 	vec2 p = nuv;
-    vec2 fooo = (2.0 * vec2(.0, .0) - iResolution.xy) / min(iResolution.x, iResolution.y);
+    float radius = length(p - vec2(0.0, 0.1));
+    float delay = 0.40 * radius / (0.65 + radius);
+    vec2 front = impulse(delay);
+    float tail = impulse(delay + 0.085).x;
+    float thrust = front.x - 0.48 * tail;
     p += vec2(0.0, -0.1);
-    float cop = 0.0, ax = 0.0, az = 0.0;
-    if (.0 > 0.0) {
-        cop = 3.0 * fooo.r;
-        ax = 3.0 * fooo.g;
-    }
+    float cop = 0.16 * iMidFreq * sin(radius * 1.5 + iGlobalTime);
+    float ax = 0.018 * iWarmth * cos(iGlobalTime);
     mat3 nB = mat3(
          cos(cop), 0.0,  sin(cop),
          0.0,     1.0,      0.0,
@@ -820,10 +823,10 @@ void main()
     v = m * v;
     float v_xy = max(length(v.xy), 0.000001);
     float z = v.z / v_xy;
-	float volume_field = iVolume;
+	float volume_field = iVolume * (1.0 + 0.32 * iSub + 0.42 * iDrop);
     vec2 star;
     float p_len = length(v.xy);
-    star.y = z * volume_field + iGlobalTime * iSpeed * energy;
+    star.y = z * volume_field + iGlobalTime * iSpeed * energy + 0.26 * thrust + 0.25 * iPressure;
     float a = atan(v.y, v.x);
     a -= iGlobalTime * iRotationSpeed * energy;
     float x = fract(a / TAU);
@@ -836,12 +839,16 @@ void main()
     float mid = clamp(iMidFreq, 0.0, 1.0);
     float high = clamp(iHighFreq, 0.0, 1.0);
     col.rgb = 1.25*iBaseColor * vec3(val) * (0.9 + 0.2 * mid);
-    vec3 white = (0.7 * bass + 0.25 * high) * vec3(smoothstep(0.55, 1.0, val));
-    col.rgb += white;
+    float filament = pow(abs(cos(a * 54.0 + 1.8 * val)), 24.0);
+    float arc = smoothstep(0.38, 0.86, val);
+    vec3 plasma = mix(iBaseColor, vec3(1.0), 0.66);
+    col.rgb += plasma * (0.18 * bass + 0.24 * high + 0.72 * front.x) * arc;
+    col.rgb += plasma * filament * (0.22 * iBuild + 0.5 * front.y) * val;
+    col.rgb += iBaseColor * (0.27 * thrust + 0.15 * tail);
     col.rgb = clamp(col.rgb, 0.0, 1.0);
     float vi = 0.0, vo = 0.0;
     float circle_radius = max(0.025 - iDepth / 10., 1.5 * vo);
-    float circle_amount = exp(-(p_len - circle_radius) * iDepth / (1.0 + 0.5 * bass));
+    float circle_amount = exp(-(p_len - circle_radius) * iDepth / max(0.5, 1.0 + 0.35 * bass + 0.7 * iDrop - 0.25 * iBuild));
     col.rgb += clamp(vec3(circle_amount), 0.0, 1.0);
     outColor = vec4(col.rgb,1);
 }

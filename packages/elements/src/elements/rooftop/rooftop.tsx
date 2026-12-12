@@ -531,9 +531,7 @@ function spectrumBars(audioData: MediaUtilsAudioData, offset: number, time: numb
 		outputBarsCount: count,
 	});
 }
-// All timing comes from source audio, including the trails. No stateful playback clock.
 const music = (() => {
-	type Audio = MediaUtilsAudioData;
 	type Controls = {
 		inputGainDb: number;
 		responsive: number;
@@ -544,10 +542,10 @@ const music = (() => {
 	};
 	const unit = (x: number) => Math.min(1, Math.max(0, x));
 	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
 	const size = 2048;
 	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
-	// Approximate strong program levels in dB. Use a fixed anchor as well as a
-	// rolling reference: a quiet passage should not normalize up to a drop.
 	const anchor = [-9, -9, -14, -15, -20, -23, -29];
 	const silence = anchor.map(() => -120);
 	const window = Float32Array.from(
@@ -584,7 +582,6 @@ const music = (() => {
 				}
 			}
 		}
-		// Fractional bin overlap avoids losing sub-bass at a band boundary.
 		for (let b = 0; b < power.length; b++) {
 			const lo = (edges[b] * size) / sampleRate,
 				hi = (edges[b + 1] * size) / sampleRate;
@@ -594,17 +591,15 @@ const music = (() => {
 			}
 		}
 	}
-	// Window identity, not playback order, owns the cache. Rendering a frame in
-	// isolation uses precisely the same audio taps as sequential playback.
 	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
 	function analyze(
-		audio: Audio | null,
+		audio: MediaUtilsAudioData | null,
 		offset: number,
 		time: number,
 		controls: Controls,
 		defaultResponse = 1,
 	) {
-		const values = new Float32Array(48);
+		const values = new Float32Array(16 + impulseHistory + 2);
 		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
 			return values;
 		const {channelWaveforms: channels, sampleRate} = audio;
@@ -618,7 +613,6 @@ const music = (() => {
 			const hit = cache.get(center);
 			if (hit) return hit;
 			const power = anchor.map(() => 0);
-			// Combine powers, not waveforms: don't cancel stereo bass or lose right-only hits.
 			const count = Math.min(channels.length, 2);
 			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
 			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
@@ -635,11 +629,12 @@ const music = (() => {
 		const strength = response > 1 ? 1 + 0.7 * (1 - 1 / response) : response;
 		const peaks = anchor.map((db) => db - 18);
 		const past: number[][] = [];
-		// Sparse, absolute-time taps keep the cost of the four-second context low.
-		for (let age = now % 6; age < 240; age += 6) {
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
 			const levels = read(age);
 			past.push(levels);
-			for (let b = 0; b < 7; b++) peaks[b] = Math.max(peaks[b], levels[b] - age / 45);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
 		}
 		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
 		function level(db: number, b: number) {
@@ -664,8 +659,6 @@ const music = (() => {
 			change = 0,
 			drop = 0,
 			pressure = 0;
-		// Replay the short history oldest first. Store a half-second of impulses
-		// for spatial delays, so overlapping waves survive the next beat.
 		for (let age = 42; age >= 0; age--) {
 			const db = read(age),
 				prev = read(age + 3),
@@ -688,21 +681,30 @@ const music = (() => {
 			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
 			change = Math.max(unit(flux / 3), change * 0.82);
 			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
-			if (age <= 30 && age % 2 === 0) {
+			if (age <= impulseHistory && age % 2 === 0) {
 				values[16 + age] = kick * impact * strength;
 				values[17 + age] = percussion * impact * strength;
 			}
 			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
 				let baseline = 0;
-				for (let i = 0; i < 10; i++) baseline += energy(past[Math.ceil(age / 6) + 2 + i]) / 10;
-				drop = Math.max(drop, low * unit((energy(db) - baseline - 0.16) * 3) * Math.exp(-age / 19));
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
 			}
 		}
 		let recent = 0,
 			earlier = 0;
 		for (let i = 0; i < past.length; i++) {
-			if (i < 10) recent += energy(past[i]) / 10;
-			else earlier += energy(past[i]) / 30;
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
 		}
 		const [sub, bass, warmth, mid, presence, high, air] = envelope;
 		const body = Math.max(bass, 0.78 * sub);
@@ -919,13 +921,17 @@ vec3 streetSpectrumReflection(vec2 streetUV, float time) {
   return col;
 }
 
-vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
+vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTime) {
   vec3 col = vec3(0.0);
 
   float gridScale = iGridDensity * 8.0;
   vec2 gridUV = uv * gridScale;
   vec2 clipId = floor(gridUV);
   vec2 blockUV = fract(gridUV);
+  float distanceToHub = avenue.x + avenue.y;
+  vec2 traffic = impulse(min(0.48, distanceToHub * 0.55));
+  float district = hash(floor(clipId / 3.0));
+  float power = district < 0.38 ? iLowFreq : (district < 0.76 ? iMidFreq : iPresence);
 
   float streetWidth = 0.12;
   bool isStreetX = blockUV.x < streetWidth || blockUV.x > (1.0 - streetWidth);
@@ -938,7 +944,9 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
 
     col += streetSpectrumReflection(uv, globalTime);
 
-    float lineGlow = 0.3 + bassLevel * 0.7;
+    float lineGlow = 0.3 + bassLevel * 0.32 + traffic.x * 0.95;
+    col += iLightColor * (0.48 * traffic.x + 0.18 * iDrop);
+    if (isStreetX && isStreetY) col += vec3(0.65, 0.82, 1.0) * traffic.y * 0.85;
     if (isStreetX && !isStreetY) {
       float lineY = mod(blockUV.y * 10.0 + time * 0.5, 1.0);
       if (lineY > 0.4 && lineY < 0.6) {
@@ -961,7 +969,7 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
       float distFromEdge = min(blockUV.y, 1.0 - blockUV.y);
       edgeStroke = max(edgeStroke, exp(-abs(distFromEdge - streetWidth) * 80.0));
     }
-    col += iLightColor * edgeStroke * bassLevel * 0.5;
+    col += iLightColor * edgeStroke * (bassLevel * 0.25 + 0.6 * traffic.x);
 
     float lampSpacing = 0.25;
     for (float i = 0.0; i < 4.0; i++) {
@@ -982,7 +990,7 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
     }
   } else {
     float height = buildingHeight(clipId);
-    height += bassLevel * 0.1;
+    height += iEnergy * 0.08;
 
     float brightness = 0.3 + height * 0.4;
     col = iBuildingColor * brightness;
@@ -994,18 +1002,19 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
     vec2 windowId = floor(windowGrid);
     vec2 windowUV = fract(windowGrid);
 
-    float windowOn = step(0.6, hash(clipId * 100.0 + windowId));
-    float windowFlicker = step(0.95, hash(clipId + windowId + floor(time * 2.0)));
-    windowOn = max(windowOn, windowFlicker);
+    float resident = hash(clipId * 100.0 + windowId);
+    float threshold = 0.72 - 0.22 * power - 0.12 * iEnergy;
+    float windowOn = smoothstep(threshold - 0.08, threshold + 0.08, resident);
 
     float windowShape = step(0.2, windowUV.x) * step(windowUV.x, 0.8) *
                         step(0.15, windowUV.y) * step(windowUV.y, 0.85);
 
-    col += iLightColor * windowOn * windowShape * 0.6;
+    col += iLightColor * windowOn * windowShape * (0.45 + 0.27 * power);
+    col += vec3(0.68, 0.82, 1.0) * windowShape * step(0.95, resident) * iShimmer * 0.6;
 
     float edgeDist = min(min(roofUV.x, 1.0 - roofUV.x), min(roofUV.y, 1.0 - roofUV.y));
     float edgeGlow = exp(-edgeDist * 30.0) * 0.3;
-    col += iLightColor * edgeGlow * (0.5 + bassLevel * 0.5);
+    col += iLightColor * edgeGlow * (0.45 + power * 0.48 + traffic.x * 0.9);
   }
 
   return col;
@@ -1061,7 +1070,7 @@ vec3 carLights(vec2 uv, float time, float bassLevel, float midLevel, float highL
     vec2 toLight = uv - carPos;
     float carDist = length(toLight);
 
-    float trailStretch = 1.0 + bassLevel * 2.0;
+    float trailStretch = 1.0 + iPressure * 1.8 + 0.72 * iKick;
     vec2 stretchedPos = toLight;
     float alongDir = dot(toLight, -carDir);
     if (alongDir > 0.0) {
@@ -1092,45 +1101,6 @@ vec3 atmosphere(vec2 uv, float dist) {
   return fogColor * fogAmount;
 }
 
-vec3 spectrumAurora(vec2 uv, float time) {
-  vec3 col = vec3(0.0);
-
-  float horizonMask = smoothstep(0.0, -1.2, uv.y);
-  if (horizonMask < 0.01) return col;
-
-  float flow = time * 0.2;
-
-  for (float layer = 0.0; layer < 6.0; layer++) {
-    float layerOffset = layer * 0.1;
-    float layerSpeed = 1.0 + layer * 0.5;
-
-    for (float band = 0.0; band < 16.0; band++) {
-      float bandOffset = band / 16.0;
-
-      float sampleX = fract(uv.x * 0.5 + 0.5 + bandOffset + sin(uv.y * 4.0 + flow * layerSpeed + layer) * 0.2);
-      sampleX = fract(sampleX + flow * 0.1 * layerSpeed);
-
-      float amplitude = texture(iSoundTexture, vec2(sampleX, 0.5)).r * iResponsive * 2.5;
-
-      if (amplitude < 0.1) continue;
-
-      float bandY = -0.4 - layerOffset - bandOffset * 0.3;
-      float bandHeight = amplitude * 0.8;
-
-      float bandMask = smoothstep(bandHeight, 0.0, abs(uv.y - bandY));
-      bandMask *= amplitude * amplitude;
-
-      vec3 auroraColor = mix(iSkyColor, iLightColor, sampleX);
-      auroraColor = mix(auroraColor, iStreetColor, layer / 6.0);
-      auroraColor = mix(auroraColor, vec3(1.0, 0.2, 0.6), bandOffset * 0.4);
-
-      col += auroraColor * bandMask * 2.5 * horizonMask / 16.0;
-    }
-  }
-
-  return col;
-}
-
 void main() {
   vec2 uv = (vUv - vec2(0.5, 0.5)) / vec2(0.25, 0.25);
   uv.y *= iResolution.y / iResolution.x;
@@ -1147,21 +1117,20 @@ void main() {
   float groundDist = -ro.y / rd.y;
   vec2 groundPos = ro.xz + rd.xz * groundDist;
 
+  vec2 avenue = abs(groundPos) * 0.3 / iCameraHeight;
   groundPos += time * 0.02;
   groundPos += vec2(sin(time * 0.1), cos(time * 0.13)) * 0.1;
 
   vec3 col = iSkyColor * 0.1;
 
-  col += spectrumAurora(uv, globalTime);
-
   if (groundDist > 0.0) {
     vec2 cityUV = groundPos * 0.1;
 
-    col = cityGrid(cityUV, time, bassLevel, globalTime);
+    col = cityGrid(cityUV, avenue, time, bassLevel, globalTime);
     col += carLights(fract(cityUV), time, bassLevel, midLevel, highLevel);
 
     float dist = length(groundPos);
-    col = mix(col, atmosphere(uv, dist), smoothstep(5.0, 15.0, dist));
+    col = mix(col, atmosphere(uv, dist), smoothstep(5.0, 15.0 + 2.0 * iSub, dist));
 
     float vignette = 1.0 - length(uv) * 0.3;
     col *= vignette;
