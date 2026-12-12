@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ControlField} from '../src/components/preview/ControlField';
+import {responsePresets} from '../src/components/preview/controls';
 import {PreviewControls} from '../src/components/preview/PreviewControls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
@@ -83,6 +84,45 @@ test('new shader preview defaults lie on their native slider grids', () => {
 	}
 });
 
+test('musical shaders start reactive and expose envelope tuning under Advanced', () => {
+	for (const slug of [
+		'basic',
+		'cathedral',
+		'chrome',
+		'city',
+		'downfall',
+		'eye',
+		'flowers',
+		'fractals',
+		'hyperloop',
+		'kaleidoscope',
+		'liquid',
+		'matrix',
+		'moon',
+		'mushrooms',
+		'neuron',
+		'rail',
+		'rooftop',
+	] as const) {
+		const {props, controls} = examples[slug];
+		assert.ok(props.responsive > 0, slug);
+		for (const preset of responsePresets(props.responsive)) {
+			for (const [key, value] of Object.entries(preset.props)) {
+				const field = controls.find((c) => c.key === key)!;
+				assert.ok(value >= field.min! && value <= field.max!, `${slug} ${preset.label}: ${key}`);
+				const steps = (value - field.min!) / field.step!;
+				assert.ok(Math.abs(steps - Math.round(steps)) < 1e-6, `${slug} ${preset.label}: ${key}`);
+			}
+		}
+		assert.equal(controls.find((c) => c.key === 'responsive')?.min, 0, slug);
+		for (const key of ['impact', 'responseSmoothness', 'detail', 'dynamics'] as const) {
+			assert.ok(isAdvancedControl(key));
+			assert.equal(controls.filter((c) => c.key === key).length, 1, `${slug}: ${key}`);
+			assert.ok(Number.isFinite(props[key]));
+		}
+	}
+});
+
 test('VHS preview exposes no date option', () => {
 	assert.ok(!('dateText' in examples.vhs.props));
 	assert.ok(!examples.vhs.controls.some(({key}) => String(key) === 'dateText'));
@@ -123,6 +163,13 @@ function renderLookControls(
 		}),
 	);
 }
+
+test('response presets apply only to musical shaders', () => {
+	const html = renderLookControls('chrome', null);
+	assert.ok(html.includes('Audio response preset'));
+	assert.match(html, /<option[^>]*selected[^>]*>Balanced<\/option>/);
+	assert.ok(!renderLookControls('halo', null).includes('Audio response preset'));
+});
 
 test('Chrome preview has a texture input and shows scale and blend only once an image loads', () => {
 	const empty = renderLookControls('chrome', null);

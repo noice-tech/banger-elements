@@ -2,7 +2,15 @@ import {AbsoluteFill} from 'remotion';
 import type {ComponentProps, ComponentType} from 'react';
 import type {Control} from './controls';
 import type {PreviewProps as Props} from './types';
-import {range, color, select, booleanControl, numberControl} from './controls';
+import {
+	range,
+	color,
+	select,
+	booleanControl,
+	numberControl,
+	musicDefaults,
+	musicControls,
+} from './controls';
 import {FisheyePreview, fisheyePreviewDefaults} from './fisheye';
 import {VhsPreview, vhsPreviewDefaults} from './vhs';
 import {WetGlassPreview, wetGlassPreviewDefaults} from './wet-glass';
@@ -155,6 +163,7 @@ export const examples = {
 			zoom: 1.5,
 			pattern: 8,
 			responsive: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -165,6 +174,7 @@ export const examples = {
 			range('pattern', 'Pattern', 0.5, 50, 0.5),
 			range('responsive', 'Audio reactivity', 0, 10, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Fractals>,
 	hyperloop: {
@@ -179,6 +189,7 @@ export const examples = {
 			rotationSpeed: 2.3,
 			pattern: 1,
 			responsive: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -190,6 +201,7 @@ export const examples = {
 			range('pattern', 'Pattern', 1, 3, 0.01),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Hyperloop>,
 	downfall: {
@@ -205,6 +217,8 @@ export const examples = {
 			bloating: 1,
 			intensity: 1,
 			bpm: 120,
+			responsive: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -216,7 +230,9 @@ export const examples = {
 			range('bloating', 'Bloating', 1, 10, 0.5),
 			range('intensity', 'Intensity', 1, 50, 0.5),
 			range('bpm', 'Tempo (BPM)', 1, 300, 1),
+			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Downfall>,
 	kaleidoscope: {
@@ -233,6 +249,7 @@ export const examples = {
 			speed: 0.1,
 			pattern: 3,
 			amount: 1.5,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -246,6 +263,7 @@ export const examples = {
 			range('amount', 'Amount', 0.5, 15, 0.5),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Kaleidoscope>,
 	eye: {
@@ -263,6 +281,7 @@ export const examples = {
 			amount: 50,
 			smoothness: 27,
 			bpm: 120,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -277,6 +296,7 @@ export const examples = {
 			range('bpm', 'Tempo (BPM)', 1, 300, 1),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Eye>,
 	flowers: {
@@ -292,6 +312,7 @@ export const examples = {
 			flowersSpeed: 0.2,
 			volume: 3,
 			pattern: 2,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -309,6 +330,7 @@ export const examples = {
 			range('flowersSpeed', 'Flowers speed', 0.1, 3, 0.1),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Flowers>,
 	moon: {
@@ -325,6 +347,7 @@ export const examples = {
 			pattern: 0.25,
 			speed: 0.25,
 			volume: 0.5,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -338,6 +361,7 @@ export const examples = {
 			range('volume', 'Volume', 0.1, 2, 0.1),
 			range('responsive', 'Audio reactivity', 0, 4, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Moon>,
 	city: {
@@ -353,6 +377,7 @@ export const examples = {
 			responsive: 1,
 			stars: 1,
 			speed: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -365,6 +390,7 @@ export const examples = {
 			range('speed', 'Speed', 0, 20, 0.25),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof City>,
 	basic: {
@@ -381,6 +407,7 @@ export const examples = {
 			stars: 6,
 			pattern: 0.25,
 			speed: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -394,6 +421,7 @@ export const examples = {
 			range('starsAudioReactivity', 'Stars audio reactivity', 1, 40, 0.5),
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Basic>,
 	rail: {
@@ -410,6 +438,8 @@ export const examples = {
 			waves: 0.15,
 			intensity: 20,
 			stroke: 0.001,
+			responsive: 1,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -424,7 +454,9 @@ export const examples = {
 			range('waves', 'Waves', 0, 0.35, 0.01),
 			range('intensity', 'Intensity', 1, 50, 0.5),
 			range('stroke', 'Stroke', 0.001, 0.005, 0.0001),
+			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Rail>,
 	rain: {
@@ -514,6 +546,7 @@ export const examples = {
 			cubeScale: 1,
 			responsive: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -525,6 +558,7 @@ export const examples = {
 			range('responsive', 'Audio reactivity', 0, 3, 0.1),
 			numberControl('timeOffsetInSeconds', 'Animation offset (s)', 0, 86400, 0.01),
 			gain,
+			...musicControls,
 		],
 	} satisfies PreviewExample<typeof Mushrooms>,
 	trip: {

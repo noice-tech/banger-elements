@@ -8,7 +8,7 @@ import {
 	Neuron,
 	Matrix,
 } from '../../../../../packages/elements/dist/components';
-import {color, range, numberControl, type Control} from './controls';
+import {color, range, numberControl, type Control, musicDefaults, musicControls} from './controls';
 export const shaderExamples = {
 	pulse: {
 		component: Pulse,
@@ -73,6 +73,7 @@ export const shaderExamples = {
 			speed: 1,
 			fog: 0.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -94,6 +95,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Rooftop;
@@ -117,6 +119,7 @@ export const shaderExamples = {
 			responsive: 1,
 			fog: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -137,6 +140,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Cathedral;
@@ -157,9 +161,10 @@ export const shaderExamples = {
 			swirl: 1,
 			distortion: 0.3,
 			tunnelRadius: 2,
-			responsive: 0,
+			responsive: 1,
 			fog: 0.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -180,6 +185,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Liquid;
@@ -207,6 +213,7 @@ export const shaderExamples = {
 			responsive: 2,
 			lightMovement: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -230,6 +237,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Chrome;
@@ -254,6 +262,7 @@ export const shaderExamples = {
 			responsive: 2,
 			cameraMovement: 2.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -275,6 +284,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Neuron;
@@ -300,6 +310,7 @@ export const shaderExamples = {
 			glow: 1,
 			responsive: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -321,6 +332,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Matrix;
