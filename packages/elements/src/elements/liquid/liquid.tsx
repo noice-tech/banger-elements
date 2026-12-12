@@ -30,7 +30,6 @@ type LiquidOptions = {
 	readonly tunnelRadius?: number;
 	readonly responsive?: number;
 	readonly fog?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type LiquidProps = Omit<LiquidOptions, 'width' | 'height'>;
@@ -123,15 +122,6 @@ const liquidSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Fog',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -567,7 +557,6 @@ precision highp int;
 uniform float iGlobalTime;
 uniform sampler2D iSoundTexture;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -923,7 +912,6 @@ function setupLiquid(canvas: HTMLCanvasElement): LiquidState {
 					'iTunnelRadius',
 					'iResponsive',
 					'iFog',
-					'iBpm',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
 			),
 		};
@@ -958,7 +946,6 @@ function drawLiquid(state: LiquidState, frame: LiquidFrame) {
 	gl.uniform1f(uniforms.iTunnelRadius, bounded(frame.tunnelRadius, 1, 5, 2));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 2, 0));
 	gl.uniform1f(uniforms.iFog, bounded(frame.fog, 0, 2, 0.5));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.audioTexture);
 	const data = new Uint8Array(frame.bars.length * 4);
@@ -1128,7 +1115,6 @@ const LiquidInner: React.FC<LiquidProps> = ({
 	tunnelRadius = liquidSchema.tunnelRadius.default,
 	responsive = liquidSchema.responsive.default,
 	fog = liquidSchema.fog.default,
-	bpm = liquidSchema.bpm.default,
 	timeOffsetInSeconds = liquidSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -1159,7 +1145,6 @@ const LiquidInner: React.FC<LiquidProps> = ({
 				tunnelRadius={tunnelRadius}
 				responsive={responsive}
 				fog={fog}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}

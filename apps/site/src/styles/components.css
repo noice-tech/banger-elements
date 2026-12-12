@@ -370,7 +370,7 @@ summary {
 }
 .controls-heading button,
 .audio-controls > button,
-.artwork-controls > button {
+.image-controls > button {
 	min-height: 32px;
 	padding: 0 0.75rem;
 	border: 1px solid var(--line-strong);
@@ -382,7 +382,7 @@ summary {
 }
 .controls-heading button:hover,
 .audio-controls > button:hover:not(:disabled),
-.artwork-controls > button:hover {
+.image-controls > button:hover {
 	color: var(--text);
 	border-color: rgb(255 255 255 / 0.22);
 }
@@ -419,13 +419,13 @@ summary {
 }
 .audio-controls,
 .visual-controls,
-.artwork-controls {
+.image-controls {
 	display: grid;
 	grid-template-columns: 1fr;
 	gap: 0.95rem;
 }
 .audio-controls > button,
-.artwork-controls > button {
+.image-controls > button {
 	width: max-content;
 }
 .audio-controls > button:disabled {
@@ -491,7 +491,7 @@ summary {
 .preview-controls input[type='file']::file-selector-button:hover {
 	border-color: rgb(255 255 255 / 0.22);
 }
-.artwork-control {
+.image-control {
 	grid-column: 1 / -1;
 }
 .preview-controls .toggle-control {
@@ -606,10 +606,10 @@ input[type='range']:focus-visible {
 	border: 0;
 	border-radius: 6px;
 }
-.artwork-control {
+.image-control {
 	margin-top: 1rem !important;
 }
-.artwork-controls .control-note {
+.image-controls .control-note {
 	overflow-wrap: anywhere;
 }
 .configuration-export {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ControlField} from '../src/components/preview/ControlField';
+import {PreviewControls} from '../src/components/preview/PreviewControls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
 
@@ -94,4 +95,49 @@ test('appearance controls stay upfront while rendering and lighting sit behind A
 	for (const key of ['color', 'intensity', 'fluidity', 'pattern', 'inputGainDb']) {
 		assert.equal(isAdvancedControl(key), false);
 	}
+});
+
+function renderLookControls(
+	slug: 'chrome' | 'halo',
+	localImage: {name: string; url: string} | null,
+) {
+	return renderToStaticMarkup(
+		createElement(PreviewControls, {
+			slug,
+			customProps: {...examples[slug].props, width: 1280, height: 720},
+			setCustomProps: () => {},
+			reset: () => {},
+			audio: {
+				audioUrl: '',
+				localAudio: null,
+				chooseAudio: () => {},
+				clearAudio: () => {},
+				resetAudio: () => {},
+			},
+			image: {
+				imageFile: localImage ? new File([], localImage.name) : null,
+				setImageFile: () => {},
+				localImage,
+				imageError: '',
+			},
+		}),
+	);
+}
+
+test('Chrome preview has a texture input and shows scale and blend only once an image loads', () => {
+	const empty = renderLookControls('chrome', null);
+	assert.ok(empty.includes('<span>Texture</span>'));
+	assert.ok(!empty.includes('Texture Scale'));
+	assert.ok(!empty.includes('Texture Blend'));
+
+	const textured = renderLookControls('chrome', {name: 'metal.png', url: 'blob:metal'});
+	assert.ok(textured.includes('metal.png'));
+	assert.ok(textured.includes('Remove texture'));
+	assert.ok(textured.includes('Texture Scale'));
+	assert.ok(textured.includes('Texture Blend'));
+});
+
+test('Halo preview keeps its artwork input', () => {
+	const html = renderLookControls('halo', null);
+	assert.ok(html.includes('<span>Artwork</span>'));
 });
