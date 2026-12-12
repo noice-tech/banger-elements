@@ -31,7 +31,6 @@ type NeuronOptions = {
 	readonly fog?: number;
 	readonly responsive?: number;
 	readonly cameraMovement?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type NeuronProps = Omit<NeuronOptions, 'width' | 'height'>;
@@ -133,15 +132,6 @@ const neuronSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Camera Movement',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -577,7 +567,6 @@ precision highp int;
 uniform float iGlobalTime;
 uniform sampler2D iSoundTexture;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -980,7 +969,6 @@ function setupNeuron(canvas: HTMLCanvasElement): NeuronState {
 					'iFog',
 					'iResponsive',
 					'iCameraMovement',
-					'iBpm',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
 			),
 		};
@@ -1016,7 +1004,6 @@ function drawNeuron(state: NeuronState, frame: NeuronFrame) {
 	gl.uniform1f(uniforms.iFog, bounded(frame.fog, 0, 2, 0.5));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 10, 2));
 	gl.uniform1f(uniforms.iCameraMovement, bounded(frame.cameraMovement, 0, 5, 2.5));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.audioTexture);
 	const data = new Uint8Array(frame.bars.length * 4);
@@ -1187,7 +1174,6 @@ const NeuronInner: React.FC<NeuronProps> = ({
 	fog = neuronSchema.fog.default,
 	responsive = neuronSchema.responsive.default,
 	cameraMovement = neuronSchema.cameraMovement.default,
-	bpm = neuronSchema.bpm.default,
 	timeOffsetInSeconds = neuronSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -1219,7 +1205,6 @@ const NeuronInner: React.FC<NeuronProps> = ({
 				fog={fog}
 				responsive={responsive}
 				cameraMovement={cameraMovement}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}

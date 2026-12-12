@@ -338,7 +338,6 @@ const Metal: Part = ({from, length}) => {
 						color1="#ff3d00"
 						color2="#ffb300"
 						glowColor="#ffe9c2"
-						bpm={122}
 						speed={0.9}
 						swirl={1.6}
 						distortion={0.5}

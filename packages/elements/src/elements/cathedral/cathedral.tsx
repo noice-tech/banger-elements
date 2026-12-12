@@ -30,7 +30,6 @@ type CathedralOptions = {
 	readonly glassGlow?: number;
 	readonly responsive?: number;
 	readonly fog?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type CathedralProps = Omit<CathedralOptions, 'width' | 'height'>;
@@ -115,15 +114,6 @@ const cathedralSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Fog',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -359,7 +349,6 @@ precision highp int;
 
 uniform float iGlobalTime;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -821,7 +810,6 @@ function setupCathedral(canvas: HTMLCanvasElement): CathedralState {
 					'iGlassGlow',
 					'iResponsive',
 					'iFog',
-					'iBpm',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
 			),
 		};
@@ -853,7 +841,6 @@ function drawCathedral(state: CathedralState, frame: CathedralFrame) {
 	gl.uniform1f(uniforms.iGlassGlow, bounded(frame.glassGlow, 0.5, 5, 2));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 3, 1));
 	gl.uniform1f(uniforms.iFog, bounded(frame.fog, 0, 2, 1));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.disable(gl.BLEND);
 	gl.disable(gl.DEPTH_TEST);
 	gl.enable(gl.CULL_FACE);
@@ -1006,7 +993,6 @@ const CathedralInner: React.FC<CathedralProps> = ({
 	glassGlow = cathedralSchema.glassGlow.default,
 	responsive = cathedralSchema.responsive.default,
 	fog = cathedralSchema.fog.default,
-	bpm = cathedralSchema.bpm.default,
 	timeOffsetInSeconds = cathedralSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -1037,7 +1023,6 @@ const CathedralInner: React.FC<CathedralProps> = ({
 				glassGlow={glassGlow}
 				responsive={responsive}
 				fog={fog}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}
