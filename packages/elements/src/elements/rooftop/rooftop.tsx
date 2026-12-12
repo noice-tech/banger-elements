@@ -31,7 +31,6 @@ type RooftopOptions = {
 	readonly responsive?: number;
 	readonly speed?: number;
 	readonly fog?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type RooftopProps = Omit<RooftopOptions, 'width' | 'height'>;
@@ -125,15 +124,6 @@ const rooftopSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Fog',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -569,7 +559,6 @@ precision highp int;
 uniform float iGlobalTime;
 uniform sampler2D iSoundTexture;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -1073,7 +1062,6 @@ function setupRooftop(canvas: HTMLCanvasElement): RooftopState {
 					'iResponsive',
 					'iSpeed',
 					'iFog',
-					'iBpm',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
 			),
 		};
@@ -1109,7 +1097,6 @@ function drawRooftop(state: RooftopState, frame: RooftopFrame) {
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 10, 2));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.1, 3, 1));
 	gl.uniform1f(uniforms.iFog, bounded(frame.fog, 0, 2, 0.5));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.audioTexture);
 	const data = new Uint8Array(frame.bars.length * 4);
@@ -1280,7 +1267,6 @@ const RooftopInner: React.FC<RooftopProps> = ({
 	responsive = rooftopSchema.responsive.default,
 	speed = rooftopSchema.speed.default,
 	fog = rooftopSchema.fog.default,
-	bpm = rooftopSchema.bpm.default,
 	timeOffsetInSeconds = rooftopSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -1312,7 +1298,6 @@ const RooftopInner: React.FC<RooftopProps> = ({
 				responsive={responsive}
 				speed={speed}
 				fog={fog}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}

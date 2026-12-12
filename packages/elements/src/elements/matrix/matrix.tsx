@@ -32,7 +32,6 @@ type MatrixOptions = {
 	readonly colorCycle?: number;
 	readonly glow?: number;
 	readonly responsive?: number;
-	readonly bpm?: number;
 	readonly timeOffsetInSeconds?: number;
 };
 type MatrixProps = Omit<MatrixOptions, 'width' | 'height'>;
@@ -141,15 +140,6 @@ const matrixSchema = {
 		step: 0.1,
 		hiddenFromList: false,
 		description: 'Audio Reactivity',
-	},
-	bpm: {
-		type: 'number',
-		default: 120,
-		min: 1,
-		max: 300,
-		step: 1,
-		hiddenFromList: false,
-		description: 'Tempo (BPM)',
 	},
 	timeOffsetInSeconds: {
 		type: 'number',
@@ -387,7 +377,6 @@ uniform float iGlobalTime;
 uniform sampler2D iTexture;
 uniform float iTextureExists;
 
-uniform float iBpm;
 uniform float iLowFreq;
 uniform float iMidFreq;
 uniform float iHighFreq;
@@ -643,7 +632,6 @@ function setupMatrix(canvas: HTMLCanvasElement): MatrixState {
 					'iColorCycle',
 					'iGlow',
 					'iResponsive',
-					'iBpm',
 					'iTexture',
 					'iTextureExists',
 				].map((name) => [name, gl.getUniformLocation(program, name)]),
@@ -679,7 +667,6 @@ function drawMatrix(state: MatrixState, frame: MatrixFrame) {
 	gl.uniform1f(uniforms.iColorCycle, bounded(frame.colorCycle, 0.5, 5, 2.5));
 	gl.uniform1f(uniforms.iGlow, bounded(frame.glow, 0, 2, 1));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 3, 1));
-	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.imageTexture);
 	gl.uniform1i(uniforms.iTexture, 0);
@@ -882,7 +869,6 @@ const MatrixInner: React.FC<MatrixProps> = ({
 	colorCycle = matrixSchema.colorCycle.default,
 	glow = matrixSchema.glow.default,
 	responsive = matrixSchema.responsive.default,
-	bpm = matrixSchema.bpm.default,
 	timeOffsetInSeconds = matrixSchema.timeOffsetInSeconds.default,
 }) => {
 	const {width, height} = useVideoConfig();
@@ -915,7 +901,6 @@ const MatrixInner: React.FC<MatrixProps> = ({
 				colorCycle={colorCycle}
 				glow={glow}
 				responsive={responsive}
-				bpm={bpm}
 				timeOffsetInSeconds={timeOffsetInSeconds}
 				width={drawingWidth}
 				height={drawingHeight}

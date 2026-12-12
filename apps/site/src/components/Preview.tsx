@@ -6,7 +6,8 @@ import {examples, playbackAudio, type PreviewKind} from './preview/examples';
 import {DEMO_DROP_SECONDS} from './scenes/timing';
 import {PreviewRenderer, PREVIEW_WIDTH, PREVIEW_HEIGHT} from './preview/PreviewRenderer';
 import {PreviewControls} from './preview/PreviewControls';
-import {usePreviewAudio, usePreviewArtwork} from './preview/use-preview-assets';
+import {usePreviewAudio, usePreviewImage} from './preview/use-preview-assets';
+import {imageInputs} from './preview-config';
 import type {PreviewProps} from './preview/types';
 import {previewDurationInSeconds, usePlayerReady} from './preview/player';
 
@@ -46,28 +47,29 @@ export default function Preview({
 	const [touchOnly] = useState(() => window.matchMedia('(hover: none)').matches);
 	const [customProps, setCustomProps] = useState<PreviewProps>(initialProps);
 	const audio = usePreviewAudio();
-	const artwork = usePreviewArtwork();
-	const {artworkFile, setArtworkFile, localArtwork} = artwork;
+	const image = usePreviewImage();
+	const {imageFile, setImageFile, localImage} = image;
+	const imageProp = imageInputs[selected]?.prop;
 	const {audioUrl, localAudio} = audio;
 
 	useEffect(() => {
 		setCustomProps(initialProps);
-		setArtworkFile(null);
-	}, [initialProps, setArtworkFile]);
+		setImageFile(null);
+	}, [initialProps, setImageFile]);
 
 	const inputProps = useMemo<PreviewProps>(
 		() => ({
 			...customProps,
-			...(selected === 'halo' ? {artworkSrc: localArtwork?.url ?? ''} : {}),
+			...(imageProp ? {[imageProp]: localImage?.url ?? ''} : {}),
 			audioSrc: localAudio?.url ?? audioUrl,
 			audioOffsetInSeconds: Number(customProps.audioOffsetInSeconds ?? 0),
 			playAudio: true,
 		}),
-		[audioUrl, customProps, localAudio, selected, localArtwork],
+		[audioUrl, customProps, localAudio, imageProp, localImage],
 	);
 	const reset = () => {
 		audio.resetAudio();
-		setArtworkFile(null);
+		setImageFile(null);
 		setCustomProps(initialProps);
 	};
 	const controlsTarget =
@@ -87,7 +89,7 @@ export default function Preview({
 						<StudioActions
 							slug={selected}
 							previewProps={inputProps}
-							assetPending={Boolean(artworkFile)}
+							assetPending={Boolean(imageFile)}
 							remotionNew={remotionNew}
 						/>,
 						installTarget,
@@ -139,7 +141,7 @@ export default function Preview({
 							setCustomProps={setCustomProps}
 							reset={reset}
 							audio={audio}
-							artwork={artwork}
+							image={image}
 						/>,
 						controlsTarget,
 					)

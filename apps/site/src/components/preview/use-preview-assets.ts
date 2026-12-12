@@ -22,24 +22,24 @@ export function usePreviewAudio() {
 	};
 }
 
-export function usePreviewArtwork() {
-	const [artworkFile, setArtworkFile] = useState<File | null>(null);
-	const [localArtwork, setLocalArtwork] = useState<LocalAsset | null>(null);
-	const [artworkError, setArtworkError] = useState('');
+export function usePreviewImage() {
+	const [imageFile, setImageFile] = useState<File | null>(null);
+	const [localImage, setLocalImage] = useState<LocalAsset | null>(null);
+	const [imageError, setImageError] = useState('');
 
 	useEffect(() => {
-		setLocalArtwork(null);
-		setArtworkError('');
-		if (!artworkFile) return;
-		const url = URL.createObjectURL(artworkFile);
+		setLocalImage(null);
+		setImageError('');
+		if (!imageFile) return;
+		const url = URL.createObjectURL(imageFile);
 		const image = new Image();
 		let active = true;
 		image.onload = () => {
-			if (active) setLocalArtwork({name: artworkFile.name, url});
+			if (active) setLocalImage({name: imageFile.name, url});
 		};
 		image.onerror = () => {
 			if (active)
-				setArtworkError('This image could not be opened. Try a PNG, JPEG, WebP, or SVG file.');
+				setImageError('This image could not be opened. Try a PNG, JPEG, WebP, or SVG file.');
 		};
 		image.src = url;
 		return () => {
@@ -48,7 +48,7 @@ export function usePreviewArtwork() {
 			image.onerror = null;
 			URL.revokeObjectURL(url);
 		};
-	}, [artworkFile]);
+	}, [imageFile]);
 
-	return {artworkFile, setArtworkFile, localArtwork, artworkError};
+	return {imageFile, setImageFile, localImage, imageError};
 }

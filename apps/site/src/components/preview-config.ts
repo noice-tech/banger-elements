@@ -28,6 +28,14 @@ export const isAdvancedControl = (key: string) => advancedKeys.has(key);
 const wrapperSlugs = new Set(['vhs', 'fisheye', 'wet-glass']);
 export const isWrapper = (slug: string) => wrapperSlugs.has(slug);
 
+/** Image props the preview fills from a local file, with the controls that only apply once it is set. */
+export const imageInputs: Partial<
+	Record<string, {prop: string; label: string; dependents: readonly string[]}>
+> = {
+	halo: {prop: 'artworkSrc', label: 'Artwork', dependents: []},
+	chrome: {prop: 'textureSrc', label: 'Texture', dependents: ['textureScale', 'textureBlend']},
+};
+
 const circleVariantControls: Record<string, string[]> = {
 	count: ['radial-bars', 'dotted-ring'],
 	barWidth: ['radial-bars'],

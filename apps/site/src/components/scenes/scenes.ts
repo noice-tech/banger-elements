@@ -169,12 +169,11 @@ export const scenes: readonly SceneSpec[] = [
 		layers: [
 			layer({
 				slug: 'cathedral',
-				props: ({palette, energy, track}) => ({
+				props: ({palette, energy}) => ({
 					stoneColor: palette.a,
 					glassColor1: palette.c,
 					glassColor2: palette.b,
 					lightColor: palette.c,
-					bpm: track.bpm,
 					speed: energy(0.4, 1, 0.05),
 					glassGlow: energy(1.5, 3, 0.25),
 					responsive: energy(0.8, 2),

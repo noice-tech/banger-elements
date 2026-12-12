@@ -67,7 +67,7 @@ export const shaderDetails = {
 		controls: [
 			'color1 / color2 / color3 — metal palette',
 			'warpIntensity / warpSpeed / bumpStrength / specularPower — metal surface',
-			'textureSrc / textureScale / textureBlend — optional CORS-accessible surface image',
+			'textureSrc / textureScale / textureBlend — optional CORS-accessible image tiled over the metal; scale and blend need an image',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
