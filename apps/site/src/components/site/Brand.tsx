@@ -3,7 +3,7 @@ import lockup from '../../assets/brand/banger-elements.svg?raw';
 
 const mark = lockup.replace(
 	'<svg ',
-	'<svg class="block w-auto h-[37px] max-sm:h-[33px]" aria-hidden="true" focusable="false" ',
+	'<svg class="block w-auto h-[30px] max-sm:h-7" aria-hidden="true" focusable="false" ',
 );
 
 export const Brand = () => (
