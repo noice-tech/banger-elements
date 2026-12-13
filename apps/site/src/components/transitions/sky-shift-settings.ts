@@ -1,4 +1,7 @@
-import type {SkyShiftProps} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
+import {
+	SKY_SHIFT_SOUND,
+	type SkyShiftProps,
+} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
 import type {PreviewValue} from '../preview-config';
 import {
 	booleanControl,
@@ -53,9 +56,10 @@ export const DEFAULT_SETTINGS: Settings = {
 	zoomTill: 15.5,
 	distance: 3,
 	rotation: 0,
+	sound: true,
 	react: false,
 	reactivity: 1.5,
-	playAudio: true,
+	playAudio: false,
 };
 
 export const PRESETS: readonly {readonly label: string; readonly settings: Settings}[] = [
@@ -124,6 +128,7 @@ export const CONTROLS: Readonly<Record<Tab, readonly Control[]>> = {
 		range('motionBlur', 'Motion blur', 0, 1, 0.05),
 	],
 	audio: [
+		booleanControl('sound', 'Sound effect'),
 		booleanControl('react', 'React to the track'),
 		range('reactivity', 'Reactivity', 0, 3, 0.1),
 		booleanControl('playAudio', 'Play audio'),
@@ -211,6 +216,7 @@ function options(settings: Settings, defaultColors: readonly string[], audio: st
 		const colors = COLOR_KEYS.map((key, index) => String(settings[key] ?? defaultColors[index]));
 		result.push({key: 'colors', value: colors, code: `[${colors.map(literal).join(', ')}]`});
 	}
+	if (settings.sound) result.push({key: 'sound', value: SKY_SHIFT_SOUND, code: 'SKY_SHIFT_SOUND'});
 	if (settings.react) {
 		result.push({key: 'audio', value: audio, code: "staticFile('song.mp3')"});
 		if (settings.reactivity !== ELEMENT_DEFAULTS.reactivity)
@@ -251,7 +257,7 @@ export function configuredCode(
 	const imports = [
 		"import {linearTiming, TransitionSeries} from '@remotion/transitions';",
 		...(settings.react ? ["import {staticFile} from 'remotion';"] : []),
-		"import {skyShift} from './sky-shift';",
+		`import {${settings.sound ? 'SKY_SHIFT_SOUND, ' : ''}skyShift} from './sky-shift';`,
 	];
 	return `${imports.join('\n')}
 
