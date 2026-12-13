@@ -22,19 +22,26 @@ export const SiteHeader = () => {
 		return () => document.removeEventListener('click', close);
 	}, []);
 	return (
-		<header className="site-header">
-			<div className="site-header-inner">
+		<header className="sticky top-0 z-50 h-header border-b border-line bg-[rgb(7_8_12/0.72)] backdrop-blur-[16px] backdrop-saturate-150">
+			<div className="flex items-center gap-8 max-w-[calc(1360px+2*var(--spacing-gutter))] h-full mx-auto px-gutter">
 				<Brand />
-				<SiteNav className="site-nav" label="Main" />
-				<div className="site-header-end">
-					<a className="icon-link" href={GITHUB} aria-label="Banger Elements on GitHub">
+				<SiteNav variant="bar" label="Main" />
+				<div className="flex items-center gap-2 ml-auto">
+					<a
+						className="grid place-items-center size-9 rounded-full transition-colors duration-150 hover:bg-white/6 studio:hidden"
+						href={GITHUB}
+						aria-label="Banger Elements on GitHub"
+					>
 						<GitHubIcon />
 					</a>
-					<div className="header-studio">
+					<div className="relative max-sm:hidden">
 						<ClientOnly>{() => <StudioActions />}</ClientOnly>
 					</div>
-					<details className="mobile-menu" ref={menu}>
-						<summary aria-label="Menu">
+					<details className="relative hidden max-md:block" ref={menu}>
+						<summary
+							className="grid place-items-center size-[38px] border border-line-strong rounded-full text-fg list-none cursor-pointer [&::-webkit-details-marker]:hidden"
+							aria-label="Menu"
+						>
 							<svg
 								width="18"
 								height="18"
@@ -47,9 +54,7 @@ export const SiteHeader = () => {
 								<path d="M4 8h16M4 16h16" />
 							</svg>
 						</summary>
-						<SiteNav className="mobile-menu-panel" label="Mobile">
-							<a href={GITHUB}>GitHub</a>
-						</SiteNav>
+						<SiteNav variant="menu" label="Mobile" />
 					</details>
 				</div>
 			</div>

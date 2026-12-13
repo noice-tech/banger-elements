@@ -64,6 +64,3 @@ export const pageMeta = ({
 			: []),
 	];
 };
-
-/** Per-route page settings that the root layout reads with `useMatches()`. */
-export type PageHandle = {pageClass: string};

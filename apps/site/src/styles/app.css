@@ -1,0 +1,183 @@
+/* Tailwind without its global reset: the base below stops at Element previews. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Remotion Studio's Browse Elements loads the site with data-studio on <html>. */
+@custom-variant studio (&:where([data-studio] *));
+
+/* Reserve purple for focus, live states and prose links. */
+@theme {
+	--breakpoint-*: initial;
+	--breakpoint-sm: 40rem;
+	--breakpoint-md: 60rem;
+	--breakpoint-lg: 68.75rem;
+
+	--color-canvas: #07080c;
+	--color-raised: #0b0c11;
+	--color-surface: #101117;
+	--color-surface-2: #16171f;
+	--color-surface-3: #1e1f28;
+	--color-line: rgb(255 255 255 / 0.075);
+	--color-line-strong: rgb(255 255 255 / 0.13);
+	--color-fg: #f3f2f7;
+	--color-fg-2: #a6a4b2;
+	--color-fg-3: #6d6b79;
+	--color-tone: #7d7b89;
+	--color-accent: #9333ea;
+	--color-accent-hi: #c38bff;
+	--color-accent-wash: rgb(147 51 234 / 0.14);
+	--color-stage: #080a10;
+
+	--font-sans: Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	--radius-sm: 8px;
+	--radius-md: 14px;
+	--radius-lg: 22px;
+	--ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+	--shadow-raised: 0 40px 80px -24px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.08);
+
+	--spacing-gutter: clamp(16px, 4vw, 40px);
+	--spacing-header: 64px;
+}
+
+@font-face {
+	font-family: Geist;
+	src: url('/fonts/Geist.woff2') format('woff2');
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Geist Mono';
+	src: url('/fonts/GeistMono.woff2') format('woff2');
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: Syncopate;
+	src: url('/fonts/Syncopate-Bold.woff2') format('woff2');
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+}
+
+@layer base {
+	:root {
+		color-scheme: dark;
+		scroll-padding-top: calc(var(--spacing-header) + 1rem);
+	}
+	body {
+		margin: 0;
+		background: var(--color-canvas);
+		color: var(--color-fg);
+		font-family: var(--font-sans);
+		font-size: 16px;
+		line-height: 1.5;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+	}
+	[hidden]:where(:not([hidden='until-found'])) {
+		display: none !important;
+	}
+
+	/* Elements must look as they do in a user's project, so none of this reaches a preview. */
+	@scope (body) to ([data-preview]) {
+		*,
+		::before,
+		::after {
+			box-sizing: border-box;
+		}
+		:focus-visible {
+			outline: 2px solid var(--color-accent-hi);
+			outline-offset: 3px;
+		}
+		button,
+		input,
+		select,
+		::file-selector-button {
+			font: inherit;
+		}
+		button,
+		a,
+		input,
+		select,
+		summary {
+			-webkit-tap-highlight-color: transparent;
+		}
+		img,
+		video {
+			display: block;
+			max-width: 100%;
+		}
+		a {
+			color: inherit;
+		}
+		h1,
+		h2,
+		h3 {
+			margin: 0;
+			font-weight: 600;
+			text-wrap: balance;
+		}
+		p {
+			margin: 0;
+		}
+
+		input[type='range'] {
+			width: 100%;
+			height: 18px;
+			margin: 0;
+			background: transparent;
+			cursor: pointer;
+			appearance: none;
+		}
+		input[type='range']::-webkit-slider-runnable-track {
+			height: 3px;
+			border-radius: 3px;
+			background: var(--color-line-strong);
+		}
+		input[type='range']::-moz-range-track {
+			height: 3px;
+			border-radius: 3px;
+			background: var(--color-line-strong);
+		}
+		input[type='range']::-moz-range-progress {
+			height: 3px;
+			border-radius: 3px;
+			background: var(--color-accent-hi);
+		}
+		input[type='range']::-webkit-slider-thumb {
+			width: 14px;
+			height: 14px;
+			margin-top: -5.5px;
+			border: 0;
+			border-radius: 50%;
+			background: var(--color-fg);
+			box-shadow: 0 0 0 4px rgb(0 0 0 / 0.35);
+			appearance: none;
+		}
+		input[type='range']::-moz-range-thumb {
+			width: 14px;
+			height: 14px;
+			border: 0;
+			border-radius: 50%;
+			background: var(--color-fg);
+		}
+		input[type='range']:focus-visible {
+			outline-offset: 2px;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			*,
+			::before,
+			::after {
+				scroll-behavior: auto !important;
+				transition-duration: 0ms !important;
+			}
+		}
+	}
+}

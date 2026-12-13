@@ -1,9 +1,6 @@
 import type {ReactNode} from 'react';
-import {Links, Meta, Outlet, Scripts, ScrollRestoration, useMatches} from 'react-router';
-import type {PageHandle} from './lib/site';
-import './styles/tokens.css';
-import './styles/components.css';
-import './styles/showcase.css';
+import {Links, Meta, Outlet, Scripts, ScrollRestoration} from 'react-router';
+import './styles/app.css';
 
 const studioMode = `if (new URLSearchParams(location.search).get('remotion-studio') === 'true' || window.parent !== window) {
 	document.documentElement.dataset.studio = '';
@@ -17,10 +14,6 @@ const studioMode = `if (new URLSearchParams(location.search).get('remotion-studi
 }`;
 
 export function Layout({children}: {children: ReactNode}) {
-	const pageClass = useMatches()
-		.map((match) => (match.handle as PageHandle | undefined)?.pageClass)
-		.filter(Boolean)
-		.at(-1);
 	return (
 		<html lang="en" data-theme="dark">
 			<head>
@@ -35,7 +28,7 @@ export function Layout({children}: {children: ReactNode}) {
 				<Meta />
 				<Links />
 			</head>
-			<body className={['showcase', pageClass].filter(Boolean).join(' ')}>
+			<body>
 				{children}
 				<ScrollRestoration />
 				<Scripts />
