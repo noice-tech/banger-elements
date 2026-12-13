@@ -77,7 +77,7 @@ test('Trip: native sliders represent defaults exactly and retain fractional disp
 			update: () => {},
 		}),
 	);
-	assert.ok(html.includes('<output>0.95</output>'));
+	assert.ok(html.includes('>0.95</output>'));
 });
 
 test('visualizer controls only expose settings used by the selected variant and color mode', () => {
@@ -218,7 +218,7 @@ test('response presets apply only to musical shaders', () => {
 
 test('Chrome preview has a texture input and shows scale and blend only once an image loads', () => {
 	const empty = renderLookControls('chrome', null);
-	assert.ok(empty.includes('<span>Texture</span>'));
+	assert.ok(empty.includes('>Texture</span>'));
 	assert.ok(!empty.includes('Texture Scale'));
 	assert.ok(!empty.includes('Texture Blend'));
 
@@ -231,17 +231,17 @@ test('Chrome preview has a texture input and shows scale and blend only once an 
 
 test('Downfall and Rain previews have a texture input and keep their texture sliders upfront', () => {
 	const downfall = renderLookControls('downfall', null);
-	assert.ok(downfall.includes('<span>Texture</span>'));
+	assert.ok(downfall.includes('>Texture</span>'));
 	assert.ok(downfall.includes('Texture scale'));
 	assert.ok(downfall.includes('Texture rotation'));
 
 	const rain = renderLookControls('rain', {name: 'street.jpg', url: 'blob:street'});
-	assert.ok(rain.includes('<span>Background texture</span>'));
+	assert.ok(rain.includes('>Background texture</span>'));
 	assert.ok(rain.includes('Remove background texture'));
 	assert.ok(rain.includes('Background scale'));
 });
 
 test('Halo preview keeps its artwork input', () => {
 	const html = renderLookControls('halo', null);
-	assert.ok(html.includes('<span>Artwork</span>'));
+	assert.ok(html.includes('>Artwork</span>'));
 });

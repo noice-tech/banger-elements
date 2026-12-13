@@ -10,6 +10,7 @@ import {usePreviewAudio, usePreviewImage} from './preview/use-preview-assets';
 import {imageInputs} from './preview-config';
 import type {PreviewProps} from './preview/types';
 import {previewDurationInSeconds, usePlayerReady} from './preview/player';
+import {stage, stagePlayer} from './preview/styles';
 
 export type {PreviewKind} from './preview/examples';
 
@@ -83,7 +84,7 @@ export default function Preview({
 			: null;
 
 	return (
-		<div className="preview-block not-content">
+		<div>
 			{installTarget
 				? createPortal(
 						<StudioActions
@@ -96,7 +97,8 @@ export default function Preview({
 					)
 				: null}
 			<div
-				className="preview-stage"
+				className={stage}
+				data-preview
 				data-ready={ready}
 				onClick={(event) => {
 					const target = event.target as Element;
@@ -106,7 +108,7 @@ export default function Preview({
 			>
 				<Player
 					ref={playerRef}
-					className="preview-player"
+					className={stagePlayer}
 					key={selected}
 					component={PreviewRenderer}
 					inputProps={{
@@ -126,7 +128,7 @@ export default function Preview({
 					spaceKeyToPlayOrPause={false}
 					style={{width: '100%', aspectRatio: '16 / 9'}}
 					errorFallback={({error}) => (
-						<p role="alert">
+						<p className="m-0" role="alert">
 							Preview unavailable: {error.message}. WebGL2 Elements need graphics acceleration; no
 							alternate renderer is substituted.
 						</p>

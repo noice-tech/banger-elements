@@ -1,7 +1,14 @@
 import {Link} from 'react-router';
-import {pageMeta, type PageHandle} from '../lib/site';
-
-export const handle: PageHandle = {pageClass: 'page-category'};
+import {pageMeta} from '../lib/site';
+import {
+	button,
+	buttonSize,
+	lede,
+	pageBottom,
+	pageHero,
+	pageHeroTitle,
+	wrap,
+} from '../components/ui';
 
 export const meta = () =>
 	pageMeta({
@@ -12,14 +19,14 @@ export const meta = () =>
 
 export default function NotFound() {
 	return (
-		<div className="wrap">
-			<header className="page-hero">
-				<h1>
-					Page not found. <span className="tone">Try the collection.</span>
+		<div className={`${wrap} ${pageBottom}`}>
+			<header className={pageHero}>
+				<h1 className={pageHeroTitle}>
+					Page not found. <span className="text-tone">Try the collection.</span>
 				</h1>
-				<p className="lede">The page you asked for does not exist or has moved.</p>
+				<p className={lede}>The page you asked for does not exist or has moved.</p>
 				<p>
-					<Link className="button" to="/">
+					<Link className={`${button} ${buttonSize.md}`} to="/">
 						Browse elements
 					</Link>
 				</p>
