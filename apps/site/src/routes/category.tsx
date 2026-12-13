@@ -26,10 +26,7 @@ export default function CategoryPage() {
 	return (
 		<div className="wrap">
 			<header className="page-hero">
-				<h1>
-					{category.title} <span className="tone">for Remotion.</span>
-				</h1>
-				<p className="lede">{category.description} Open one to play it and change its settings.</p>
+				<h1>{category.title}</h1>
 			</header>
 			<Collection category={category.id} />
 		</div>

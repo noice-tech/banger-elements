@@ -1,6 +1,6 @@
 # Banger Elements
 
-Visualizers and shaders for [Remotion](https://remotion.dev) that react to your music, plus effects to wrap them in. From the makers of [banger.show](https://banger.show).
+Audio-reactive visuals for [Remotion](https://remotion.dev). From the makers of [banger.show](https://banger.show).
 
 The visualizers and shaders read your track frame by frame, so a kick or a drop changes what you see. You play each element on the site with music, change its settings, and then install it in Remotion Studio like any other [Remotion Element](https://www.remotion.dev/docs/elements), or download the TSX file.
 

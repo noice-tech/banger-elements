@@ -7,7 +7,6 @@ import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {elementCategories, elements} from '../../data/elements';
 import StudioFallback, {type StudioFailure} from './StudioFallback';
 import {ElementTile} from './ElementTile';
-import {SYNC_MEDIA_EVENT} from './media';
 
 type CategoryId = (typeof elementCategories)[number]['id'];
 
@@ -57,9 +56,6 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 		window.addEventListener('pageshow', restore);
 		return () => window.removeEventListener('pageshow', restore);
 	}, []);
-	useEffect(() => {
-		document.dispatchEvent(new Event(SYNC_MEDIA_EVENT));
-	}, [query]);
 	useEffect(() => () => clearTimeout(toastTimer.current), []);
 
 	const needle = query.trim().toLowerCase();
