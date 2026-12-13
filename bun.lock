@@ -18,7 +18,7 @@
     },
     "apps/site": {
       "name": "@banger-elements/site",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@react-router/node": "8.3.0",
         "@remotion/media": "4.0.549",
@@ -48,7 +48,7 @@
     },
     "apps/studio": {
       "name": "@banger-elements/studio",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@remotion/cli": "4.0.549",
         "@remotion/media": "4.0.549",
@@ -70,7 +70,7 @@
     },
     "packages/elements": {
       "name": "@banger-elements/collection",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@remotion/media": "4.0.549",
         "@remotion/media-utils": "4.0.549",
