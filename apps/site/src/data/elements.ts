@@ -173,7 +173,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Neon mountains, a mirrored grid and a cosmic skyline.',
 		description:
-			'Kicks travel down the neon grid and lift the mountain ridges. Percussion lights the triangle and planetary rings, mirrored in the road below.',
+			'Kicks ripple through the neon grid and lift the mountain ridges. Percussion lights the grid intersections, triangle and planetary rings.',
 		controls: [
 			'startColor / endColor / sphereColor — landscape, outline and sphere colors',
 			'hideSphere — hide the sphere inside the triangle, not the background',

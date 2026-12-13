@@ -1322,25 +1322,29 @@ vec3 groundRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
 
   vec3 grr = reflect(rd, gpn);
 
-  vec2 ggp    = gp.xz;
+  float flank = smoothstep(0.0, 4.5, abs(gp.x));
+  float delay = 0.32 * exp(-0.32 * max(gp.z - ro.z - 1.6, 0.0)) + 0.095 * flank;
+  vec2 pulse = impulse(delay);
+  float wake = impulse(delay + 0.085).x;
+  float lift = (0.078 * pulse.x - 0.036 * wake) * (1.0 - 0.46 * flank);
+  lift *= 1.0 - smoothstep(3.0, 11.0, gpd);
+  vec2 ggp = gp.xz - rd.xz * gpd * lift;
   ggp.y += TIME;
   float gcf = sin(ggp.x)*sin(ggp.y);
-
-  float delay = 0.46 * exp(-0.25 * max(gpd - 1.6, 0.0));
-  vec2 pulse = impulse(delay);
   mod2(ggp, vec2(1.0));
-  float ggd = min(abs(ggp.x), abs(ggp.y));
-  float crossbar = smoothstep(-0.015, 0.015, abs(ggp.x) - abs(ggp.y));
-  float surge = mix(0.34 * iSub + 0.9 * pulse.y, 2.4 * pulse.x + 0.44 * iDrop, crossbar);
+  vec2 distanceToLine = max(abs(ggp), vec2(0.001, max(0.01 * dfy, 0.001)));
+  float rail = (1.0 + 0.34 * iSub + 0.9 * pulse.y) / distanceToLine.x;
+  float bar = (1.0 + 1.85 * pulse.x + 0.44 * iDrop) / distanceToLine.y;
+  float junction = 1.0 - smoothstep(0.0, 0.16, length(ggp));
   vec3 gcol = mix(iStartColor, iEndColor, clamp(gcf + 0.65 * pulse.x + 0.24 * iMidFreq, 0.0, 1.0)) / 55.;
-  gcol *= 1.0 + surge;
+  gcol *= max(rail, bar) + min(rail, bar) * junction * pulse.y;
 
   float rmaxt = 1E6;
   vec3 rcol = outerSkyRender(gp, grr);
   rcol = mountainRender(rcol, gp, grr, rmaxt) / 1.25;
   rcol = triRender(rcol, gp, grr, rmaxt);
 
-  col = gcol/max(max(ggd, 0.01*dfy), 0.001)*exp(-0.15*gpd);
+  col = gcol * exp(-0.15*gpd);
   rcol += HSV2RGB(vec3(0.65, 0.85, 1.0))*gpfre;
   rcol = (2.0 + 0.34 * pulse.x + 0.18 * iPresence) *tanh(rcol*0.25);
   col += rcol*gpfre;
