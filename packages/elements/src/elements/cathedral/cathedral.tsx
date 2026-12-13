@@ -728,26 +728,11 @@ vec3 stainedGlassColor(vec3 p) {
   return col;
 }
 
-float lightBeam(vec3 p, vec3 lightPos, vec3 lightDir, float bassLevel) {
-  vec3 toP = p - lightPos;
-  float dist = length(toP);
-  float angle = dot(normalize(toP), lightDir);
-
-  float beamWidth = 0.7 - bassLevel * 0.15;
-  float beam = smoothstep(beamWidth, 0.95, angle);
-  beam *= exp(-dist * 0.1);
-  beam *= (1.0 + bassLevel * 0.3);
-
-  return beam;
-}
-
 void main() {
   vec2 uv = (vUv - vec2(0.5, 0.5)) / vec2(0.35, 0.65);
 
   float time = iGlobalTime * iSpeed * 0.5;
   float bassLevel = clamp(iLowFreq, 0.0, 1.0);
-  float midLevel = clamp(iMidFreq, 0.0, 1.0);
-  float highLevel = clamp(iHighFreq, 0.0, 1.0);
 
   vec3 ro = camPath(time);
   vec3 lk = camPath(time + 0.5);
@@ -775,7 +760,7 @@ void main() {
     vec2 strike = impulse(delay);
     float echo = impulse(delay + 0.09).x;
     float vault = smoothstep(0.2, 3.3, pos.y) + 0.35 * abs(nor.x);
-    vec3 light = mix(iGlassColor2, iLightColor, 0.55 + 0.35 * sin(bay * 2.4));
+    vec3 light = mix(iGlassColor1, iGlassColor2, 0.5 + 0.35 * sin(bay * 2.4));
 
     if (saveObjID > 1.5 && saveObjID < 2.5) {
       vec3 glassCol = stainedGlassColor(pos);
@@ -792,7 +777,8 @@ void main() {
       float atten = 1.0 / (1.0 + lDist * 0.05 + lDist * lDist * 0.01);
 
       float diff = max(dot(nor, li), 0.0);
-      float spec = pow(max(dot(reflect(-li, nor), -rd), 0.0), 16.0);
+      float spec = pow(max(dot(reflect(-li, nor), -rd), 0.0), 48.0);
+      vec3 highlight = mix(light, iLightColor, 0.24) * spec * atten;
       float ao = calcAO(pos, nor);
       vec3 matCol = iStoneColor;
 
@@ -802,18 +788,17 @@ void main() {
         matCol = mix(iStoneColor * 0.7, iStoneColor * 1.2, checker);
 
         col = matCol * (diff * 0.6 + 0.4) * atten;
-        col += iLightColor * spec * 0.3;
+        col += highlight * 0.16;
         col *= ao;
 
         float reflectPulse = 0.24 * bassLevel + 1.15 * echo;
-        col += light * echo * 0.24 * exp(-abs(pos.x) * 0.65);
         vec3 reflectColor = mix(iGlassColor1, iGlassColor2, sin(pos.z * 0.5) * 0.5 + 0.5);
         float reflectPattern = sin(pos.x * 2.0) * sin(pos.z * 1.5) * 0.5 + 0.5;
         col += reflectColor * reflectPattern * reflectPulse * 0.3;
 
       } else {
         col = matCol * (diff * 0.5 + 0.3) * atten;
-        col += iLightColor * spec * 0.2;
+        col += highlight * 0.09;
         col *= ao;
 
         float stoneNoise = noise(pos * 5.0);
@@ -821,7 +806,7 @@ void main() {
 
         float rim = 1.0 - max(dot(nor, -rd), 0.0);
         rim = pow(rim, 3.0);
-        col += iLightColor * rim * (0.055 * bassLevel + 0.10 * strike.y);
+        col += light * rim * (0.055 * bassLevel + 0.10 * strike.y);
         col += light * vault * (0.078 * strike.x + 0.035 * echo + 0.028 * iEnergy) * ao;
       }
     }
@@ -847,31 +832,12 @@ void main() {
       vec3 tint = mix(iGlassColor1, iGlassColor2, 0.5 + 0.45 * sin(floor(cells.x) + 1.8 * floor(cells.y) + bay));
       col += mix(tint, vec3(0.78, 0.85, 1.0), 0.17) * inset * glass * power * iGlassGlow;
     }
-
-    float leftBeam = lightBeam(pos, vec3(-naveWidth - 1.0, 4.5, lampZ), vec3(1.0, -0.3, 0.0), bassLevel);
-    float rightBeam = lightBeam(pos, vec3(naveWidth + 1.0, 4.5, lampZ), vec3(-1.0, -0.3, 0.0), bassLevel);
-
-    vec3 beamColor = mix(iGlassColor1, iGlassColor2, 0.5) * iGlassGlow;
-    col += beamColor * (leftBeam + rightBeam) * (0.056 + bassLevel * 0.015 + strike.x * 0.042);
-
-    float candleFlicker = 0.8 + 0.2 * sin(iGlobalTime * 10.0 + pos.z * 2.0);
-    candleFlicker *= (1.0 + midLevel * 0.3);
-
-    float candleDist = length(vec2(pos.x, mod(pos.z + 2.0, 4.0) - 2.0));
-    float candleGlow = exp(-candleDist * 2.0) * candleFlicker;
-    col += iLightColor * candleGlow * 0.15;
   }
 
   float fogDensity = iFog * (1.0 + 0.22 * iSub);
   float fogAmount = 1.0 - exp(-t * t / FAR / FAR * 10.0 * fogDensity);
-  vec3 fogColor = mix(iStoneColor * 0.1, iLightColor * 0.1, 0.5);
+  vec3 fogColor = 0.1 * mix(iStoneColor, iGlassColor2, 0.23);
   col = mix(col, fogColor, fogAmount);
-
-  float dustBase = noise(vec3(uv * 10.0, iGlobalTime * 0.5)) * 0.02;
-  float dustSparkle = noise(vec3(uv * 30.0, iGlobalTime * 2.0));
-  dustSparkle = pow(dustSparkle, 12.0) * (0.12 * highLevel + 0.38 * iPercussion);
-  float dust = dustBase + dustSparkle;
-  col += iLightColor * dust * (1.0 + bassLevel);
 
   col /= 1.0 + max(0.0, max(col.r, max(col.g, col.b)) - 0.85);
 

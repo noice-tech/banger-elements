@@ -273,6 +273,7 @@ const details = {
 		controls: [
 			'startColor / moonColor — sky and moon palette',
 			'hideMoon / hideAudio — independently hide the moon or spectrum',
+			'cloudsReact — cloud motion and lighting from audio, from 0 (drift only) to 1 (full response)',
 			'stars / pattern / speed / volume — sky density and motion',
 			'responsive / inputGainDb — spectrum response and visual gain',
 		],
@@ -284,7 +285,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Glide past a neon skyline and an infinite glowing grid.',
 		description:
-			'Light climbs the towers floor by floor while a wave rolls across the neon grid toward the viewer.',
+			'Windows pick up different parts of the music at their own pace while a wave rolls across the neon grid toward the viewer.',
 		controls: [
 			'startColor / endColor — buildings and sky glow',
 			'lightsColor / groundColor / shineColor — windows and grid palette',

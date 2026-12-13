@@ -725,16 +725,20 @@ vec3 cityEffect(vec2 p, float dc) {
 }
 
 
-float windowLight(vec2 cell, float building, float elevation) {
-  float tenant = hash(dot(cell, vec2(17.13, 61.7)) + building * 7.31);
-  float district = hash(building * 5.17);
-  float band = district < 0.33 ? iLowFreq : (district < 0.72 ? iMidFreq : iPresence);
-  vec2 relay = impulse(0.34 * elevation + 0.08 * district);
-  float floorPower = 1.0 - smoothstep(0.60 * band + 0.32 * relay.x, 0.60 * band + 0.32 * relay.x + 0.18, elevation);
-  float level = 0.19 + 0.32 * band + 0.34 * floorPower + 0.14 * relay.x;
-  float lights = smoothstep(tenant - 0.09, tenant + 0.09, level);
-  float signage = step(0.78, tenant) * (iShimmer + relay.y);
-  return 0.046 + lights * (0.32 + 0.37 * floorPower + 0.42 * relay.x) + 0.45 * signage;
+float windowLight(vec2 cell, float building) {
+  float seed = dot(cell, vec2(17.13, 61.7)) + building * 7.31;
+  float tenant = hash(seed);
+  float voice = hash(seed + 11.4);
+  float latency = hash(seed + 25.8);
+  float band = voice < 0.33 ? iLowFreq : (voice < 0.72 ? iMidFreq : iPresence);
+  vec2 relay = impulse(0.065 * hash(building) + 0.34 * latency * latency);
+  float hit = mix(relay.x, relay.y, smoothstep(0.35, 0.78, voice));
+  float clock = TIME * (0.65 + 1.6 * latency) + 12.0 * voice;
+  float slot = seed + floor(clock) * 3.17;
+  float activity = mix(hash(slot), hash(slot + 3.17), smoothstep(0.0, 1.0, fract(clock)));
+  float power = (0.42 * band + 0.62 * hit) * (0.32 + activity);
+  float lights = smoothstep(tenant - 0.12, tenant + 0.12, 0.19 + power);
+  return 0.04 + lights * (0.42 + 0.32 * band + 0.51 * hit);
 }
 
 float windows (vec2 uv, float offset)
@@ -759,7 +763,7 @@ float windows (vec2 uv, float offset)
     return 0.;
   }
 
-	return (uv.y < n + .01) ? n2 * windowLight(cell, id.x, clamp((uv.y + 0.17) / 0.225, 0.0, 1.0)) : 0.;
+  return (uv.y < n + .01 && n2 > 0.0) ? n2 * windowLight(cell, id.x) : 0.;
 }
 
 float buildings(vec2 st)
