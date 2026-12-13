@@ -245,7 +245,6 @@ body.showcase {
 	aspect-ratio: 16 / 9;
 	border-radius: 15px;
 	background: var(--stage);
-	cursor: pointer;
 }
 .stage-poster {
 	position: absolute;
