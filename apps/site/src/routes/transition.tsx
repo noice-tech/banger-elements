@@ -6,7 +6,7 @@ import {StudioTransitionNote} from '../components/site/studio-transition-note';
 import {GitHubIcon} from '../components/site/github-icon';
 import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
-import {GITHUB, GL_DOCS, pageMeta, transitionPath} from '../lib/site';
+import {GITHUB, GL_DOCS, breadcrumbs, pageMeta, sourceSchema, transitionPath} from '../lib/site';
 import type {Route} from './+types/transition';
 import {media} from '../lib/media';
 import {ReferenceSection} from '../components/site/reference-section';
@@ -25,13 +25,29 @@ export const loader = ({params}: Route.LoaderArgs) => {
 export const meta = ({params}: MetaArgs) => {
 	const entry = entryFor(params.slug);
 	if (!entry) return [{title: 'Transition not found | Banger Elements'}];
+	const title = `${entry.title} transition for Remotion`;
+	const path = transitionPath(entry.slug);
+	const image = media(`share/${entry.slug}.jpg`);
 	return pageMeta({
-		title: `${entry.title} transition for Remotion`,
+		title,
 		description: entry.description,
-		path: transitionPath(entry.slug),
-		image: media(`share/${entry.slug}.jpg`),
+		path,
+		image,
 		imageAlt: `${entry.title}: ${entry.tagline}`,
-		markdown: `${transitionPath(entry.slug)}.md`,
+		markdown: `${path}.md`,
+		schema: [
+			breadcrumbs([
+				[transitionsSection.title, '/transitions'],
+				[entry.title, path],
+			]),
+			sourceSchema({
+				name: title,
+				description: entry.description,
+				path,
+				image,
+				source: `packages/elements/src/elements/${entry.slug}/${entry.slug}.tsx`,
+			}),
+		],
 	});
 };
 

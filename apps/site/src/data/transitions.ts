@@ -2,6 +2,7 @@ const skyShiftRemotion = '4.0.547';
 
 export const transitionsSection = {
 	title: 'Transitions',
+	heading: 'Transitions for Remotion',
 	description:
 		'Presentations for TransitionSeries that move from one scene to the next and can react to your track.',
 	studio: "Studio can't add transitions. Open this page in your browser to download one.",

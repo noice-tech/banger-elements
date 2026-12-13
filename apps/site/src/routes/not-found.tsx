@@ -15,6 +15,7 @@ export const meta = () =>
 		title: 'Page not found',
 		description: 'This page does not exist. Browse the Banger Elements collection instead.',
 		path: '/404',
+		noindex: true,
 	});
 
 export default function NotFound() {
