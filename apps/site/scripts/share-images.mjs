@@ -73,13 +73,7 @@ const inCategory = (category) => {
 await collage(inCategory('visualizers').slice(0, 8), 4, 'visualizers');
 await collage(inCategory('shaders').slice(0, 12), 4, 'shaders');
 await collage(inCategory('effects'), 3, 'effects');
-await collage(
-	[
-		...inCategory('visualizers').slice(0, 4),
-		...inCategory('shaders').slice(0, 6),
-		...inCategory('effects').slice(0, 2),
-	],
-	4,
-	'site',
-);
+const brandBanner = path.join(workspace, 'static/brand/banger-elements-banner.png');
+const defaultShareImage = 'site';
+await jpeg(sharp(brandBanner).resize(WIDTH, HEIGHT), defaultShareImage);
 console.log('Updated Open Graph images in media/share from the smoke renders.');

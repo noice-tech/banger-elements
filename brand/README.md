@@ -40,4 +40,16 @@ bun logo.mjs "$PWD/../logo"
 
 After regenerating, copy `logo/lockup-site.svg` over `apps/site/src/assets/brand/banger-elements.svg`. The favicon at `apps/site/static/brand/banger-icon.png` is `logo/icon-small.svg` rendered at 256 px.
 
+## Banner
+
+`banner/banner.svg` is the 2400 × 1260 banner (the 1200 × 630 card ratio): the stacked dark lockup over a spectrum of thin bars standing on a curved horizon. `banner/banner.png` is the same file rendered, and is identical to `apps/site/static/brand/banger-elements-banner.png`.
+
+`generate/banner.mjs` writes the SVG from `logo/lockup-stacked-dark.svg`, so regenerate the logo first if it changed. The PNG is rendered with the workspace's `sharp`, from the repository root:
+
+```sh
+bun brand/generate/banner.mjs "$PWD/brand/banner"
+bun -e 'import sharp from "sharp"; await sharp("brand/banner/banner.svg").png({compressionLevel: 9}).toFile("brand/banner/banner.png")'
+cp brand/banner/banner.png apps/site/static/brand/banger-elements-banner.png
+```
+
 No trademark search has been done on this mark.
