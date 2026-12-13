@@ -134,7 +134,8 @@
 			],
 			"rules": {
 				"@remotion/warn-native-media-tag": "off",
-				"@remotion/no-string-assets": "off"
+				"@remotion/no-string-assets": "off",
+				"@remotion/non-pure-animation": "off"
 			}
 		}
 	]

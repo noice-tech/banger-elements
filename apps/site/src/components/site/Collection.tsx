@@ -7,6 +7,9 @@ import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {elementCategories, elements} from '../../data/elements';
 import StudioFallback, {type StudioFailure} from './StudioFallback';
 import {ElementTile} from './ElementTile';
+import {button, buttonSize} from '../ui';
+
+export const collectionGrid = 'grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1';
 
 type CategoryId = (typeof elementCategories)[number]['id'];
 
@@ -110,9 +113,9 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 	};
 
 	return (
-		<div className="collection">
-			<div className="collection-toolbar">
-				<label className="collection-search">
+		<div>
+			<div className="mb-7">
+				<label className="flex items-center gap-[0.55rem] w-[min(100%,18rem)] min-h-[38px] px-[0.9rem] border border-line-strong rounded-full bg-surface text-fg-3 transition-[border-color] duration-150 focus-within:border-accent-hi max-sm:w-full">
 					<svg
 						width="15"
 						height="15"
@@ -131,15 +134,16 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 						type="search"
 						placeholder="Search elements..."
 						autoComplete="off"
+						className="w-full min-w-0 border-0 outline-none bg-transparent text-fg text-[0.875rem] placeholder:text-fg-3 [&::-webkit-search-cancel-button]:invert-60 max-sm:text-[16px]"
 						value={query}
 						onChange={(event) => updateQuery(event.target.value)}
 					/>
 				</label>
 			</div>
-			<p className="collection-status sr-only" role="status" aria-live="polite">
+			<p className="sr-only" role="status" aria-live="polite">
 				{needle ? `${count} matching ${count === 1 ? 'element' : 'elements'}.` : ''}
 			</p>
-			{categories.map((entryCategory) => {
+			{categories.map((entryCategory, index) => {
 				const featured: readonly string[] = entryCategory.featured;
 				const rank = (slug: string) =>
 					featured.includes(slug) ? featured.indexOf(slug) : featured.length;
@@ -149,15 +153,20 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 				return (
 					<section
 						key={entryCategory.id}
-						className="collection-category"
+						className={index > 0 ? 'mt-[clamp(3.5rem,7vw,5rem)]' : undefined}
 						data-section={entryCategory.id}
 						aria-labelledby={entryCategory.id}
 						hidden={!ordered.some(matches)}
 					>
-						<h2 id={entryCategory.id} className={all ? 'category-heading' : 'sr-only'}>
+						<h2
+							id={entryCategory.id}
+							className={
+								all ? 'pb-4 border-b border-line text-[1.3rem] tracking-[-0.025em]' : 'sr-only'
+							}
+						>
 							{entryCategory.title}
 						</h2>
-						<div className="collection-grid">
+						<div className={collectionGrid}>
 							{ordered.map((entry) => (
 								<ElementTile
 									key={entry.slug}
@@ -179,11 +188,14 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 					</section>
 				);
 			})}
-			<div className="collection-empty" hidden={count > 0}>
-				<p className="collection-empty-title">Nothing matches that.</p>
+			<div
+				className="grid justify-items-center gap-2 py-16 px-4 border border-dashed border-line-strong rounded-lg text-fg-2 text-center"
+				hidden={count > 0}
+			>
+				<p className="text-fg text-[1.25rem] font-semibold">Nothing matches that.</p>
 				<p>Try another word, or browse a different category.</p>
 				<button
-					className="button"
+					className={`${button} ${buttonSize.md} mt-3`}
 					type="button"
 					onClick={() => {
 						updateQuery('');
@@ -193,7 +205,12 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 					Clear filter
 				</button>
 			</div>
-			<p className="studio-toast" role="status" aria-live="polite" hidden={!toast}>
+			<p
+				className="fixed z-50 bottom-5 left-1/2 max-w-[min(36rem,calc(100vw-2rem))] m-0 py-3 px-4 -translate-x-1/2 border border-line-strong rounded-md bg-surface-2 text-fg text-[0.875rem] shadow-[0_10px_30px_rgb(0_0_0/0.4)]"
+				role="status"
+				aria-live="polite"
+				hidden={!toast}
+			>
 				{toast}
 			</p>
 			{fallback ? (

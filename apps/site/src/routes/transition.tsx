@@ -6,9 +6,12 @@ import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
 import {GitHubIcon} from '../components/site/GitHubIcon';
 import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
-import {GITHUB, pageMeta, transitionPath, type PageHandle} from '../lib/site';
+import {GITHUB, pageMeta, transitionPath} from '../lib/site';
 import type {Route} from './+types/transition';
 import {media} from '../lib/media';
+import {ReferenceSection} from '../components/site/ReferenceSection';
+import {stage, stagePlaceholder} from '../components/preview/styles';
+import {prose, wrapDocs, wrapWide} from '../components/ui';
 
 const TransitionPreview = lazy(() => import('../components/transitions/TransitionPreview'));
 
@@ -18,8 +21,6 @@ export const loader = ({params}: Route.LoaderArgs) => {
 	if (!entryFor(params.slug)) throw data('Transition not found', {status: 404});
 	return null;
 };
-
-export const handle: PageHandle = {pageClass: 'page-element'};
 
 export const meta = ({params}: MetaArgs) => {
 	const entry = entryFor(params.slug);
@@ -51,23 +52,28 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 	const controlsId = `${entry.slug}-preview-controls`;
 	const markdown = `${transitionPath(entry.slug)}.md`;
 	const fallback = (
-		<div className="preview-block">
-			<div className="preview-stage">
-				<div className="preview-placeholder" role="status" aria-label="Loading preview"></div>
-			</div>
+		<div className={stage} data-preview>
+			<div className={stagePlaceholder} role="status" aria-label="Loading preview"></div>
 		</div>
 	);
 
 	return (
 		<>
-			<div className="wrap wrap-wide">
-				<header className="element-head">
-					<h1 id="_top">{entry.title}</h1>
-					<p className="element-tagline">{entry.tagline}</p>
+			<div className={wrapWide}>
+				<header className="pt-[clamp(2rem,4vw,3rem)] pb-7">
+					<h1
+						id="_top"
+						className="text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[0.98] tracking-[-0.05em]"
+					>
+						{entry.title}
+					</h1>
+					<p className="mt-[0.7rem] text-tone text-[clamp(1.05rem,1.6vw,1.3rem)] tracking-[-0.01em]">
+						{entry.tagline}
+					</p>
 					<StudioTransitionNote path={transitionPath(entry.slug)} />
 				</header>
-				<div className="element-workbench">
-					<div className="element-preview">
+				<div className="grid grid-cols-[minmax(0,1fr)_21.5rem] items-start gap-5 max-lg:grid-cols-[minmax(0,1fr)_19rem] max-md:grid-cols-1">
+					<div className="sticky top-[calc(var(--spacing-header)+1rem)] min-w-0 max-md:static">
 						<ClientOnly fallback={fallback}>
 							{() => (
 								<Suspense fallback={fallback}>
@@ -75,8 +81,11 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 								</Suspense>
 							)}
 						</ClientOnly>
-						<section className="preview-install" aria-label={`${entry.title} installation`}>
-							<div className="source-links">
+						<section
+							className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 pt-5 max-sm:grid-cols-1"
+							aria-label={`${entry.title} installation`}
+						>
+							<div className="flex flex-wrap items-center justify-end gap-x-5 max-sm:justify-start [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[0.45rem] [&_a]:min-h-[42px] [&_a]:text-fg-2 [&_a]:text-[0.875rem] [&_a]:no-underline [&_a:hover]:text-fg">
 								<a href={`/transitions/${entry.slug}.tsx`} download={`${entry.slug}.tsx`}>
 									Download TSX <span aria-hidden="true">↓</span>
 								</a>
@@ -85,21 +94,24 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 								</a>
 								<a href={markdown}>Guide for agents</a>
 							</div>
-							<p className="install-note">
+							<p className="col-span-full mt-2 text-fg-3 text-[0.8rem] leading-[1.6]">
 								{entry.title} is a transition, not an Element, so Studio can't install it. Download
 								the file and use it in code.
 							</p>
 						</section>
 					</div>
-					<aside className="element-config" aria-label={`${entry.title} preview settings`}>
-						<div id={controlsId} className="controls-slot"></div>
+					<aside
+						className="sticky top-[calc(var(--spacing-header)+1rem)] max-h-[calc(100vh-var(--spacing-header)-2rem)] overflow-auto rounded-lg bg-surface shadow-[0_0_0_1px_var(--color-line)] [scrollbar-width:thin] [scrollbar-color:var(--color-surface-3)_transparent] max-md:static max-md:max-h-none"
+						aria-label={`${entry.title} preview settings`}
+					>
+						<div id={controlsId} className="empty:hidden"></div>
 					</aside>
 				</div>
 			</div>
 
-			<div className="wrap element-docs">
-				<p className="element-description">{entry.description}</p>
-				<div className="prose">
+			<div className={`${wrapDocs} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
+				<p>{entry.description}</p>
+				<div className={prose}>
 					<h2 id="how-to-use">How to use</h2>
 					<p>
 						Use Remotion {entry.minRemotionVersion} or newer. Download the file into{' '}
@@ -156,10 +168,7 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 						for map services that return frames like this and their licences.
 					</p>
 
-					<details className="reference-section" open>
-						<summary>
-							<h2 id="controls">Key controls</h2>
-						</summary>
+					<ReferenceSection id="controls" title="Key controls">
 						<ul>
 							{entry.controls.map((control) => (
 								<li key={control}>{control}</li>
@@ -170,12 +179,9 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 							{entry.title} reads the track but does not play it, and every reaction fades out
 							before the first and last frame. The camera path never depends on audio.
 						</p>
-					</details>
-					<details className="reference-section" open>
-						<summary>
-							<h2 id="limitations">Before you render</h2>
-						</summary>
-						<aside className="limitation">{entry.limitation}</aside>
+					</ReferenceSection>
+					<ReferenceSection id="limitations" title="Before you render">
+						<aside>{entry.limitation}</aside>
 						<p>
 							If the transition renders blank or reports a WebGL error, add <code>--gl=angle</code>{' '}
 							to your <code>remotion render</code> command. See{' '}
@@ -183,7 +189,7 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 							renders time out, raise <code>--timeout</code> or lower <code>detail</code> and{' '}
 							<code>motionBlur</code>.
 						</p>
-					</details>
+					</ReferenceSection>
 					<p>
 						<Link to="/transitions">All {transitionsSection.title.toLowerCase()}</Link>
 					</p>

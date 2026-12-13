@@ -11,6 +11,23 @@ import {numberControl, responsePresets, type Control} from './controls';
 import {ControlField} from './ControlField';
 import type {PreviewProps, PreviewValue} from './types';
 import type {usePreviewAudio, usePreviewImage} from './use-preview-assets';
+import {controlNote} from '../ui';
+import {
+	advanced,
+	advancedSummary,
+	fields,
+	fileInput,
+	input,
+	label as labelClass,
+	labelHead,
+	output,
+	panel as panelClass,
+	panelHeading,
+	panelTitle,
+	smallButton,
+	tab as tabClass,
+	tabs,
+} from './styles';
 
 type PreviewControlsProps = {
 	slug: PreviewKind;
@@ -42,12 +59,13 @@ function ImageControls({
 }) {
 	const {imageFile, setImageFile, localImage, imageError} = image;
 	return (
-		<div className="image-controls image-control">
-			{disabledNote ? <p className="control-note">{disabledNote}</p> : null}
-			<label className="file-control">
-				<span>{label}</span>
+		<div className="col-span-full grid gap-[0.95rem] mt-4">
+			{disabledNote ? <p className={`${controlNote} wrap-anywhere`}>{disabledNote}</p> : null}
+			<label className={labelClass}>
+				<span className={labelHead}>{label}</span>
 				<input
 					type="file"
+					className={fileInput}
 					accept="image/*"
 					disabled={disabledNote !== null}
 					onChange={(event) => {
@@ -60,17 +78,21 @@ function ImageControls({
 			</label>
 			{imageFile ? (
 				<>
-					<p className="control-note" role="status">
+					<p className={`${controlNote} wrap-anywhere`} role="status">
 						{imageFile.name}
 						{!localImage && !imageError ? ' — loading…' : ''}
 					</p>
-					<button type="button" onClick={() => setImageFile(null)}>
+					<button
+						type="button"
+						className={`${smallButton} w-max`}
+						onClick={() => setImageFile(null)}
+					>
 						Remove {label.toLowerCase()}
 					</button>
 				</>
 			) : null}
 			{imageError ? (
-				<p className="control-note" role="alert">
+				<p className={`${controlNote} wrap-anywhere`} role="alert">
 					{imageError}
 				</p>
 			) : null}
@@ -153,18 +175,19 @@ export function PreviewControls({
 	);
 
 	return (
-		<section className="preview-controls" aria-label={`${slug} preview controls`}>
-			<div className="controls-heading">
-				<strong>Preview settings</strong>
-				<button type="button" onClick={reset}>
+		<section className={panelClass} aria-label={`${slug} preview controls`}>
+			<div className={panelHeading}>
+				<strong className={panelTitle}>Preview settings</strong>
+				<button type="button" className={smallButton} onClick={reset}>
 					Reset
 				</button>
 			</div>
-			<div className="inspector-tabs" role="tablist" aria-label="Preview settings">
+			<div className={tabs} role="tablist" aria-label="Preview settings">
 				{(['look', 'audio'] as const).map((tab, index, tabs) => (
 					<button
 						key={tab}
 						type="button"
+						className={tabClass}
 						role="tab"
 						id={`${slug}-tab-${tab}`}
 						aria-selected={panel === tab}
@@ -191,15 +214,16 @@ export function PreviewControls({
 				tabIndex={0}
 			>
 				{isWrapper ? (
-					<p className="control-note">
+					<p className={controlNote}>
 						Audio drives the demo children only. The wrapper has no audio controls or analysis.
 					</p>
 				) : null}
-				<div className="audio-controls">
-					<label className="file-control">
-						<span>Try your own track</span>
+				<div className={fields}>
+					<label className={labelClass}>
+						<span className={labelHead}>Try your own track</span>
 						<input
 							type="file"
+							className={fileInput}
 							accept="audio/*"
 							onChange={(event) => {
 								const file = event.currentTarget.files?.[0];
@@ -212,11 +236,12 @@ export function PreviewControls({
 					</label>
 					{localAudio ? (
 						<>
-							<p className="control-note" role="status">
+							<p className={controlNote} role="status">
 								{localAudio.name}
 							</p>
 							<button
 								type="button"
+								className={`${smallButton} w-max`}
 								onClick={() => {
 									clearAudio();
 									update('audioOffsetInSeconds', DEMO_DROP_SECONDS);
@@ -226,13 +251,16 @@ export function PreviewControls({
 							</button>
 						</>
 					) : null}
-					<label>
-						<span>
+					<label className={labelClass}>
+						<span className={labelHead}>
 							Audio time offset{' '}
-							<output>{Number(customProps.audioOffsetInSeconds ?? 0).toFixed(1)}s</output>
+							<output className={output}>
+								{Number(customProps.audioOffsetInSeconds ?? 0).toFixed(1)}s
+							</output>
 						</span>
 						<input
 							type="range"
+							className="disabled:opacity-55"
 							aria-label="Audio time offset"
 							min="0"
 							max="60"
@@ -251,9 +279,10 @@ export function PreviewControls({
 				tabIndex={0}
 			>
 				{presets.length > 0 ? (
-					<label className="preset-picker">
-						<span>{label}</span>
+					<label className={`${labelClass} mb-5`}>
+						<span className={labelHead}>{label}</span>
 						<select
+							className={input}
 							aria-label={ariaLabel}
 							value={activePreset}
 							onChange={(event) => {
@@ -272,7 +301,7 @@ export function PreviewControls({
 						</select>
 					</label>
 				) : null}
-				<div className="visual-controls">
+				<div className={fields}>
 					{example.controls
 						.filter(
 							(control) =>
@@ -311,7 +340,7 @@ export function PreviewControls({
 						))}
 				</div>
 				{selected === 'halo' && customProps.colorMode !== 'gradient' ? (
-					<p className="control-note">
+					<p className={controlNote}>
 						Switch to Gradient to use start/end colors. Leading edge works in both color modes.
 					</p>
 				) : null}
@@ -337,9 +366,9 @@ export function PreviewControls({
 							))}
 					</ImageControls>
 				) : null}
-				<details className="advanced-controls">
-					<summary>Advanced</summary>
-					<div className="visual-controls">
+				<details className={advanced}>
+					<summary className={advancedSummary}>Advanced</summary>
+					<div className={fields}>
 						<ControlField
 							control={numberControl('width', 'Element width', 16, 3840, 1)}
 							value={customProps.width}

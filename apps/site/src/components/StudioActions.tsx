@@ -12,6 +12,26 @@ import {
 	type StudioElementPayload,
 } from '@remotion/studio-protocol';
 import {media} from '../lib/media';
+import {actions, button, buttonPrimary, buttonSize} from './ui';
+
+const dragHandle =
+	'relative hidden any-pointer-fine:flex items-center justify-center w-[42px] border-l border-l-[color-mix(in_srgb,var(--color-canvas)_25%,var(--color-fg))] rounded-r-full bg-fg text-canvas cursor-grab select-none transition-[background-color] duration-160 hover:bg-[color-mix(in_srgb,var(--color-fg)_86%,var(--color-canvas))] active:cursor-grabbing data-disabled:opacity-45 data-disabled:cursor-wait after:absolute after:right-0 after:bottom-[calc(100%+6px)] after:z-1 after:py-[0.4rem] after:px-[0.55rem] after:rounded-sm after:bg-surface-3 after:text-fg after:content-[attr(data-tooltip)] after:text-[0.75rem] after:whitespace-nowrap after:pointer-events-none after:invisible hover:after:visible hover:after:[transition:visibility_0s_500ms] active:after:invisible';
+const splitPrimary =
+	'any-pointer-fine:not-only:pr-[0.95rem] any-pointer-fine:not-only:border-r-0 any-pointer-fine:not-only:rounded-r-none any-pointer-fine:not-only:active:not-disabled:translate-y-0';
+const layouts = {
+	element: {
+		actions,
+		size: buttonSize.lg,
+		status: 'mt-[0.6rem] text-fg-2 text-[0.78rem] leading-[1.6] wrap-anywhere empty:hidden',
+	},
+	header: {
+		actions: 'flex items-center gap-2',
+		size: buttonSize.header,
+		status:
+			'absolute top-[calc(100%+0.6rem)] right-0 w-[min(22rem,calc(100vw-2rem))] py-[0.9rem] px-4 rounded-md bg-surface-2 shadow-raised text-fg text-[0.78rem] leading-[1.6] wrap-anywhere empty:hidden',
+	},
+};
+const layoutFor = (slug: string | undefined) => (slug ? layouts.element : layouts.header);
 
 export default function StudioActions({
 	slug,
@@ -118,14 +138,15 @@ export default function StudioActions({
 			setMessage(error instanceof Error ? error.message : String(error));
 		}
 	};
+	const {size, ...layout} = layoutFor(slug);
 	return (
-		<div className="studio-actions">
-			<div className="actions">
+		<div>
+			<div className={layout.actions}>
 				{slug ? (
 					<>
-						<div className="studio-split">
+						<div className="inline-flex items-stretch">
 							<button
-								className="primary"
+								className={`${buttonPrimary} ${size} ${splitPrimary}`}
 								disabled={!payload || busy}
 								draggable={showHandle && Boolean(payload)}
 								ref={trigger}
@@ -136,7 +157,7 @@ export default function StudioActions({
 							</button>
 							{showHandle ? (
 								<span
-									className="drag-handle"
+									className={dragHandle}
 									data-tooltip="Drag into Studio"
 									data-disabled={payload ? undefined : ''}
 									draggable={Boolean(payload)}
@@ -155,6 +176,7 @@ export default function StudioActions({
 						</div>
 						{remotionNew && !insideStudio ? (
 							<button
+								className={`${button} ${size}`}
 								disabled={!payload}
 								onClick={openRemotionNew}
 								aria-label="Try in remotion.new (opens in a new tab)"
@@ -175,12 +197,17 @@ export default function StudioActions({
 					</>
 				) : null}
 				{!slug && !insideStudio ? (
-					<button ref={trigger} disabled={busy} onClick={() => request(true)}>
+					<button
+						className={`${button} ${size}`}
+						ref={trigger}
+						disabled={busy}
+						onClick={() => request(true)}
+					>
 						Add to Remotion Studio
 					</button>
 				) : null}
 			</div>
-			<p role="status" aria-live="polite">
+			<p className={layout.status} role="status" aria-live="polite">
 				{error || message}
 			</p>
 			{fallbackOpen ? (

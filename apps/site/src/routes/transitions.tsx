@@ -1,11 +1,11 @@
-import {Link} from 'react-router';
 import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
+import {TileCard, tileItem} from '../components/site/ElementTile';
 import {useHoverPlay} from '../components/site/media';
+import {collectionGrid} from '../components/site/Collection';
+import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
-import {pageMeta, transitionPath, type PageHandle} from '../lib/site';
+import {pageMeta, transitionPath} from '../lib/site';
 import {media} from '../lib/media';
-
-export const handle: PageHandle = {pageClass: 'page-category'};
 
 export const meta = () =>
 	pageMeta({
@@ -19,41 +19,30 @@ export const meta = () =>
 const TransitionTile = ({entry}: {entry: TransitionEntry}) => {
 	const {video, hoverProps} = useHoverPlay();
 	return (
-		<div className="tile-item" {...hoverProps}>
-			<Link className="tile" to={transitionPath(entry.slug)}>
-				<video
-					ref={video}
-					muted
-					loop
-					playsInline
-					preload="none"
-					poster={media(`posters/${entry.slug}.webp`)}
-					aria-hidden="true"
-				>
-					<source src={media(`previews/${entry.slug}.webm`)} type="video/webm" />
-				</video>
-				<span className="tile-shade" aria-hidden="true"></span>
-				<span className="tile-copy">
-					<span className="tile-title">{entry.title}</span>
-					<span className="tile-tagline">{entry.tagline}</span>
-				</span>
-			</Link>
+		<div className={tileItem} {...hoverProps}>
+			<TileCard
+				slug={entry.slug}
+				to={transitionPath(entry.slug)}
+				title={entry.title}
+				tagline={entry.tagline}
+				video={video}
+			/>
 		</div>
 	);
 };
 
 export default function TransitionsPage() {
 	return (
-		<div className="wrap">
-			<header className="page-hero">
-				<h1>{transitionsSection.title}</h1>
+		<div className={`${wrap} ${pageBottom}`}>
+			<header className={pageHero}>
+				<h1 className={pageHeroTitle}>{transitionsSection.title}</h1>
 				<StudioTransitionNote path="/transitions" />
 			</header>
-			<section className="collection-category" aria-labelledby="transitions">
+			<section aria-labelledby="transitions">
 				<h2 id="transitions" className="sr-only">
 					{transitionsSection.title}
 				</h2>
-				<div className="collection-grid">
+				<div className={collectionGrid}>
 					{transitions.map((entry) => (
 						<TransitionTile key={entry.slug} entry={entry} />
 					))}

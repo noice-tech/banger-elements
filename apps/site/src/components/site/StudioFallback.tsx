@@ -9,6 +9,14 @@ import {useEffect, useId, useRef, useState, type ReactNode, type RefObject} from
 import {createPortal} from 'react-dom';
 import {setElementDragImage} from '../drag-image';
 import {media} from '../../lib/media';
+import {actions, button, buttonPrimary, buttonSize} from '../ui';
+
+const section = 'mt-5 pt-[1.1rem] border-t border-line';
+const heading = 'm-0 text-fg text-[0.875rem] font-semibold';
+const pre =
+	'mt-[0.6rem] mb-0 py-[0.6rem] px-3 overflow-x-auto border border-line rounded-sm bg-surface whitespace-pre-wrap wrap-anywhere';
+const actionRow = `${actions} mt-[0.9rem]`;
+const secondary = `${button} ${buttonSize.md}`;
 
 export type StudioFailure = {
 	code: InstallInStudioErrorCode | AddElementLibraryToStudioErrorCode | null;
@@ -157,7 +165,7 @@ export default function StudioFallback({
 	return createPortal(
 		<dialog
 			ref={dialog}
-			className="studio-fallback"
+			className="w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] m-auto p-0 overflow-y-auto border border-line-strong rounded-md bg-raised text-fg shadow-raised backdrop:bg-black/55"
 			aria-labelledby={titleId}
 			onCancel={(event) => {
 				event.preventDefault();
@@ -167,10 +175,16 @@ export default function StudioFallback({
 				if (event.target === event.currentTarget) onClose();
 			}}
 		>
-			<div className="studio-fallback-body">
-				<header>
-					<h2 id={titleId}>{library ? 'Add Banger Elements to Studio' : 'Use this Element'}</h2>
-					<button type="button" className="studio-fallback-close" onClick={onClose}>
+			<div className="px-6 pt-[1.4rem] pb-6 text-fg-2 text-[0.875rem] leading-[1.6] [&_a]:underline-offset-[3px] [&_code]:font-mono [&_code]:text-[0.8em] [&_code]:text-fg [&_strong]:text-fg [&_strong]:font-medium">
+				<header className="flex items-start justify-between gap-4">
+					<h2 id={titleId} className="m-0 text-fg text-[1.15rem] font-semibold tracking-[-0.01em]">
+						{library ? 'Add Banger Elements to Studio' : 'Use this Element'}
+					</h2>
+					<button
+						type="button"
+						className="grid place-items-center size-[30px] flex-none border-0 rounded-sm bg-transparent text-fg-2 cursor-pointer hover:bg-surface-2 hover:text-fg"
+						onClick={onClose}
+					>
 						<span className="sr-only">Close</span>
 						<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
 							<path
@@ -185,10 +199,10 @@ export default function StudioFallback({
 				<div aria-live="polite">
 					{pending ? <p>Looking for Remotion Studio…</p> : reason(failure, library)}
 				</div>
-				<div className="actions">
+				<div className={actionRow}>
 					<button
 						type="button"
-						className="primary"
+						className={`${buttonPrimary} ${buttonSize.md}`}
 						disabled={pending}
 						aria-busy={pending || undefined}
 						onClick={onRetry}
@@ -198,36 +212,46 @@ export default function StudioFallback({
 				</div>
 
 				{payload ? (
-					<section className="studio-fallback-drag">
-						<h3>{failures > 1 ? 'Still not connecting?' : 'Or drag it in'}</h3>
+					<section className={`${section} hidden any-pointer-fine:block`}>
+						<h3 className={heading}>{failures > 1 ? 'Still not connecting?' : 'Or drag it in'}</h3>
 						<p>Drag this card onto the canvas of an open Studio tab.</p>
 						<button
 							type="button"
-							className="studio-fallback-card"
+							className="flex items-center gap-3 w-full mt-3 p-2 border border-dashed border-line-strong rounded-sm bg-surface text-fg text-[0.875rem] font-medium cursor-grab active:cursor-grabbing"
 							draggable
 							onDragStart={(event) => {
 								setStudioDragData({dataTransfer: event.dataTransfer, payload});
 								setElementDragImage(event.dataTransfer, poster.current);
 							}}
 						>
-							<img src={media(`posters/${slug}.webp`)} alt="" width="96" height="54" />
+							<img
+								className="w-24 aspect-video object-cover rounded-[6px]"
+								src={media(`posters/${slug}.webp`)}
+								alt=""
+								width="96"
+								height="54"
+							/>
 							<span>Drag into Studio</span>
 						</button>
 					</section>
 				) : null}
 
 				{slug ? (
-					<section>
-						<h3>Install from the terminal</h3>
+					<section className={section}>
+						<h3 className={heading}>Install from the terminal</h3>
 						<p>
 							Run this in your Remotion project. Replace <code>&lt;composition-id&gt;</code> with
 							the composition to add it to.
 						</p>
-						<pre>
+						<pre className={pre}>
 							<code>{command}</code>
 						</pre>
-						<div className="actions">
-							<button type="button" onClick={() => void copy(command, 'command')}>
+						<div className={actionRow}>
+							<button
+								type="button"
+								className={secondary}
+								onClick={() => void copy(command, 'command')}
+							>
 								Copy command
 							</button>
 						</div>
@@ -238,19 +262,24 @@ export default function StudioFallback({
 									project.{packages ? ' Then install the packages it imports:' : null}
 								</p>
 								{packages ? (
-									<pre>
+									<pre className={pre}>
 										<code>{packages}</code>
 									</pre>
 								) : null}
-								<div className="actions">
+								<div className={actionRow}>
 									<button
 										type="button"
+										className={secondary}
 										onClick={() => void copy(payload.element.sourceCode, 'source code')}
 									>
 										Copy source code
 									</button>
 									{packages ? (
-										<button type="button" onClick={() => void copy(packages, 'package command')}>
+										<button
+											type="button"
+											className={secondary}
+											onClick={() => void copy(packages, 'package command')}
+										>
 											Copy package command
 										</button>
 									) : null}
@@ -259,17 +288,21 @@ export default function StudioFallback({
 						) : null}
 					</section>
 				) : (
-					<section>
-						<h3>Add it by hand</h3>
+					<section className={section}>
+						<h3 className={heading}>Add it by hand</h3>
 						<p>
 							In Studio, open <strong>Settings</strong>, then <strong>Elements</strong>, choose{' '}
 							<strong>Add by URL</strong> and paste this URL:
 						</p>
-						<pre>
+						<pre className={pre}>
 							<code>{libraryUrl}</code>
 						</pre>
-						<div className="actions">
-							<button type="button" onClick={() => void copy(libraryUrl, 'URL')}>
+						<div className={actionRow}>
+							<button
+								type="button"
+								className={secondary}
+								onClick={() => void copy(libraryUrl, 'URL')}
+							>
 								Copy URL
 							</button>
 						</div>
@@ -283,10 +316,13 @@ export default function StudioFallback({
 					</section>
 				)}
 
-				<p className="studio-fallback-status" role="status">
+				<p className="empty:hidden" role="status">
 					{copied}
 				</p>
-				<nav aria-label="Remotion Studio guides">
+				<nav
+					className={`${section} flex flex-wrap gap-x-5 gap-y-[0.4rem] text-[0.8rem]`}
+					aria-label="Remotion Studio guides"
+				>
 					<Docs path="/studio/browse-elements">Browse and add Elements in Studio</Docs>
 					<Docs path="/studio">About Remotion Studio</Docs>
 				</nav>
