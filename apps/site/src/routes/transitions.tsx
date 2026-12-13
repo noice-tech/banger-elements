@@ -2,7 +2,7 @@ import {StudioTransitionNote} from '../components/site/studio-transition-note';
 import {TileCard, tileItem} from '../components/site/element-tile';
 import {useHoverPlay} from '../components/site/media';
 import {collectionGrid} from '../components/site/collection';
-import {lede, pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
+import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
 import {breadcrumbs, pageMeta, transitionPath} from '../lib/site';
 import {media} from '../lib/media';
@@ -36,8 +36,7 @@ export default function TransitionsPage() {
 	return (
 		<div className={`${wrap} ${pageBottom}`}>
 			<header className={pageHero}>
-				<h1 className={pageHeroTitle}>{transitionsSection.heading}</h1>
-				<p className={`${lede} mt-[0.6rem] studio:hidden`}>{transitionsSection.description}</p>
+				<h1 className={pageHeroTitle}>{transitionsSection.title}</h1>
 				<StudioTransitionNote path="/transitions" />
 			</header>
 			<section aria-labelledby="transitions">
