@@ -46,13 +46,7 @@ export default function TransitionsPage() {
 	return (
 		<div className="wrap">
 			<header className="page-hero">
-				<h1>
-					{transitionsSection.title} <span className="tone">for Remotion.</span>
-				</h1>
-				<p className="lede">
-					{transitionsSection.description} Transitions aren't Elements, so Studio can't add them.
-					Open one to play it and change its settings, then download the file into your project.
-				</p>
+				<h1>{transitionsSection.title}</h1>
 				<StudioTransitionNote path="/transitions" />
 			</header>
 			<section className="collection-category" aria-labelledby="transitions">
