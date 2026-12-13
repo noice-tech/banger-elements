@@ -34,6 +34,7 @@ type MoonOptions = {
 	readonly responsive?: number;
 	readonly hideMoon?: boolean;
 	readonly hideAudio?: boolean;
+	readonly cloudsReact?: number;
 	readonly stars?: number;
 	readonly pattern?: number;
 	readonly speed?: number;
@@ -120,6 +121,15 @@ const moonSchema = {
 		max: 4,
 		step: 0.1,
 		description: 'Audio reactivity',
+		hiddenFromList: false,
+	},
+	cloudsReact: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.05,
+		description: 'Cloud reactivity',
 		hiddenFromList: false,
 	},
 	hideMoon: {type: 'boolean', default: false, description: 'Hide moon'},
@@ -573,6 +583,7 @@ uniform float iSpeed;
 
 uniform bool iHideMoon;
 uniform bool iHideAudio;
+uniform float iCloudsReact;
 
 uniform vec3 iStartColor;
 uniform vec3 iMoonColor;
@@ -738,8 +749,8 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
 
   vec2 stp = vec2(iVolume, 0.33);
   float billow = sin(2.6 * p.x + 6.28 * h + 0.23 * iGlobalTime);
-  float lift = (0.12 * iSub + 0.21 * swell.x - 0.07 * ebb) * (0.64 + 0.36 * billow);
-  vec2 cloud = vec2(p.x + 0.084 * iMidFreq * billow, pp.z) * stp;
+  float lift = iCloudsReact * (0.12 * iSub + 0.21 * swell.x - 0.07 * ebb) * (0.64 + 0.36 * billow);
+  vec2 cloud = vec2(p.x + iCloudsReact * 0.084 * iMidFreq * billow, pp.z) * stp;
   float he = hiheight(cloud) + lift;
   float lohe = loheight(cloud) + 0.58 * lift;
 
@@ -756,8 +767,8 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
   vec3 col = vec3(0.0);
   col += acol;
   float silver = exp(-8.0 * abs(d)) * (0.21 * iShimmer + 0.26 * swell.y);
-  col += gcol * (0.5 + 0.42 * swell.x + 0.15 * iWarmth);
-  col += mix(iStartColor, vec3(0.72, 0.78, 1.0), 0.42) * (silver + 0.19 * ebb * exp(-2.2 * abs(lod)));
+  col += gcol * (0.5 + iCloudsReact * (0.42 * swell.x + 0.15 * iWarmth));
+  col += iCloudsReact * mix(iStartColor, vec3(0.72, 0.78, 1.0), 0.42) * (silver + 0.19 * ebb * exp(-2.2 * abs(lod)));
 
   return vec4(col, t);
 }
@@ -1030,6 +1041,7 @@ type MoonFrame = Pick<
 	| 'responsive'
 	| 'hideMoon'
 	| 'hideAudio'
+	| 'cloudsReact'
 	| 'stars'
 	| 'pattern'
 	| 'speed'
@@ -1057,6 +1069,7 @@ type MoonState = {
 		| 'iIntensity'
 		| 'iHideMoon'
 		| 'iHideAudio'
+		| 'iCloudsReact'
 		| 'iStars'
 		| 'iPattern'
 		| 'iSpeed'
@@ -1134,6 +1147,7 @@ function setupMoon(canvas: HTMLCanvasElement): MoonState {
 				iIntensity: gl.getUniformLocation(program, 'iIntensity'),
 				iHideMoon: gl.getUniformLocation(program, 'iHideMoon'),
 				iHideAudio: gl.getUniformLocation(program, 'iHideAudio'),
+				iCloudsReact: gl.getUniformLocation(program, 'iCloudsReact'),
 				iStars: gl.getUniformLocation(program, 'iStars'),
 				iPattern: gl.getUniformLocation(program, 'iPattern'),
 				iSpeed: gl.getUniformLocation(program, 'iSpeed'),
@@ -1166,6 +1180,10 @@ function drawMoon(state: MoonState, frame: MoonFrame) {
 	gl.uniform1f(uniforms.iIntensity, bounded(frame.responsive, 0, 4, 1.3));
 	gl.uniform1i(uniforms.iHideMoon, Number(frame.hideMoon));
 	gl.uniform1i(uniforms.iHideAudio, Number(frame.hideAudio));
+	gl.uniform1f(
+		uniforms.iCloudsReact,
+		bounded(frame.cloudsReact, 0, 1, moonSchema.cloudsReact.default),
+	);
 	gl.uniform1f(uniforms.iStars, bounded(frame.stars, 1, 60, 6));
 	gl.uniform1f(uniforms.iPattern, bounded(frame.pattern, 0.1, 5, 0.25));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.1, 2, 0.25));
@@ -1328,6 +1346,7 @@ const MoonInner: React.FC<MoonProps> = ({
 	responsive = moonSchema.responsive.default,
 	hideMoon = moonSchema.hideMoon.default,
 	hideAudio = moonSchema.hideAudio.default,
+	cloudsReact = moonSchema.cloudsReact.default,
 	stars = moonSchema.stars.default,
 	pattern = moonSchema.pattern.default,
 	speed = moonSchema.speed.default,
@@ -1364,6 +1383,7 @@ const MoonInner: React.FC<MoonProps> = ({
 				responsive={responsive}
 				hideMoon={hideMoon}
 				hideAudio={hideAudio}
+				cloudsReact={cloudsReact}
 				stars={stars}
 				pattern={pattern}
 				speed={speed}
