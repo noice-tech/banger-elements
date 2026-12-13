@@ -28,7 +28,7 @@ export const SiteHeader = () => {
 				<SiteNav variant="bar" label="Main" />
 				<div className="flex items-center gap-2 ml-auto">
 					<a
-						className="grid place-items-center size-9 rounded-full transition-colors duration-150 hover:bg-white/6 studio:hidden"
+						className="grid place-items-center size-9 rounded-full text-fg-2 transition-colors duration-150 hover:text-fg hover:bg-white/6 studio:hidden"
 						href={GITHUB}
 						aria-label="Banger Elements on GitHub"
 					>

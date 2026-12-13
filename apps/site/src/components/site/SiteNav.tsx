@@ -6,7 +6,7 @@ import {GITHUB, elementPath} from '../../lib/site';
 const styles = {
 	bar: {
 		nav: 'flex items-center gap-[0.15rem] max-md:hidden',
-		link: 'text-[0.875rem] hover:bg-white/5',
+		link: 'text-[0.875rem] hover:text-fg hover:bg-white/5',
 		divider: 'self-center w-px h-4 mx-[0.35rem] bg-line-strong',
 	},
 	menu: {
@@ -23,7 +23,7 @@ export const SiteNav = ({variant, label}: {variant: keyof typeof styles; label: 
 		elements.find((entry) => current === elementPath(entry.slug))?.category;
 	const transitionsActive = current === '/transitions' || current.startsWith('/transitions/');
 	const style = styles[variant];
-	const link = `inline-flex items-center gap-[0.35rem] py-[0.45rem] px-3 rounded-full no-underline transition-colors duration-150 aria-[current=page]:bg-white/8 ${style.link}`;
+	const link = `inline-flex items-center gap-[0.35rem] py-[0.45rem] px-3 rounded-full text-fg-2 no-underline transition-colors duration-150 aria-[current=page]:text-fg aria-[current=page]:bg-white/8 ${style.link}`;
 	return (
 		<nav className={style.nav} aria-label={label}>
 			{elementCategories.map((category) => (
