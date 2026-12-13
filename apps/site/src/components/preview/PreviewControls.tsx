@@ -228,12 +228,12 @@ export function PreviewControls({
 					) : null}
 					<label>
 						<span>
-							Audio offset{' '}
+							Audio time offset{' '}
 							<output>{Number(customProps.audioOffsetInSeconds ?? 0).toFixed(1)}s</output>
 						</span>
 						<input
 							type="range"
-							aria-label="Audio offset"
+							aria-label="Audio time offset"
 							min="0"
 							max="60"
 							step="0.1"
