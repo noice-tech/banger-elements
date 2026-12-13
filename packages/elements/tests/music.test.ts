@@ -63,12 +63,34 @@ test('standalone shader sources include the same impulse history, without any lo
 			music: Analyzer;
 			fragmentShader: string;
 		};
-		assert.deepEqual([...local.analyze(input, 0, 1.05, controls)], expected, slug);
+		const signals = local.analyze(input, 0, 1.05, controls);
+		assert.equal(signals.length, expected.length + (slug === 'synthwave' ? 20 : 0), slug);
+		assert.deepEqual([...signals.subarray(0, expected.length)], expected, slug);
 		assert.match(fragmentShader, /uniform vec4 iMusic\[12\]/);
 	}
 });
 
 for (const rate of [44100, 48000]) {
+	test(`Synthwave maps distinct notes to independent ridges at ${rate} Hz`, () => {
+		const {music: synth} = loadHelpers('synthwave', ['music']) as {music: Analyzer};
+		for (const [hz, band] of [
+			[90, 1],
+			[680, 7],
+			[1250, 9],
+			[7300, 16],
+		]) {
+			const input = tone(hz, rate, 0.1);
+			const ridge = (time: number, settings = controls) =>
+				synth.analyze(input, 0, time, settings).slice(48);
+			const note = ridge(1.6);
+			assert.equal(note.indexOf(Math.max(...note)), band, `${hz} Hz`);
+			assert.ok(note[band] > 0.25);
+			assert.ok(ridge(1.6, {...controls, responsive: 0}).every((v) => v === 0));
+			assert.ok(ridge(2.8)[band] < 0.01);
+			assert.deepEqual(ridge(1.6), note);
+		}
+	});
+
 	test(`musical bands at ${rate} Hz: sustained notes are not repeated onsets`, () => {
 		for (const [hz, index] of [
 			[40, 3],

@@ -304,7 +304,16 @@ const music = (() => {
 	const size = 2048;
 	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
 	const anchor = [-9, -9, -14, -15, -20, -23, -29];
-	const silence = anchor.map(() => -120);
+	const ridgeEdges = [
+		32, 70, 115, 165, 230, 320, 440, 600, 810, 1080, 1450, 1900, 2500, 3200, 4100, 5200, 6600, 8300,
+		10400, 13000, 16000,
+	];
+	const ridgeBands = ridgeEdges.slice(1).map((hi, i) => {
+		const center = Math.sqrt(hi * ridgeEdges[i]);
+		return edges.findIndex((edge) => edge > center) - 1;
+	});
+	const ridgeOffset = 16 + impulseHistory + 2;
+	const silence = Array<number>(anchor.length + ridgeBands.length).fill(-120);
 	const window = Float32Array.from(
 		{length: size},
 		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
@@ -340,8 +349,10 @@ const music = (() => {
 			}
 		}
 		for (let b = 0; b < power.length; b++) {
-			const lo = (edges[b] * size) / sampleRate,
-				hi = (edges[b + 1] * size) / sampleRate;
+			const range = b < anchor.length ? edges : ridgeEdges;
+			const band = b < anchor.length ? b : b - anchor.length;
+			const lo = (range[band] * size) / sampleRate,
+				hi = (range[band + 1] * size) / sampleRate;
 			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
 				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
 				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
@@ -356,7 +367,7 @@ const music = (() => {
 		controls: Controls,
 		defaultResponse = 1,
 	) {
-		const values = new Float32Array(16 + impulseHistory + 2);
+		const values = new Float32Array(ridgeOffset + ridgeBands.length);
 		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
 			return values;
 		const {channelWaveforms: channels, sampleRate} = audio;
@@ -369,7 +380,7 @@ const music = (() => {
 			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
 			const hit = cache.get(center);
 			if (hit) return hit;
-			const power = anchor.map(() => 0);
+			const power = silence.map(() => 0);
 			const count = Math.min(channels.length, 2);
 			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
 			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
@@ -410,6 +421,7 @@ const music = (() => {
 			);
 		}
 		const envelope = anchor.map(() => 0);
+		const ridge = values.subarray(ridgeOffset);
 		const release = [18, 12, 14, 12, 7, 5, 5];
 		let kick = 0,
 			percussion = 0,
@@ -434,6 +446,12 @@ const music = (() => {
 					delta *
 					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
 			}
+			for (let i = 0; i < ridge.length; i++) {
+				const band = ridgeBands[i];
+				const current = level(db[anchor.length + i] + 4, band);
+				const delta = current - ridge[i];
+				ridge[i] += delta / (delta > 0 ? 1 + 3 * smooth : 2 + 9 * smooth);
+			}
 			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
 			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
 			change = Math.max(unit(flux / 3), change * 0.82);
@@ -454,6 +472,9 @@ const music = (() => {
 						unit((42 - age) / 8),
 				);
 			}
+		}
+		for (let i = 0; i < ridge.length; i++) {
+			ridge[i] *= strength * (ridgeBands[i] >= 4 ? detail : 1);
 		}
 		let recent = 0,
 			earlier = 0;
@@ -517,7 +538,7 @@ vec2 impulse(float seconds) {
   return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
 }
 `;
-	return {analyze, glsl};
+	return {analyze, glsl, ridgeOffset};
 })();
 
 function synthwaveGeometry() {
@@ -594,6 +615,7 @@ type SynthwaveState = {
 	readonly uniforms: Record<
 		| 'iGlobalTime'
 		| 'iMusic'
+		| 'iRidge'
 		| 'iStartColor'
 		| 'iEndColor'
 		| 'iSphereColor'
@@ -665,6 +687,7 @@ function setupSynthwave(canvas: HTMLCanvasElement): SynthwaveState {
 			uniforms: {
 				iGlobalTime: gl.getUniformLocation(program, 'iGlobalTime'),
 				iMusic: gl.getUniformLocation(program, 'iMusic[0]'),
+				iRidge: gl.getUniformLocation(program, 'iRidge[0]'),
 				iStartColor: gl.getUniformLocation(program, 'iStartColor'),
 				iEndColor: gl.getUniformLocation(program, 'iEndColor'),
 				iSphereColor: gl.getUniformLocation(program, 'iSphereColor'),
@@ -697,7 +720,8 @@ function drawSynthwave(
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.uniform1f(uniforms.iAspect, frame.width / frame.height);
 	gl.uniform1f(uniforms.iGlobalTime, frame.time);
-	gl.uniform4fv(uniforms.iMusic, frame.signals);
+	gl.uniform4fv(uniforms.iMusic, frame.signals.subarray(0, music.ridgeOffset));
+	gl.uniform1fv(uniforms.iRidge, frame.signals.subarray(music.ridgeOffset));
 	gl.uniform3fv(uniforms.iStartColor, linearColor(frame.startColor));
 	gl.uniform3fv(uniforms.iEndColor, linearColor(frame.endColor));
 	gl.uniform3fv(uniforms.iSphereColor, linearColor(frame.sphereColor));
@@ -781,6 +805,7 @@ ${music.glsl}
 
 uniform float iMountainsPattern;
 uniform float iMountainsDistance;
+uniform float iRidge[20];
 uniform float iMountainsHeight;
 uniform float iMountainsSmoothness;
 uniform float iGridVibration;
@@ -1233,12 +1258,14 @@ float hifbm(vec2 p) {
   return hf*sum;
 }
 
-float hiheight(vec2 p) {
-  float flank = smoothstep(2.0, 16.0, abs(p.x));
-  float ridge = vnoise(vec2(0.48 * p.x, 3.1));
-  float lift = mix(iLowFreq, iMidFreq, ridge) * 0.14;
-  float crest = impulse(0.43 * flank).x * (0.12 + 0.29 * ridge);
-  return hifbm(p) + iMountainsHeight * (0.2 + 0.8 * flank) * (lift + crest);
+vec2 ridgeVertex(float x) {
+  float span = abs(x) / (4.0 - mountainPos - iMountainsDistance);
+  float index = clamp((span - 0.19) * 31.0 + 0.22 * sign(x), 0.0, 19.0);
+  int band = int(index);
+  float level = mix(iRidge[band], iRidge[min(band + 1, 19)], fract(index));
+  float relief = hifbm(vec2(x, 1.0));
+  float lift = level * smoothstep(0.10, 0.20, span) * (0.39 * iMountainsHeight + 0.21 * relief);
+  return vec2(relief + lift, level);
 }
 
 float lofbm(vec2 p) {
@@ -1275,8 +1302,7 @@ vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
     vec3 pp = ro+rd*tpd;
     vec2 p = pp.xy;
     const float cw = 1.0-0.25;
-    float hz = 0.0*TIME+1.0;
-    float lo = loheight(vec2(p.x, hz));
+    float lo = loheight(vec2(p.x, 1.0));
     vec2 cp = p;
     float cn = mod1(cp.x, cw);
 
@@ -1284,34 +1310,31 @@ vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
     const float reps = 1.0;
 
     float d = 1E3;
-    float ridge = 0.0;
-    float y1 = hiheight(vec2((cn - 1.5) * cw, hz));
+    vec2 ridge = vec2(0.0);
+    vec2 right = ridgeVertex((cn - 1.5) * cw);
     for (float i = -reps; i <= reps; ++i) {
-        float y0 = y1;
-        y1 = hiheight(vec2((cn + 0.5 + i) * cw, hz));
-        if (i == 0.0) ridge = mix(y0, y1, cp.x / cw + 0.5);
+        vec2 left = right;
+        right = ridgeVertex((cn + 0.5 + i) * cw);
+        if (i == 0.0) ridge = mix(left, right, cp.x / cw + 0.5);
 
-        float dd = segment(cp, vec2(-cw*0.5 + cw * float(i), y0), vec2(cw*0.5 + cw * float(i), y1));
+        float dd = segment(cp, vec2(cw * (i - 0.5), left.x), vec2(cw * (i + 0.5), right.x));
 
         d = min(d, dd);
     }
 
     vec3 rcol = mix(iStartColor, iEndColor, clamp(rd.x, 0.0, 1.0));
 
-    float sd = 1.0001-((dot(sunDir, rd)));
-
     vec3 mcol = col;
     float aa = 0.06;
     vec3 hsv = rgb2hsv(iSphereColor);
 
-    if (p.y < ridge) {
+    if (p.y < ridge.x) {
         mcol *= 1.0 - smoothstep(0.0, 2.0 * aa, d);
         mcol += HSV2RGB(hsv)*smoothstep(0.0, 5.0, lo-p.y);
         col = mcol;
         maxt = tpd;
     }
-    vec2 crest = impulse(0.43 * smoothstep(2.0, 16.0, abs(p.x)));
-    col += rcol * (1.0 + 0.65 * crest.x + 0.8 * crest.y) / max(abs(d), 0.001);
+    col += rcol * (1.0 + 0.85 * ridge.y) / max(d, 0.001);
     col += HSV2RGB(hsv)/(abs(p.y)+0.05);
 
     return col;
