@@ -1,0 +1,10 @@
+{
+	"name": "brand-generate",
+	"private": true,
+	"type": "module",
+	"description": "Standalone generator for the logo files. Not part of the workspace.",
+	"dependencies": {
+		"@fontsource/geist": "5.3.1",
+		"opentype.js": "1.3.4"
+	}
+}

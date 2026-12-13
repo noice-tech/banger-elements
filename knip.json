@@ -1,5 +1,6 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"ignore": ["brand/**"],
 	"workspaces": {
 		"packages/elements": {
 			"entry": ["src/elements/*/*.tsx", "tests/*.test.ts"]
