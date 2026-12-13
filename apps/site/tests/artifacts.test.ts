@@ -192,6 +192,8 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 	const site = 'https://banger-elements.dev';
 	const llms = await readFile(path.join(dist, 'llms.txt'), 'utf8');
 	assert.equal(await readFile(path.join(dist, 'index.md'), 'utf8'), llms);
+	const tuning = ['impact', 'responseSmoothness', 'detail', 'dynamics'];
+	let tunedShaders = 0;
 	for (const {slug} of catalog) {
 		const html = await readFile(path.join(dist, elementPage(slug)), 'utf8');
 		assert.match(
@@ -203,7 +205,19 @@ test('coding agents get a Markdown index and a Markdown twin of every page', asy
 		assert.ok(markdown.includes(`npx remotion elements use ${site}/elements/${slug} `), slug);
 		assert.ok(markdown.includes('| Prop | Type | Default |'), slug);
 		assert.ok(llms.includes(`](${site}/elements/${slug}.md)`), `${slug}: listed in llms.txt`);
+		const row = (name: string) =>
+			markdown.split('\n').find((line) => line.startsWith(`| \`${name}\` |`));
+		if (row('impact')) {
+			tunedShaders++;
+			for (const name of tuning) assert.match(row(name)!, /Code only\./, `${slug}: ${name}`);
+			assert.doesNotMatch(row('responsive')!, /Code only/, slug);
+			assert.ok(markdown.includes('except the ones marked code only'), slug);
+		} else {
+			assert.ok(!markdown.includes('Code only'), slug);
+			assert.ok(markdown.includes('Studio shows these as controls when you select the Element.'));
+		}
 	}
+	assert.equal(tunedShaders, 19, 'audio tuning props are documented as code only on every shader');
 	for (const {slug, minRemotionVersion, packages} of transitions) {
 		const html = await readFile(path.join(dist, `transitions/${slug}.html`), 'utf8');
 		assert.match(

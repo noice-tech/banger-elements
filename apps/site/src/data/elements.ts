@@ -78,6 +78,7 @@ const details = {
 			'baseColor / mixColor — palette',
 			'pulsating / zoom / pattern — fractal structure',
 			'responsive / inputGainDb — audio response and visual gain; set responsive to zero to bypass',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -94,6 +95,7 @@ const details = {
 			'volume / depth / pattern — tunnel structure',
 			'speed / rotationSpeed — motion; changes alter phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -111,6 +113,7 @@ const details = {
 			'variant / bloating / intensity — lattice shape',
 			'bpm — camera tempo; changes alter phase',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -129,6 +132,7 @@ const details = {
 			'volume / sides / waves / stroke — landscape shape and outlines',
 			'textureSrc / textureScale / textureSize / textureRounded — optional flying image',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -162,7 +166,7 @@ const details = {
 			'zoom / stellarDensity / pattern — fractal structure; stellar density uses whole iterations',
 			'speed — animation speed; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
-			'impact / responseSmoothness / detail / dynamics — tune pulses, smoothing, star glints and section contrast',
+			'impact / responseSmoothness / detail / dynamics — pulses, smoothing, star glints and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
 		],
 		limitation:
@@ -179,7 +183,7 @@ const details = {
 			'hideSphere — hide the sphere inside the triangle, not the background',
 			'mountainsPattern / mountainsHeight / mountainsSmoothness / mountainsDistance — terrain shape',
 			'gridVibration — add ripples and percussion flashes to the grid, from 0 (off) to 1 (full)',
-			'impact / responseSmoothness / detail / dynamics — tune kicks, smoothing, treble accents and section contrast',
+			'impact / responseSmoothness / detail / dynamics — kicks, smoothing, treble accents and section contrast; Studio hides these, so set them in code',
 			'bpm — animation tempo; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
@@ -198,6 +202,7 @@ const details = {
 			'colorful / contrast / cubeScale — pattern, contrast and scale',
 			'responsive — audio response; zero turns it off',
 			'inputGainDb — visual audio gain, without changing playback volume',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
 		],
 		limitation:
@@ -232,6 +237,7 @@ const details = {
 			'scale / pattern / amount — mirrored structure and density',
 			'disableMovement / still / speed — animation behavior',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. Dense patterns can shimmer at small output sizes.',
@@ -247,6 +253,7 @@ const details = {
 			'amount / smoothness / volume — eye field geometry',
 			'speed / bpm — camera motion',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Procedural distance fields are GPU-intensive. Opaque within its bounds.',
@@ -263,6 +270,7 @@ const details = {
 			'scale / pattern / volume — flower shape and repetition',
 			'rotationSpeed / flowersSpeed — field and petal motion',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. Fine outlines may alias when scaled down.',
@@ -279,6 +287,7 @@ const details = {
 			'cloudsReact — cloud motion and lighting from audio, from 0 (drift only) to 1 (full response)',
 			'stars / pattern / speed / volume — sky density and motion',
 			'responsive / inputGainDb — spectrum response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. The spectrum uses a 308-bin audio texture updated per frame.',
@@ -294,6 +303,7 @@ const details = {
 			'lightsColor / groundColor / shineColor — windows and grid palette',
 			'textureSrc — optional noise image for the window pattern',
 			'stars / speed / responsive / inputGainDb — density, motion and audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. External texture URLs need CORS access; an internal deterministic noise texture is used when empty. Opaque within its bounds.',
@@ -308,6 +318,7 @@ const details = {
 			'backgroundColor / intensifyColor / starsColor — palette',
 			'enableStars / stars / pattern — star field and flicker',
 			'starsAudioReactivity / responsive / inputGainDb — audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'speed / timeOffsetInSeconds — star-field movement and phase',
 		],
 		limitation: 'Requires WebGL2. Opaque within its bounds. Stars are disabled by default.',
