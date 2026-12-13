@@ -1,13 +1,12 @@
 import {useLocation, type MetaArgs} from 'react-router';
 import {Collection} from '../components/site/Collection';
 import {elementCategories} from '../data/elements';
-import {pageMeta, type PageHandle} from '../lib/site';
+import {pageMeta} from '../lib/site';
 import {media} from '../lib/media';
+import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 
 const categoryAt = (pathname: string) =>
 	elementCategories.find(({id}) => pathname.replace(/\/$/, '') === `/${id}`)!;
-
-export const handle: PageHandle = {pageClass: 'page-category'};
 
 export const meta = ({location}: MetaArgs) => {
 	const category = categoryAt(location.pathname);
@@ -24,9 +23,9 @@ export const meta = ({location}: MetaArgs) => {
 export default function CategoryPage() {
 	const category = categoryAt(useLocation().pathname);
 	return (
-		<div className="wrap">
-			<header className="page-hero">
-				<h1>{category.title}</h1>
+		<div className={`${wrap} ${pageBottom}`}>
+			<header className={pageHero}>
+				<h1 className={pageHeroTitle}>{category.title}</h1>
 			</header>
 			<Collection category={category.id} />
 		</div>

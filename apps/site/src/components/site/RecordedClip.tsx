@@ -1,9 +1,10 @@
 import {media} from '../../lib/media';
+import {stage} from '../preview/styles';
+import {controlNote} from '../ui';
 export const RecordedClip = ({slug, note}: {slug: string; note: string}) => (
 	<>
-		<div className="preview-stage" data-ready="true">
+		<div className={stage} data-preview>
 			<video
-				className="preview-player"
 				controls
 				loop
 				muted
@@ -15,7 +16,7 @@ export const RecordedClip = ({slug, note}: {slug: string; note: string}) => (
 				<source src={media(`previews/${slug}.webm`)} type="video/webm" />
 			</video>
 		</div>
-		<p className="control-note preview-note" role="note">
+		<p className={controlNote} role="note">
 			{note}
 		</p>
 	</>

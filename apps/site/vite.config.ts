@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath, URL} from 'node:url';
 import {reactRouter} from '@react-router/dev/vite';
+import tailwindcss from '@tailwindcss/vite';
 import {defineConfig, type Plugin} from 'vite';
 
 const mediaUtils = path.join(
@@ -52,7 +53,7 @@ const serveBuiltElementFiles = (): Plugin => ({
 
 export default defineConfig({
 	publicDir: 'static',
-	plugins: [serveBuiltElementFiles(), reactRouter()],
+	plugins: [serveBuiltElementFiles(), tailwindcss(), reactRouter()],
 	resolve: {
 		alias: [
 			{

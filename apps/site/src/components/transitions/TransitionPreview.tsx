@@ -10,6 +10,26 @@ import type {PreviewValue} from '../preview-config';
 import {ControlField} from '../preview/ControlField';
 import {usePlayerReady} from '../preview/player';
 import {
+	advanced,
+	advancedSummary,
+	exportCode,
+	exportSection,
+	exportSummary,
+	fields,
+	input,
+	label,
+	labelHead,
+	panel,
+	panelHeading,
+	panelTitle,
+	smallButton,
+	stage,
+	stagePlayer,
+	tab as tabClass,
+	tabs,
+} from '../preview/styles';
+import {button, buttonSize, controlNote} from '../ui';
+import {
 	DEMO_FPS,
 	DEMO_HEIGHT,
 	DEMO_TRACK,
@@ -98,18 +118,23 @@ function Controls({
 	const preset = activePreset(settings);
 
 	return (
-		<section className="preview-controls" aria-label="Sky Shift preview controls">
-			<div className="controls-heading">
+		<section className={panel} aria-label="Sky Shift preview controls">
+			<div className={panelHeading}>
 				<div>
-					<strong>Preview settings</strong>
+					<strong className={panelTitle}>Preview settings</strong>
 				</div>
-				<button type="button" onClick={() => setSettings(() => DEFAULT_SETTINGS)}>
+				<button
+					type="button"
+					className={smallButton}
+					onClick={() => setSettings(() => DEFAULT_SETTINGS)}
+				>
 					Reset
 				</button>
 			</div>
-			<label className="preset-picker">
-				<span>Starting point</span>
+			<label className={`${label} mb-5`}>
+				<span className={labelHead}>Starting point</span>
 				<select
+					className={input}
 					aria-label="Preview preset"
 					value={preset}
 					onChange={(event) => setSettings(() => presetSettings(Number(event.target.value)))}
@@ -124,11 +149,12 @@ function Controls({
 					))}
 				</select>
 			</label>
-			<div className="inspector-tabs" role="tablist" aria-label="Preview settings">
+			<div className={tabs} role="tablist" aria-label="Preview settings">
 				{TABS.map(({id, label}, index) => (
 					<button
 						key={id}
 						type="button"
+						className={tabClass}
 						role="tab"
 						id={`sky-shift-tab-${id}`}
 						aria-selected={tab === id}
@@ -156,11 +182,11 @@ function Controls({
 					hidden={tab !== id}
 					tabIndex={0}
 				>
-					<div className="visual-controls">{CONTROLS[id].map(field)}</div>
+					<div className={fields}>{CONTROLS[id].map(field)}</div>
 					{id === 'look' ? (
-						<details className="advanced-controls">
-							<summary>Advanced</summary>
-							<div className="visual-controls">
+						<details className={advanced}>
+							<summary className={advancedSummary}>Advanced</summary>
+							<div className={fields}>
 								{TERRAIN_CONTROLS.map(field)}
 								{colorControls(settings).map((control, index) => (
 									<ControlField
@@ -180,14 +206,14 @@ function Controls({
 								))}
 							</div>
 							{COLOR_KEYS.some((key) => settings[key] !== undefined) ? null : (
-								<p className="control-note">
+								<p className={controlNote}>
 									Colors follow the style and environment until you pick one.
 								</p>
 							)}
 						</details>
 					) : null}
 					{id === 'camera' ? (
-						<p className="control-note">
+						<p className={controlNote}>
 							Zoom works like map zoom levels. 16 is the default ground view, and each step lower
 							shows twice as much. Zoom till sets the top of the climb, which is always at least one
 							step above zoom from. A high zoom till with a long distance makes a low, fast pass
@@ -197,7 +223,7 @@ function Controls({
 						</p>
 					) : null}
 					{id === 'audio' ? (
-						<p className="control-note">
+						<p className={controlNote}>
 							Sound effect plays the Sky Shift whoosh: three whooshes on the climb and three on the
 							way down, ending in a hit as the next scene lands. Sky Shift plays it for you. Play
 							audio adds the Banger Elements demo song, and React to the track makes the camera
@@ -207,11 +233,11 @@ function Controls({
 					) : null}
 				</div>
 			))}
-			<details className="configuration-export" open={!supported}>
-				<summary>Use these settings in your project</summary>
+			<details className={exportSection} open={!supported}>
+				<summary className={exportSummary}>Use these settings in your project</summary>
 				<button
 					type="button"
-					className="button"
+					className={`${button} ${buttonSize.md} w-full mt-[0.8rem]`}
 					onClick={() =>
 						copy(
 							code,
@@ -224,7 +250,7 @@ function Controls({
 				</button>
 				<button
 					type="button"
-					className="button"
+					className={`${button} ${buttonSize.md} w-full mt-[0.8rem]`}
 					onClick={() =>
 						copy(
 							promptText,
@@ -235,10 +261,10 @@ function Controls({
 				>
 					Copy prompt for an agent
 				</button>
-				<p className="control-note" role="status">
+				<p className={controlNote} role="status">
 					{copyMessage}
 				</p>
-				<pre tabIndex={0} aria-label="Configured code">
+				<pre className={exportCode} tabIndex={0} aria-label="Configured code">
 					<code dangerouslySetInnerHTML={{__html: highlightCode(code)}} />
 				</pre>
 			</details>
@@ -302,10 +328,11 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 	const controlsTarget = document.getElementById(controlsTargetId);
 
 	return (
-		<div className="preview-block not-content">
+		<div>
 			{supported ? (
 				<div
-					className="preview-stage"
+					className={stage}
+					data-preview
 					data-ready={ready}
 					onClick={(event) => {
 						const target = event.target as Element;
@@ -315,7 +342,7 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 				>
 					<Player
 						ref={playerRef}
-						className="preview-player"
+						className={stagePlayer}
 						component={SkyShiftDemo}
 						inputProps={inputProps}
 						compositionWidth={DEMO_WIDTH}
@@ -331,7 +358,7 @@ export default function TransitionPreview({controlsTargetId}: {controlsTargetId:
 						spaceKeyToPlayOrPause={false}
 						style={{width: '100%', aspectRatio: '16 / 9'}}
 						errorFallback={({error}) => (
-							<p role="alert">
+							<p className="m-0" role="alert">
 								Preview unavailable: {error.message}. Sky Shift needs WebGL2 and graphics
 								acceleration.
 							</p>
