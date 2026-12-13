@@ -155,13 +155,14 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Drift through an audio-reactive star field.',
 		description:
-			'A full-frame fractal cosmos with glowing clouds and stars. Customize its color, density and drift speed, or layer a visualizer on top.',
+			'Bass lights up layers of cosmic dust from far to near. Percussion makes the stars glint while the field drifts at the speed you set.',
 		controls: [
 			'baseColor — star field tint',
 			'tintColor / tint — recolor the whole frame in one hue; tint 0 keeps the original colors',
 			'zoom / stellarDensity / pattern — fractal structure; stellar density uses whole iterations',
 			'speed — animation speed; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
+			'impact / responseSmoothness / detail / dynamics — tune pulses, smoothing, star glints and section contrast',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
 		],
 		limitation:
@@ -172,11 +173,12 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Neon mountains, a mirrored grid and a cosmic skyline.',
 		description:
-			'A retro-futuristic procedural landscape that reacts to your music. Shape the mountains, customize the neon palette and set the animation tempo.',
+			'Kicks travel down the neon grid and lift the mountain ridges. Percussion lights the triangle and planetary rings, mirrored in the road below.',
 		controls: [
 			'startColor / endColor / sphereColor — landscape, outline and sphere colors',
 			'hideSphere — hide the sphere inside the triangle, not the background',
 			'mountainsPattern / mountainsHeight / mountainsSmoothness / mountainsDistance — terrain shape',
+			'impact / responseSmoothness / detail / dynamics — tune kicks, smoothing, treble accents and section contrast',
 			'bpm — animation tempo; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',

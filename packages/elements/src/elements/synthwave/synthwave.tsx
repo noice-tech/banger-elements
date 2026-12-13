@@ -1,9 +1,5 @@
 import {Audio} from '@remotion/media';
-import {
-	useWindowedAudioData,
-	visualizeAudio,
-	type MediaUtilsAudioData,
-} from '@remotion/media-utils';
+import {useWindowedAudioData, type MediaUtilsAudioData} from '@remotion/media-utils';
 import React, {useRef, useId, useMemo, useLayoutEffect, useContext, useState} from 'react';
 import {
 	Interactive,
@@ -25,6 +21,10 @@ type SynthwaveOptions = {
 	readonly audioOffsetInSeconds?: number;
 	readonly playAudio?: boolean;
 	readonly inputGainDb?: number;
+	readonly impact?: number;
+	readonly responseSmoothness?: number;
+	readonly detail?: number;
+	readonly dynamics?: number;
 	readonly startColor?: string;
 	readonly endColor?: string;
 	readonly sphereColor?: string;
@@ -65,6 +65,42 @@ const synthwaveSchema = {
 		keyframable: false,
 	},
 
+	impact: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'Impact',
+		hiddenFromList: false,
+	},
+	responseSmoothness: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Response smoothness',
+		hiddenFromList: false,
+	},
+	detail: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'High-frequency detail',
+		hiddenFromList: false,
+	},
+	dynamics: {
+		type: 'number',
+		default: 0.6,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Musical dynamics',
+		hiddenFromList: false,
+	},
 	inputGainDb: {
 		type: 'number',
 		default: 0,
@@ -126,9 +162,9 @@ const synthwaveSchema = {
 		type: 'number',
 		default: 1,
 		description: 'Audio reactivity',
-		min: 1,
+		min: 0,
 		max: 10,
-		step: 1,
+		step: 0.1,
 		hiddenFromList: false,
 	},
 	bpm: {
@@ -223,61 +259,6 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	return {...result, audioData: complete ? audioData : null};
 }
 
-type AudioInput = {
-	readonly audioData: MediaUtilsAudioData;
-	readonly dataOffsetInSeconds: number;
-	readonly sourceTime: number;
-	readonly fps: number;
-};
-
-function computeBars({
-	allVisualizationValues,
-	outputBarsCount = 308,
-}: {
-	allVisualizationValues: number[];
-	outputBarsCount?: number;
-}) {
-	const minFreq = 20;
-	const maxFreq = 22000;
-	const defaultFill = 0.0025;
-	const freqStep = (maxFreq - minFreq) / allVisualizationValues.length;
-	const bars = Array.from({length: outputBarsCount}, () => defaultFill);
-	const binSize = 1 / outputBarsCount;
-	for (let index = 0; index < allVisualizationValues.length; index++) {
-		const frequency = minFreq + index * freqStep;
-		const logFrequency = Math.log10(frequency / minFreq) / Math.log10(maxFreq / minFreq);
-		const binIndex = Math.floor(logFrequency / binSize);
-		if (binIndex < outputBarsCount) {
-			bars[binIndex] +=
-				binIndex < Math.floor(outputBarsCount * 0.334415584415584)
-					? allVisualizationValues[index] * 1.3
-					: allVisualizationValues[index];
-			if (outputBarsCount !== 308 && binIndex >= Math.floor(outputBarsCount * 0.9845)) {
-				bars[binIndex] = defaultFill;
-			}
-		}
-	}
-	return bars.filter((b) => b !== defaultFill && !Number.isNaN(b));
-}
-
-function spectrumBars(input: AudioInput, count = 308) {
-	if (input.sourceTime < 0 || input.sourceTime >= input.audioData.durationInSeconds)
-		return Array(count).fill(0) as number[];
-	const frequencies = visualizeAudio({
-		audioData: input.audioData,
-		dataOffsetInSeconds: input.dataOffsetInSeconds,
-		frame: input.sourceTime * 60,
-		fps: 60,
-		numberOfSamples: 4096,
-		optimizeFor: 'speed',
-		smoothing: true,
-	});
-	return computeBars({
-		allVisualizationValues: frequencies,
-		outputBarsCount: count,
-	});
-}
-
 function bounded(value: number, min: number, max: number, fallback: number) {
 	return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -297,13 +278,237 @@ function synthwaveTiming(
 	};
 }
 
-function synthwaveBands(bars: readonly number[], inputGainDb: number) {
-	const gain = 10 ** (bounded(inputGainDb, -30, 30, 0) / 20);
-	return [11, 45, 85].map((index) => {
-		const value = bars[index] ?? 0;
-		return Number.isFinite(value) ? Math.max(0, value) * gain : 0;
+const music = (() => {
+	type Controls = {
+		inputGainDb: number;
+		responsive: number;
+		impact: number;
+		responseSmoothness: number;
+		detail: number;
+		dynamics: number;
+	};
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
+	const size = 2048;
+	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
+	const anchor = [-9, -9, -14, -15, -20, -23, -29];
+	const silence = anchor.map(() => -120);
+	const window = Float32Array.from(
+		{length: size},
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
+	);
+	const reversed = Uint16Array.from({length: size}, (_, i) => {
+		let result = 0;
+		for (let bit = 1; bit < size; bit <<= 1) result = (result << 1) | (i & bit ? 1 : 0);
+		return result;
 	});
+	const cos = Float32Array.from({length: size / 2}, (_, i) => Math.cos((2 * Math.PI * i) / size));
+	const sin = Float32Array.from({length: size / 2}, (_, i) => -Math.sin((2 * Math.PI * i) / size));
+	const real = new Float32Array(size);
+	const imag = new Float32Array(size);
+	function accumulate(samples: Float32Array, start: number, sampleRate: number, power: number[]) {
+		imag.fill(0);
+		for (let i = 0; i < size; i++) real[reversed[i]] = (samples[start + i] ?? 0) * window[i];
+		for (let span = 2; span <= size; span *= 2) {
+			const half = span / 2;
+			const stride = size / span;
+			for (let block = 0; block < size; block += span) {
+				for (let i = 0; i < half; i++) {
+					const a = block + i;
+					const b = a + half;
+					const c = cos[i * stride],
+						s = sin[i * stride];
+					const re = real[b] * c - imag[b] * s;
+					const im = real[b] * s + imag[b] * c;
+					real[b] = real[a] - re;
+					imag[b] = imag[a] - im;
+					real[a] += re;
+					imag[a] += im;
+				}
+			}
+		}
+		for (let b = 0; b < power.length; b++) {
+			const lo = (edges[b] * size) / sampleRate,
+				hi = (edges[b + 1] * size) / sampleRate;
+			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
+				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
+				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
+			}
+		}
+	}
+	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
+	function analyze(
+		audio: MediaUtilsAudioData | null,
+		offset: number,
+		time: number,
+		controls: Controls,
+		defaultResponse = 1,
+	) {
+		const values = new Float32Array(16 + impulseHistory + 2);
+		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
+			return values;
+		const {channelWaveforms: channels, sampleRate} = audio;
+		const cache = windows.get(channels) ?? new Map<number, number[]>();
+		windows.set(channels, cache);
+		const now = Math.floor(time * rate + 1e-6);
+		const origin = Math.round(offset * sampleRate);
+		function read(age: number) {
+			if (age > now) return silence;
+			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
+			const hit = cache.get(center);
+			if (hit) return hit;
+			const power = anchor.map(() => 0);
+			const count = Math.min(channels.length, 2);
+			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
+			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
+			if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
+			cache.set(center, levels);
+			return levels;
+		}
+		const gain = bounded(controls.inputGainDb, -30, 30, 0);
+		const smooth = bounded(controls.responseSmoothness, 0, 1, 0.5);
+		const impact = bounded(controls.impact, 0, 2, 1);
+		const detail = bounded(controls.detail, 0, 2, 1);
+		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
+		const response = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
+		const strength = response > 1 ? 1 + 0.7 * (1 - 1 / response) : response;
+		const peaks = anchor.map((db) => db - 18);
+		const past: number[][] = [];
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
+			const levels = read(age);
+			past.push(levels);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
+		}
+		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
+		function level(db: number, b: number) {
+			const x = unit((db + gain - reference[b] + 30) / 32);
+			return x * x;
+		}
+		function energy(db: number[]) {
+			return (
+				(level(db[0], 0) +
+					level(db[1], 1) +
+					level(db[2], 2) +
+					2 * level(db[3], 3) +
+					level(db[4], 4) +
+					level(db[5], 5)) /
+				7
+			);
+		}
+		const envelope = anchor.map(() => 0);
+		const release = [18, 12, 14, 12, 7, 5, 5];
+		let kick = 0,
+			percussion = 0,
+			change = 0,
+			drop = 0,
+			pressure = 0;
+		for (let age = 42; age >= 0; age--) {
+			const db = read(age),
+				prev = read(age + 3),
+				before = read(age + 5);
+			let low = 0,
+				top = 0,
+				flux = 0;
+			for (let b = 0; b < 7; b++) {
+				const current = level(db[b], b);
+				const rise = unit((db[b] - Math.max(prev[b], before[b]) - 2) / 11) * Math.sqrt(current);
+				if (b < 2) low = Math.max(low, rise);
+				if (b >= 4) top = Math.max(top, rise);
+				flux += rise;
+				const delta = current - envelope[b];
+				envelope[b] +=
+					delta *
+					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
+			}
+			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
+			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
+			change = Math.max(unit(flux / 3), change * 0.82);
+			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
+			if (age <= impulseHistory && age % 2 === 0) {
+				values[16 + age] = kick * impact * strength;
+				values[17 + age] = percussion * impact * strength;
+			}
+			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
+				let baseline = 0;
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
+			}
+		}
+		let recent = 0,
+			earlier = 0;
+		for (let i = 0; i < past.length; i++) {
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
+		}
+		const [sub, bass, warmth, mid, presence, high, air] = envelope;
+		const body = Math.max(bass, 0.78 * sub);
+		const tone = Math.max(mid, 0.72 * warmth, 0.55 * presence);
+		const treble = Math.max(high, 0.75 * air, 0.6 * presence) * detail;
+		values.set(
+			[
+				body,
+				tone,
+				treble,
+				sub,
+				warmth,
+				presence,
+				air * detail,
+				unit(1.55 * recent),
+				kick * impact,
+				percussion * impact,
+				drop * impact,
+				unit((recent - earlier) * 3) * (1 - drop),
+				Math.max(high, air) * detail,
+				unit((presence + high + air) / 3),
+				change,
+				pressure,
+			].map((v) => v * strength),
+		);
+		return values;
+	}
+	const glsl = `
+uniform vec4 iMusic[12];
+#define iLowFreq iMusic[0].x
+#define iMidFreq iMusic[0].y
+#define iHighFreq iMusic[0].z
+#define iSub iMusic[0].w
+#define iWarmth iMusic[1].x
+#define iPresence iMusic[1].y
+#define iAir iMusic[1].z
+#define iEnergy iMusic[1].w
+#define iKick iMusic[2].x
+#define iPercussion iMusic[2].y
+#define iDrop iMusic[2].z
+#define iBuild iMusic[2].w
+#define iShimmer iMusic[3].x
+#define iBrightness iMusic[3].y
+#define iChange iMusic[3].z
+#define iPressure iMusic[3].w
+vec2 impulseAt(int n) {
+  vec4 pair = iMusic[4 + n / 2];
+  return n % 2 == 0 ? pair.xy : pair.zw;
 }
+vec2 impulse(float seconds) {
+  float t = clamp(seconds * 30.0, 0.0, 15.0);
+  int n = int(t);
+  return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
+}
+`;
+	return {analyze, glsl};
+})();
 
 function synthwaveGeometry() {
 	const vertices: number[] = [];
@@ -367,9 +572,8 @@ type SynthwaveFrame = Pick<
 	| 'mountainsHeight'
 	| 'mountainsSmoothness'
 	| 'mountainsDistance'
-	| 'responsive'
 	| 'bpm'
-> & {readonly time: number; readonly bands: readonly number[]};
+> & {readonly time: number; readonly signals: Float32Array};
 
 type SynthwaveState = {
 	readonly gl: WebGL2RenderingContext;
@@ -378,9 +582,7 @@ type SynthwaveState = {
 	readonly vertexCount: number;
 	readonly uniforms: Record<
 		| 'iGlobalTime'
-		| 'iLowFreq'
-		| 'iMidFreq'
-		| 'iHighFreq'
+		| 'iMusic'
 		| 'iStartColor'
 		| 'iEndColor'
 		| 'iSphereColor'
@@ -389,7 +591,6 @@ type SynthwaveState = {
 		| 'iMountainsHeight'
 		| 'iMountainsSmoothness'
 		| 'iMountainsDistance'
-		| 'iResponsive'
 		| 'iBpm'
 		| 'iAspect',
 		WebGLUniformLocation | null
@@ -451,9 +652,7 @@ function setupSynthwave(canvas: HTMLCanvasElement): SynthwaveState {
 			vertexCount: geometry.length / 5,
 			uniforms: {
 				iGlobalTime: gl.getUniformLocation(program, 'iGlobalTime'),
-				iLowFreq: gl.getUniformLocation(program, 'iLowFreq'),
-				iMidFreq: gl.getUniformLocation(program, 'iMidFreq'),
-				iHighFreq: gl.getUniformLocation(program, 'iHighFreq'),
+				iMusic: gl.getUniformLocation(program, 'iMusic[0]'),
 				iStartColor: gl.getUniformLocation(program, 'iStartColor'),
 				iEndColor: gl.getUniformLocation(program, 'iEndColor'),
 				iSphereColor: gl.getUniformLocation(program, 'iSphereColor'),
@@ -462,7 +661,6 @@ function setupSynthwave(canvas: HTMLCanvasElement): SynthwaveState {
 				iMountainsHeight: gl.getUniformLocation(program, 'iMountainsHeight'),
 				iMountainsSmoothness: gl.getUniformLocation(program, 'iMountainsSmoothness'),
 				iMountainsDistance: gl.getUniformLocation(program, 'iMountainsDistance'),
-				iResponsive: gl.getUniformLocation(program, 'iResponsive'),
 				iBpm: gl.getUniformLocation(program, 'iBpm'),
 				iAspect: gl.getUniformLocation(program, 'iAspect'),
 			},
@@ -486,9 +684,7 @@ function drawSynthwave(
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.uniform1f(uniforms.iAspect, frame.width / frame.height);
 	gl.uniform1f(uniforms.iGlobalTime, frame.time);
-	gl.uniform1f(uniforms.iLowFreq, frame.bands[0] ?? 0);
-	gl.uniform1f(uniforms.iMidFreq, frame.bands[1] ?? 0);
-	gl.uniform1f(uniforms.iHighFreq, frame.bands[2] ?? 0);
+	gl.uniform4fv(uniforms.iMusic, frame.signals);
 	gl.uniform3fv(uniforms.iStartColor, linearColor(frame.startColor));
 	gl.uniform3fv(uniforms.iEndColor, linearColor(frame.endColor));
 	gl.uniform3fv(uniforms.iSphereColor, linearColor(frame.sphereColor));
@@ -497,7 +693,6 @@ function drawSynthwave(
 	gl.uniform1f(uniforms.iMountainsHeight, bounded(frame.mountainsHeight, 1, 10, 4));
 	gl.uniform1f(uniforms.iMountainsSmoothness, bounded(frame.mountainsSmoothness, 1, 10, 1));
 	gl.uniform1f(uniforms.iMountainsDistance, bounded(frame.mountainsDistance, -10, 10, 0));
-	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 1, 10, 1));
 	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.disable(gl.BLEND);
 	gl.disable(gl.DEPTH_TEST);
@@ -568,10 +763,7 @@ precision highp int;
 uniform float iGlobalTime;
 
 uniform float iBpm;
-uniform float iLowFreq;
-uniform float iMidFreq;
-uniform float iHighFreq;
-uniform float iResponsive;
+${music.glsl}
 
 uniform float iMountainsPattern;
 uniform float iMountainsDistance;
@@ -784,7 +976,10 @@ vec4 sphere(vec3 ro, vec3 rd, vec4 sdim) {
 
   vec3 nnor   = normalize(nsp - sdim.xyz);
 
-  vec3 nref   = reflect(rd, nnor);
+  vec2 response = impulse(0.16 * (1.0 - nnor.y));
+  vec3 ripple = vec3(nnor.y, -nnor.x, nnor.x * nnor.y);
+  vec3 surface = normalize(nnor + ripple * (0.18 * response.x + 0.07 * iMidFreq));
+  vec3 nref = reflect(rd, surface);
 
   vec3 hsv = rgb2hsv(iSphereColor);
   hsv.y = clamp(hsv.y * 1.5, 0.0, 1.0);
@@ -812,7 +1007,8 @@ vec4 sphere(vec3 ro, vec3 rd, vec4 sdim) {
   scol += nsky*mix(iSphereColor, saturatedColor + 0.05, 1.25);
   scol += iSphereColor*ndif1;
   scol += diffCol2*ndif2;
-  scol += nspe1;
+  scol += nspe1 + nspe2 * (0.55 * iPresence + 1.4 * response.y);
+  scol += nfre * iSphereColor * (0.6 * iWarmth + 1.6 * response.x);
   scol += ySaturatedColor;
 
   float t = tanh_approx(2.0*(si.y-si.x)/sdim.w);
@@ -933,7 +1129,7 @@ vec3 outerSkyRender(vec3 ro, vec3 rd) {
     vec3 hsv = rgb2hsv(rcol);
     hsv.y = clamp(hsv.y * 5.5, 1.0, 1.0);
     rcol = hsv2rgb(hsv);
-  gcol = rcol*(0.025 + iHighFreq / 2.);
+  gcol = rcol*(0.025 + 0.012 * iAir);
   if (ri > 0.0 && (pi.x == -1.0 || ri < pi.x)) {
     float mrl = rl;
     float nrl = mod1(mrl, rw);
@@ -942,7 +1138,8 @@ vec3 outerSkyRender(vec3 ro, vec3 rd) {
     rrcol *= smoothstep(1.0, 0.3, rfre);
     rrcol *= smoothstep(re, re-0.5*rw, rl);
     rrcol *= smoothstep(rb-0.5*rw, rb, rl);
-    col += rrcol;;
+    vec2 flare = impulse(0.038 * clamp(nrl - 15.0, 0.0, 10.0));
+    col += rrcol * (1.0 + 1.1 * flare.y + 0.25 * iShimmer);
   }
 
   col += gcol/max(abs(rd.y), 0.0033);
@@ -985,6 +1182,8 @@ vec3 triRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
     float dt_rounded = mix(dt, circle(pt/zt, zt), roundness);
 
     col = dt_rounded < 0.0 ? sphereEffect(1.5*(p)) : col;
+    vec2 edge = impulse(0.19 * clamp(1.0 - p.y, 0.0, 2.0));
+    gcol *= 1.0 + 1.7 * edge.y + 0.65 * edge.x + 0.4 * iBuild;
     col += (gcol/max(abs(dt_rounded), 0.001))*smoothstep(0.25, 0.0, dt_rounded);
     if (dt_rounded < 0.0) {
         maxt = tpd;
@@ -1010,11 +1209,6 @@ float hifbm(vec2 p) {
     a *= aa;
     p *= pp;
 
-    if (iResponsive > 1.0) {
-      a += iLowFreq * iResponsive * 0.1;
-      p += iLowFreq * iResponsive * 0.1;
-    }
-
     if (iMountainsSmoothness > 1.0) {
       a /= iMountainsSmoothness / 2.0;
       p /= iMountainsSmoothness / 2.0;
@@ -1025,7 +1219,11 @@ float hifbm(vec2 p) {
 }
 
 float hiheight(vec2 p) {
-  return hifbm(p);
+  float flank = smoothstep(2.0, 16.0, abs(p.x));
+  float ridge = vnoise(vec2(0.48 * p.x, 3.1));
+  float lift = mix(iLowFreq, iMidFreq, ridge) * 0.14;
+  float crest = impulse(0.43 * flank).x * (0.12 + 0.29 * ridge);
+  return hifbm(p) + iMountainsHeight * (0.2 + 0.8 * flank) * (lift + crest);
 }
 
 float lofbm(vec2 p) {
@@ -1050,7 +1248,7 @@ float loheight(vec2 p) {
   return lofbm(p)-0.5;
 }
 
-vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, bool flip, inout float maxt) {
+vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
     const vec3 tpn = normalize(vec3(0.0, 0.0, 1.0));
     vec4 tpdim = vec4(tpn, (mountainPos + iMountainsDistance));
     float tpd = rayPlane(ro, rd, tpdim);
@@ -1071,13 +1269,12 @@ vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, bool flip, inout float maxt) {
     const float reps = 1.0;
 
     float d = 1E3;
-
+    float ridge = 0.0;
+    float y1 = hiheight(vec2((cn - 1.5) * cw, hz));
     for (float i = -reps; i <= reps; ++i) {
-        float x0 = (cn -0.5 + (i))*cw;
-        float x1 = (cn -0.5 + (i + 1.0))*cw;
-
-        float y0 = hiheight(vec2(x0, hz));
-        float y1 = hiheight(vec2(x1, hz));
+        float y0 = y1;
+        y1 = hiheight(vec2((cn + 0.5 + i) * cw, hz));
+        if (i == 0.0) ridge = mix(y0, y1, cp.x / cw + 0.5);
 
         float dd = segment(cp, vec2(-cw*0.5 + cw * float(i), y0), vec2(cw*0.5 + cw * float(i), y1));
 
@@ -1089,16 +1286,17 @@ vec3 mountainRender(vec3 col, vec3 ro, vec3 rd, bool flip, inout float maxt) {
     float sd = 1.0001-((dot(sunDir, rd)));
 
     vec3 mcol = col;
-    float aa = fwidth(p.y);
+    float aa = 0.06;
     vec3 hsv = rgb2hsv(iSphereColor);
 
-    if ((dFdy(d) < 0.0) == !flip) {
-        mcol *= mix(0.0, 1.0, smoothstep(aa, -aa, d-aa));
+    if (p.y < ridge) {
+        mcol *= 1.0 - smoothstep(0.0, 2.0 * aa, d);
         mcol += HSV2RGB(hsv)*smoothstep(0.0, 5.0, lo-p.y);
         col = mcol;
         maxt = tpd;
     }
-    col += 1.*rcol/max(abs(d), 0.001);
+    vec2 crest = impulse(0.43 * smoothstep(2.0, 16.0, abs(p.x)));
+    col += rcol * (1.0 + 0.65 * crest.x + 0.8 * crest.y) / max(abs(d), 0.001);
     col += HSV2RGB(hsv)/(abs(p.y)+0.05);
 
     return col;
@@ -1108,6 +1306,7 @@ vec3 groundRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
   const vec3 gpn = normalize(vec3(0.0, 1.0, 0.0));
   const vec4 gpdim = vec4(gpn, 0.0);
   float gpd = rayPlane(ro, rd, gpdim);
+  float dfy = abs(dFdy(gpd * rd.z));
 
   if (gpd < 0.0) {
     return col;
@@ -1125,26 +1324,25 @@ vec3 groundRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
 
   vec2 ggp    = gp.xz;
   ggp.y += TIME;
-  float dfy   = dFdy(ggp.y);
   float gcf = sin(ggp.x)*sin(ggp.y);
 
-  if (iResponsive > 8.0) {
-    gcf += iLowFreq * 10.;
-  }
-
-  vec2 ggn    = mod2(ggp, vec2(1.0));
-  float ggd   = min(abs(ggp.x), abs(ggp.y));
-
-  vec3 gcol = mix(iStartColor, iEndColor, clamp(gcf + iLowFreq * 3., 0.0, 1.0)) / 55.;
+  float delay = 0.46 * exp(-0.25 * max(gpd - 1.6, 0.0));
+  vec2 pulse = impulse(delay);
+  mod2(ggp, vec2(1.0));
+  float ggd = min(abs(ggp.x), abs(ggp.y));
+  float crossbar = smoothstep(-0.015, 0.015, abs(ggp.x) - abs(ggp.y));
+  float surge = mix(0.34 * iSub + 0.9 * pulse.y, 2.4 * pulse.x + 0.44 * iDrop, crossbar);
+  vec3 gcol = mix(iStartColor, iEndColor, clamp(gcf + 0.65 * pulse.x + 0.24 * iMidFreq, 0.0, 1.0)) / 55.;
+  gcol *= 1.0 + surge;
 
   float rmaxt = 1E6;
   vec3 rcol = outerSkyRender(gp, grr);
-  rcol = mountainRender(rcol, gp, grr, true, rmaxt) / 1.25;
+  rcol = mountainRender(rcol, gp, grr, rmaxt) / 1.25;
   rcol = triRender(rcol, gp, grr, rmaxt);
 
-  col = gcol/max(max(ggd, 0.01*dfy), 0.001)*exp((-0.15 - iLowFreq * 2.)*gpd);
+  col = gcol/max(max(ggd, 0.01*dfy), 0.001)*exp(-0.15*gpd);
   rcol += HSV2RGB(vec3(0.65, 0.85, 1.0))*gpfre;
-  rcol = (2.0 + iHighFreq) *tanh(rcol*0.25);
+  rcol = (2.0 + 0.34 * pulse.x + 0.18 * iPresence) *tanh(rcol*0.25);
   col += rcol*gpfre;
 
   return col;
@@ -1155,7 +1353,7 @@ vec3 render(vec3 ro, vec3 rd) {
 
   vec3 col = outerSkyRender(ro, rd);
   col = groundRender(col, ro, rd, maxt);
-  col = mountainRender(col, ro, rd, false, maxt);
+  col = mountainRender(col, ro, rd, maxt);
   col = triRender(col, ro, rd, maxt);
 
   return col;
@@ -1236,15 +1434,6 @@ function linearColor(color: string): number[] {
 	return result;
 }
 
-const silentAudio: MediaUtilsAudioData = {
-	channelWaveforms: [new Float32Array(1)],
-	sampleRate: 44100,
-	durationInSeconds: 0,
-	numberOfChannels: 1,
-	resultId: 'banger-elements-silence',
-	isRemote: false,
-};
-
 type AudioLayerProps = {
 	readonly src: string;
 	readonly enabled: boolean;
@@ -1305,12 +1494,7 @@ const SynthwaveContent: React.FC<Required<SynthwaveOptions>> = (props) => {
 		audioShift,
 	);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
-	const bars = spectrumBars({
-		audioData: audioData ?? silentAudio,
-		dataOffsetInSeconds,
-		sourceTime,
-		fps,
-	});
+	const signals = music.analyze(audioData, dataOffsetInSeconds, sourceTime, props);
 	return (
 		<>
 			<AudioLayer
@@ -1320,7 +1504,7 @@ const SynthwaveContent: React.FC<Required<SynthwaveOptions>> = (props) => {
 				offsetFrames={offsetFrames}
 				onShift={setAudioShift}
 			/>
-			<SynthwaveCanvas {...props} time={time} bands={synthwaveBands(bars, props.inputGainDb)} />
+			<SynthwaveCanvas {...props} time={time} signals={signals} />
 		</>
 	);
 };
@@ -1329,6 +1513,10 @@ const SynthwaveInner: React.FC<SynthwaveProps> = ({
 	audioSrc = synthwaveSchema.audioSrc.default,
 	audioOffsetInSeconds = synthwaveSchema.audioOffsetInSeconds.default,
 	playAudio = synthwaveSchema.playAudio.default,
+	impact = synthwaveSchema.impact.default,
+	responseSmoothness = synthwaveSchema.responseSmoothness.default,
+	detail = synthwaveSchema.detail.default,
+	dynamics = synthwaveSchema.dynamics.default,
 	inputGainDb = synthwaveSchema.inputGainDb.default,
 	startColor = synthwaveSchema.startColor.default,
 	endColor = synthwaveSchema.endColor.default,
@@ -1362,6 +1550,10 @@ const SynthwaveInner: React.FC<SynthwaveProps> = ({
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
+				impact={impact}
+				responseSmoothness={responseSmoothness}
+				detail={detail}
+				dynamics={dynamics}
 				inputGainDb={inputGainDb}
 				startColor={startColor}
 				endColor={endColor}
