@@ -7,6 +7,7 @@ import {responsePresets} from '../src/components/preview/controls';
 import {PreviewControls} from '../src/components/preview/preview-controls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
+import {galleryLook} from '../src/components/preview/gallery-look';
 
 test('Cathedral: hiding the mosaic hides only its color picker', () => {
 	const {props, controls} = examples.cathedral;
@@ -34,16 +35,29 @@ test('every preview control starts from a default value', () => {
 
 test('Flowers: the flower color shows only while solid colors are selected', () => {
 	const {props, controls} = examples.flowers;
-	assert.equal(props.colorMode, 'rainbow');
+	assert.equal(props.colorMode, 'solid');
 	assert.ok(controls.some(({key, type}) => key === 'color' && type === 'color'));
-	assert.equal(isControlVisible('flowers', props, 'color'), false);
-	assert.equal(isControlVisible('flowers', {...props, colorMode: 'solid'}, 'color'), true);
+	assert.equal(isControlVisible('flowers', props, 'color'), true);
+	assert.equal(isControlVisible('flowers', {...props, colorMode: 'rainbow'}, 'color'), false);
+});
+
+test('every preview opens with the look its gallery tile was rendered in', () => {
+	for (const [slug, look] of Object.entries(galleryLook)) {
+		const {props, controls} = examples[slug as keyof typeof examples];
+		for (const [key, value] of Object.entries(look)) {
+			assert.equal((props as Record<string, unknown>)[key], value, `${slug}: ${key}`);
+			assert.ok(
+				controls.some((control) => control.key === key),
+				`${slug}: ${key} has a control`,
+			);
+		}
+	}
 });
 
 test('Trip: preview controls preserve the original shader controls', () => {
 	const {props, controls} = examples.trip;
-	assert.equal(props.baseColor, '#ff00ff');
-	assert.equal(props.intensifyColor, '#9333ea');
+	assert.equal(props.baseColor, galleryLook.trip.baseColor);
+	assert.equal(props.intensifyColor, galleryLook.trip.intensifyColor);
 	assert.equal(props.intensity, 10);
 	assert.equal(props.bpm, 120);
 	assert.deepEqual(

@@ -33,14 +33,7 @@ import {
 	WetGlass,
 } from '../../../packages/elements/dist/components';
 import {compositions} from './fixtures/compositions';
-
-const NEUTRAL = '#ededed';
-const NEUTRAL_DIM = '#8a8a8a';
-const PURPLE = '#9333ea';
-const LILAC = '#c084fc';
-const LAVENDER = '#d8b4fe';
-const DEEP = '#3b0764';
-const NIGHT = '#0b0614';
+import {galleryLook as look} from '../../site/src/components/preview/gallery-look';
 
 const components = {
 	Ferrofluid,
@@ -50,7 +43,7 @@ const components = {
 		</AbsoluteFill>
 	),
 	FerrofluidFluid: () => <Ferrofluid fluidity={0.8} mappingMode="voronoi" quality="high" />,
-	Waveform: () => <Waveform color={NEUTRAL} />,
+	Waveform: () => <Waveform {...look.waveform} />,
 	WaveformFrequency: () => <Waveform colorMode="frequency" />,
 	WaveformHighResolution: () => <Waveform resolution={16} />,
 	WetGlassBypass: () => (
@@ -73,34 +66,25 @@ const components = {
 			/>
 		</WetGlass>
 	),
-	Pulse: () => <Pulse startColor={PURPLE} endColor={LAVENDER} />,
-	Rooftop: () => (
-		<Rooftop skyColor={NIGHT} buildingColor="#1e1030" streetColor="#120a1c" lightColor={LILAC} />
-	),
-	Cathedral: () => (
-		<Cathedral
-			stoneColor="#8b5cf6"
-			glassColor1="#4c3a5e"
-			glassColor2={PURPLE}
-			lightColor={LAVENDER}
-		/>
-	),
-	Liquid: () => <Liquid color1={PURPLE} color2={LILAC} glowColor={LAVENDER} />,
-	Chrome: () => <Chrome color1={LAVENDER} color2={PURPLE} color3={DEEP} />,
-	Neuron: () => <Neuron color1={PURPLE} color2={LILAC} glowColor={LAVENDER} />,
-	Matrix: () => <Matrix color1={PURPLE} color2={LILAC} glowColor="#ffffff" />,
-	Spectre: () => <Spectre startColor={NEUTRAL_DIM} endColor={NEUTRAL} />,
+	Pulse: () => <Pulse {...look.pulse} />,
+	Rooftop: () => <Rooftop {...look.rooftop} />,
+	Cathedral: () => <Cathedral {...look.cathedral} />,
+	Liquid: () => <Liquid {...look.liquid} />,
+	Chrome: () => <Chrome {...look.chrome} />,
+	Neuron: () => <Neuron {...look.neuron} />,
+	Matrix: () => <Matrix {...look.matrix} />,
+	Spectre: () => <Spectre {...look.spectre} />,
 	SpectreSegmented: () => <Spectre spectreVariant="segmented" />,
-	Oscilloscope: () => <Oscilloscope lineColor={NEUTRAL} />,
+	Oscilloscope: () => <Oscilloscope {...look.oscilloscope} />,
 	OscilloscopeSingleCycle: () => <Oscilloscope displayMode="single-cycle" />,
 	OscilloscopeFree: () => <Oscilloscope displayMode="free" timeSpanMs={100} />,
-	Pulsar: () => <Pulsar startColor="#5c5c5c" endColor="#2a2a2a" />,
-	Circle: () => <Circle startColor={NEUTRAL_DIM} endColor={NEUTRAL} />,
+	Pulsar: () => <Pulsar {...look.pulsar} />,
+	Circle: () => <Circle {...look.circle} />,
 	CircleGlow: () => <Circle circleVariant="glow-ring" />,
 	CircleWaveform: () => <Circle circleVariant="waveform-ring" />,
 	CircleDotted: () => <Circle circleVariant="dotted-ring" count={48} lineWidth={1} />,
-	Halo: () => <Halo colorMode="gradient" startColor={NEUTRAL} endColor={NEUTRAL_DIM} />,
-	AudioParticles: () => <AudioParticles color={NEUTRAL} />,
+	Halo: () => <Halo {...look.halo} />,
+	AudioParticles: () => <AudioParticles {...look['audio-particles']} />,
 	HaloAndParticles: () => (
 		<AbsoluteFill style={{backgroundColor: '#080a10'}}>
 			<AbsoluteFill>
@@ -119,31 +103,21 @@ const components = {
 			</AbsoluteFill>
 		</AbsoluteFill>
 	),
-	Fractals: () => <Fractals baseColor={PURPLE} mixColor={DEEP} />,
-	Hyperloop: () => <Hyperloop baseColor={PURPLE} />,
-	Downfall: () => <Downfall startColor={PURPLE} endColor={LILAC} />,
-	Rail: () => <Rail startColor={PURPLE} endColor={LILAC} tintColor={PURPLE} tint={1} />,
-	Rain: () => <Rain tintColor={PURPLE} tint={1} />,
-	Kaleidoscope: () => <Kaleidoscope startColor={PURPLE} />,
-	Eye: () => <Eye startColor={DEEP} endColor={PURPLE} />,
-	Flowers: () => <Flowers colorMode="solid" color={PURPLE} strokeColor={LAVENDER} />,
-	Moon: () => <Moon startColor={PURPLE} />,
-	City: () => (
-		<City
-			startColor="#3b2652"
-			endColor={DEEP}
-			lightsColor={LAVENDER}
-			groundColor={PURPLE}
-			shineColor="#c4b5fd"
-		/>
-	),
-	Basic: () => (
-		<BasicElement enableStars backgroundColor={NIGHT} intensifyColor={DEEP} starsColor={LAVENDER} />
-	),
-	Space: () => <Space baseColor={PURPLE} tintColor={PURPLE} tint={1} />,
-	Synthwave: () => <Synthwave startColor={PURPLE} endColor={LILAC} sphereColor={LAVENDER} />,
-	Mushrooms: () => <Mushrooms baseColor={PURPLE} mixColor={DEEP} />,
-	Trip: () => <Trip baseColor={PURPLE} intensifyColor={LILAC} />,
+	Fractals: () => <Fractals {...look.fractals} />,
+	Hyperloop: () => <Hyperloop {...look.hyperloop} />,
+	Downfall: () => <Downfall {...look.downfall} />,
+	Rail: () => <Rail {...look.rail} />,
+	Rain: () => <Rain {...look.rain} />,
+	Kaleidoscope: () => <Kaleidoscope {...look.kaleidoscope} />,
+	Eye: () => <Eye {...look.eye} />,
+	Flowers: () => <Flowers {...look.flowers} />,
+	Moon: () => <Moon {...look.moon} />,
+	City: () => <City {...look.city} />,
+	Basic: () => <BasicElement {...look.basic} />,
+	Space: () => <Space {...look.space} />,
+	Synthwave: () => <Synthwave {...look.synthwave} />,
+	Mushrooms: () => <Mushrooms {...look.mushrooms} />,
+	Trip: () => <Trip {...look.trip} />,
 	TripCustom: () => (
 		<Trip
 			baseColor="#00d9ff"

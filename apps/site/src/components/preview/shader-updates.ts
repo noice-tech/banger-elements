@@ -17,14 +17,13 @@ import {
 	musicDefaults,
 	musicControls,
 } from './controls';
+import {galleryLook} from './gallery-look';
 export const shaderExamples = {
 	pulse: {
 		component: Pulse,
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#ff00ff',
-			endColor: '#00ffff',
 			tunnelDepth: 2,
 			twist: 2,
 			layers: 3,
@@ -36,6 +35,7 @@ export const shaderExamples = {
 			bpm: 120,
 			timeOffsetInSeconds: 0,
 			inputGainDb: 0,
+			...galleryLook.pulse,
 		},
 		controls: [
 			color('startColor', 'Primary Color'),
@@ -70,10 +70,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			skyColor: '#0a0a1a',
-			buildingColor: '#1a1a2e',
-			streetColor: '#0d0d15',
-			lightColor: '#ffaa44',
 			cameraHeight: 3,
 			gridDensity: 2,
 			carDensity: 25,
@@ -83,6 +79,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.rooftop,
 		},
 		controls: [
 			color('skyColor', 'Atmosphere Color'),
@@ -117,10 +114,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			stoneColor: '#6b6bff',
-			glassColor1: '#4f4f4f',
-			glassColor2: '#3366ff',
-			lightColor: '#ffcc88',
 			hideMosaic: false,
 			mosaicColor: '#688bff',
 			speed: 0.5,
@@ -131,6 +124,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.cathedral,
 		},
 		controls: [
 			color('stoneColor', 'Stone Color'),
@@ -166,9 +160,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			color1: '#1e00ff',
-			color2: '#73ff00',
-			glowColor: '#d6d6d6',
 			speed: 0.5,
 			swirl: 1,
 			distortion: 0.3,
@@ -178,6 +169,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.liquid,
 		},
 		controls: [
 			color('color1', 'Color 1'),
@@ -211,9 +203,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			color1: '#c0c0c0',
-			color2: '#d4af37',
-			color3: '#b87333',
 			textureSrc: '',
 			textureScale: 1,
 			textureBlend: 0.5,
@@ -227,6 +216,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.chrome,
 		},
 		controls: [
 			color('color1', 'Metal Color 1'),
@@ -263,9 +253,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			color1: '#3b82f6',
-			color2: '#f97316',
-			glowColor: '#ec4899',
 			speed: 0.5,
 			scale: 1,
 			thickness: 1,
@@ -276,6 +263,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.neuron,
 		},
 		controls: [
 			color('color1', 'Color 1'),
@@ -310,9 +298,6 @@ export const shaderExamples = {
 		width: 1280,
 		height: 720,
 		props: {
-			color1: '#ff6b00',
-			color2: '#00a8ff',
-			glowColor: '#ffffff',
 			textureSrc: '',
 			speed: 0.5,
 			scale: 1,
@@ -324,6 +309,7 @@ export const shaderExamples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.matrix,
 		},
 		controls: [
 			color('color1', 'Primary Color'),

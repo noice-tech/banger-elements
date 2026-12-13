@@ -4,6 +4,7 @@ import test from 'node:test';
 import {StudioProtocolInternals} from '@remotion/studio-protocol';
 import {configuredPayload, type SourcePayload} from '../src/components/configured-source';
 import {examples, DEMO_SONG_AUDIO} from '../src/components/preview/examples';
+import {lookFor} from '../src/components/preview/gallery-look';
 import {sourceSettings} from '../../../packages/elements/scripts/source-settings';
 import {catalog} from '../../../packages/elements/src/catalog';
 
@@ -115,5 +116,22 @@ test('each downloaded asset stays in the payload until the user replaces it in t
 				initialProps: own.element.initialProps,
 			});
 		}
+	}
+});
+
+test('installing from a gallery tile ships the look the tile shows', () => {
+	for (const {slug} of catalog) {
+		const template: SourcePayload = JSON.parse(
+			readFileSync(
+				new URL(`../../../packages/elements/dist/payloads/${slug}.json`, import.meta.url),
+				'utf8',
+			),
+		);
+		const size = template.element.dimensions ?? {width: 1280, height: 720};
+		const result = configuredPayload(template, {...lookFor(slug), ...size});
+		const defaults = sourceSettings(result.element.sourceCode);
+		for (const [key, value] of Object.entries(lookFor(slug)))
+			assert.equal(defaults[key]?.value, value, `${slug}: ${key}`);
+		assert.deepEqual(result.element.dimensions, template.element.dimensions, slug);
 	}
 });
