@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ControlField} from '../src/components/preview/ControlField';
+import {ControlField} from '../src/components/preview/control-field';
 import {responsePresets} from '../src/components/preview/controls';
-import {PreviewControls} from '../src/components/preview/PreviewControls';
+import {PreviewControls} from '../src/components/preview/preview-controls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
 

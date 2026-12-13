@@ -1,4 +1,4 @@
-import {Collection} from '../components/site/Collection';
+import {Collection} from '../components/site/collection';
 import {pageMeta} from '../lib/site';
 import {wrap} from '../components/ui';
 

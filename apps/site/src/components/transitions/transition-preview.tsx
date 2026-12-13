@@ -5,9 +5,9 @@ import {getHtmlInCanvasUnsupportedMessage, HtmlInCanvas} from 'remotion';
 import {skyShiftColors} from '../../../../../packages/elements/src/elements/sky-shift/sky-shift';
 import {agentPrompt} from '../../data/transition-guide';
 import {highlightCode} from '../highlight';
-import {RecordedClip} from '../site/RecordedClip';
+import {RecordedClip} from '../site/recorded-clip';
 import type {PreviewValue} from '../preview-config';
-import {ControlField} from '../preview/ControlField';
+import {ControlField} from '../preview/control-field';
 import {usePlayerReady} from '../preview/player';
 import {
 	advanced,
