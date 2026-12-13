@@ -24,6 +24,7 @@ export const shaderDetails = {
 			'skyColor / buildingColor / streetColor / lightColor — city palette',
 			'cameraHeight / gridDensity / carDensity / fog — skyline and lights',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -41,6 +42,7 @@ export const shaderDetails = {
 			'mosaicColor / hideMosaic — tint or hide the mosaic windows without changing the lamps',
 			'columnScale / glassGlow / fog / speed — architecture and movement',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -56,6 +58,7 @@ export const shaderDetails = {
 			'color1 / color2 / glowColor — liquid palette',
 			'swirl / distortion / tunnelRadius / fog — tunnel shape',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -72,6 +75,7 @@ export const shaderDetails = {
 			'warpIntensity / warpSpeed / bumpStrength / specularPower — metal surface',
 			'textureSrc / textureScale / textureBlend — optional CORS-accessible image tiled over the metal; scale and blend need an image',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -87,6 +91,7 @@ export const shaderDetails = {
 			'color1 / color2 / glowColor — neural palette',
 			'scale / thickness / reflection / fog / cameraMovement — structure and camera',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -103,6 +108,7 @@ export const shaderDetails = {
 			'scale / iterations / spread / colorCycle / glow — structure and treatment',
 			'textureSrc — optional CORS-accessible noise image; empty uses procedural noise',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:

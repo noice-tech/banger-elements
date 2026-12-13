@@ -70,7 +70,7 @@ const eyeSchema = {
 		max: 2,
 		step: 0.1,
 		description: 'Impact',
-		hiddenFromList: false,
+		hiddenFromList: true,
 	},
 	responseSmoothness: {
 		type: 'number',
@@ -79,7 +79,7 @@ const eyeSchema = {
 		max: 1,
 		step: 0.1,
 		description: 'Response smoothness',
-		hiddenFromList: false,
+		hiddenFromList: true,
 	},
 	detail: {
 		type: 'number',
@@ -88,7 +88,7 @@ const eyeSchema = {
 		max: 2,
 		step: 0.1,
 		description: 'High-frequency detail',
-		hiddenFromList: false,
+		hiddenFromList: true,
 	},
 	dynamics: {
 		type: 'number',
@@ -97,7 +97,7 @@ const eyeSchema = {
 		max: 1,
 		step: 0.1,
 		description: 'Musical dynamics',
-		hiddenFromList: false,
+		hiddenFromList: true,
 	},
 	inputGainDb: {
 		type: 'number',

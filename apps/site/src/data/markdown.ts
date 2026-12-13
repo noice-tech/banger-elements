@@ -14,6 +14,7 @@ type Field = {
 	max: number | null;
 	options: string[] | null;
 	shownWhen: {control: string; values: string[]} | null;
+	inStudio: boolean;
 };
 type Element = (typeof elements)[number];
 
@@ -100,15 +101,20 @@ const rangeOf = (field: Field) => {
 };
 
 const props = (element: Element) => {
-	const rows = (fields as Record<string, Field[]>)[element.slug]!.map((field) => {
+	const elementFields = (fields as Record<string, Field[]>)[element.slug]!;
+	const rows = elementFields.map((field) => {
 		const range = rangeOf(field);
 		const shown = field.shownWhen
 			? `Only used when \`${field.shownWhen.control}\` is ${or(field.shownWhen.values.map((value) => code(`'${value}'`)))}.`
 			: '';
+		const codeOnly = field.inStudio ? '' : 'Code only. Studio has no control for it.';
 		const sentence = field.description?.replace(/([^.!?)])$/, '$1.') ?? '';
-		const description = [sentence, shown].filter(Boolean).join(' ');
+		const description = [sentence, shown, codeOnly].filter(Boolean).join(' ');
 		return `| ${code(field.name)} | ${field.type} | ${formatDefault(field)} | ${cell(range)} | ${cell(description)} |`;
 	});
+	const studio = elementFields.every((field) => field.inStudio)
+		? 'Studio shows these as controls when you select the Element.'
+		: 'Studio shows these as controls when you select the Element, except the ones marked code only.';
 	if (fillsComposition(element))
 		rows.push(
 			'| `width`, `height` | number | composition size | 16 to 3840 | Optional fixed size instead of filling the composition. |',
@@ -116,7 +122,7 @@ const props = (element: Element) => {
 	return [
 		'## Props',
 		'',
-		'Every prop is optional. Studio shows these as controls when you select the Element.',
+		`Every prop is optional. ${studio}`,
 		'',
 		'| Prop | Type | Default | Range or options | Description |',
 		'| --- | --- | --- | --- | --- |',
