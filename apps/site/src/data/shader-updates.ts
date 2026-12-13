@@ -34,7 +34,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through illuminated arches and stained glass.',
 		description:
-			'Kicks send light from the sanctuary through successive arches. Stained glass follows the mids and dust catches the treble.',
+			'Light travels between the side lamps and up the stained-glass panels. The floor reflects each pulse a moment later.',
 		controls: [
 			'stoneColor / glassColor1 / glassColor2 / lightColor — architecture palette',
 			'columnScale / glassGlow / fog / speed — architecture and movement',
@@ -49,7 +49,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Flow through a swirling, luminous liquid tunnel.',
 		description:
-			'Bass pushes the tunnel walls outward. Pressure waves roll through the liquid and leave a smaller ripple behind.',
+			'Bass bends the currents along the tunnel walls. Highlights ripple through the liquid and settle after each hit.',
 		controls: [
 			'color1 / color2 / glowColor — liquid palette',
 			'swirl / distortion / tunnelRadius / fog — tunnel shape',
@@ -80,7 +80,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Explore an illuminated network of neural structures.',
 		description:
-			'Electric pulses travel along branching fibers, with smaller delayed discharges and treble sparks.',
+			'The two sides of the neural tissue flex and light up in succession. High notes catch the reflective folds.',
 		controls: [
 			'color1 / color2 / glowColor — neural palette',
 			'scale / thickness / reflection / fog / cameraMovement — structure and camera',
@@ -95,7 +95,7 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'An evolving field of colorful fractal interference.',
 		description:
-			'Impacts shear a flowing interference field. Percussion splits the contours and treble reveals fine lines.',
+			'Impacts bend a flowing interference pattern while percussion shifts its colors and treble catches the folds.',
 		controls: [
 			'color1 / color2 / glowColor — pattern palette',
 			'scale / iterations / spread / colorCycle / glow — structure and treatment',

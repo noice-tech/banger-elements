@@ -88,7 +88,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Race through a twisting tunnel of light.',
 		description:
-			'Kicks send compression rings down a swirling tunnel. Percussion lights up fine streaks around the rim.',
+			'Kicks light up the swirling tunnel walls in sequence. Percussion picks out fine streaks around the rim.',
 		controls: [
 			'baseColor — tunnel tint',
 			'volume / depth / pattern — tunnel structure',
@@ -238,7 +238,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through an endless field of surreal watching eyes.',
 		description:
-			'Pupils contract on hits and dilate with sustained bass. Individual eyes respond with slightly different timing.',
+			'The glossy skin stretches and ripples around each eye as the pupils contract on hits and dilate with sustained bass.',
 		controls: [
 			'startColor / endColor / colorful / dark — color treatment',
 			'amount / smoothness / volume — eye field geometry',
@@ -269,7 +269,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'An eclipsed moon wrapped in stars and a live spectrum.',
 		description:
-			'A fixed lunar disk surrounded by a moving spectral corona. Kicks launch rings of light into the sky.',
+			'Cloud banks rise in sequence beneath a steady moon. Treble catches their edges as each swell rolls toward the foreground.',
 		controls: [
 			'startColor / moonColor — sky and moon palette',
 			'hideMoon / hideAudio — independently hide the moon or spectrum',
@@ -299,7 +299,7 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'A restrained audio-reactive gradient sky with optional stars.',
 		description:
-			'Two soft pools of light drift with the bass and mids. Optional stars catch the treble.',
+			'Soft washes of color drift across each other with the bass and mids. Optional stars catch the treble.',
 		controls: [
 			'backgroundColor / intensifyColor / starsColor — palette',
 			'enableStars / stars / pattern — star field and flicker',

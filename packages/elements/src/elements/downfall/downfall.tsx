@@ -1018,7 +1018,7 @@ void main() {
     vec3 ro = camPath(speed); 
     vec3 lk = camPath(speed + .5);  
     vec3 lp = camPath(speed + .5) + vec3(0, .25, 0); 
-    float FOV = 2.0 + 0.12 * iKick + 0.16 * iDrop - 0.05 * iBuild;
+    const float FOV = 2.0;
     vec3 fwd = normalize(lk-ro);
     vec3 rgt = normalize(vec3(fwd.z, 0, -fwd.x));
     vec3 up = (cross(fwd, rgt));

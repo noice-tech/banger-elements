@@ -764,7 +764,7 @@ void main()
     float r0 = length(nuv);
     float delay = 0.255 * smoothstep(0.0, 1.4, r0);
     float growth = impulse(delay).x - 0.35 * impulse(delay + 0.14).x;
-    vec2 uv = nuv * (1.0 - 0.055 * growth - 0.075 * iPressure);
+    vec2 uv = nuv * (1.0 - 0.012 * growth - 0.022 * iPressure);
     vec2 viewing = nuv;
     vec2 uv0 = uv;
     vec3 compiled = vec3(0.2);
@@ -777,7 +777,7 @@ void main()
 
     vec2 luv;
     luv = uv;
-    luv /= max(0.0001, iCubeScale * (1.0 + 0.055 * iSub + 0.04 * growth));
+    luv /= max(0.0001, iCubeScale * (1.0 + 0.022 * iSub + 0.013 * growth));
 
     vec3 d2 = e + luv.x * u + luv.y * v;
     vec3 a = (e + .1) / d2;

@@ -676,9 +676,7 @@ float map(vec3 p) {
 
   if (windows < stone && windows < 0.5) {
     objID = 2.0;
-  }
-
-  if (tiles < columns && tiles < walls && tiles < vault) {
+  } else if (tiles == stone) {
     objID = 3.0;
   }
 
@@ -781,13 +779,12 @@ void main() {
 
     if (saveObjID > 1.5 && saveObjID < 2.5) {
       vec3 glassCol = stainedGlassColor(pos);
-      float pane = mix(iWarmth, iPresence, smoothstep(2.4, 5.2, pos.y));
-      float glow = iGlassGlow * (0.92 + 0.55 * pane + 0.7 * strike.x);
-
-      float windowLight = max(0.0, -nor.x);
-      col = glassCol * glow * (0.5 + windowLight);
-
-      col += vec3(1.0, 0.9, 0.8) * highLevel * 0.12;
+      float pane = mix(iWarmth, iPresence, smoothstep(4.6, 5.5, pos.y));
+      float side = step(0.0, pos.x);
+      vec2 lamp = impulse(0.78 * delay + 0.06 * side + 0.09 * smoothstep(4.5, 5.4, pos.y));
+      float glow = iGlassGlow * (0.24 + 0.38 * pane + 0.85 * lamp.x + 0.36 * lamp.y);
+      vec3 enamel = mix(glassCol, vec3(0.84, 0.91, 1.0), 0.08 + 0.32 * lamp.x);
+      col = enamel * glow * (0.68 + 0.32 * abs(nor.x));
 
     } else {
       vec3 li = normalize(lp - pos);
@@ -824,21 +821,38 @@ void main() {
 
         float rim = 1.0 - max(dot(nor, -rd), 0.0);
         rim = pow(rim, 3.0);
-        col += iLightColor * rim * (0.16 * bassLevel + 0.38 * strike.y);
-        col += light * vault * (0.36 * strike.x + 0.09 * echo + 0.065 * iEnergy) * ao;
+        col += iLightColor * rim * (0.055 * bassLevel + 0.10 * strike.y);
+        col += light * vault * (0.078 * strike.x + 0.035 * echo + 0.028 * iEnergy) * ao;
       }
     }
 
     float naveWidth = 3.0 * iColumnScale;
 
-    vec3 winPos = pos;
-    winPos.z = mod(pos.z + columnSpacing * 0.5, columnSpacing) - columnSpacing * 0.5;
+    float lampZ = bay * columnSpacing;
+    float spill = exp(-1.2 * abs(pos.z - lampZ) - 0.52 * abs(pos.y - 4.7));
+    float wall = smoothstep(naveWidth - 0.6, naveWidth + 1.0, abs(pos.x));
+    col += mix(iGlassColor1, iGlassColor2, 0.36) * wall * spill * iGlassGlow * (0.08 + 0.48 * strike.x + 0.18 * echo);
 
-    float leftBeam = lightBeam(pos, vec3(-naveWidth - 1.0, 4.5, winPos.z), vec3(1.0, -0.3, 0.0), bassLevel);
-    float rightBeam = lightBeam(pos, vec3(naveWidth + 1.0, 4.5, winPos.z), vec3(-1.0, -0.3, 0.0), bassLevel);
+    if (wall > 0.98 && abs(nor.x) > 0.95 && saveObjID < 1.5) {
+      vec2 panel = vec2((pos.z - lampZ) / columnSpacing, (pos.y - 2.67) / 2.5);
+      float frame = max(abs(panel.x) * 5.2, abs(panel.y) * 2.0);
+      float inset = 1.0 - smoothstep(0.94, 1.0, frame);
+      vec2 cells = (panel + vec2(0.19, 0.5)) * vec2(8.0, 5.0);
+      vec2 lead = abs(fract(cells) - 0.5);
+      float glass = 1.0 - smoothstep(0.39, 0.49, max(lead.x, lead.y));
+      float row = clamp(floor(cells.y) * 0.25, 0.0, 1.0);
+      vec2 flash = impulse(delay * 0.68 + row * 0.16 + 0.04 * step(0.0, pos.x));
+      float band = mix(iLowFreq, iPresence, row);
+      float power = 0.05 + 0.24 * band + 0.54 * flash.x + 0.26 * flash.y;
+      vec3 tint = mix(iGlassColor1, iGlassColor2, 0.5 + 0.45 * sin(floor(cells.x) + 1.8 * floor(cells.y) + bay));
+      col += mix(tint, vec3(0.78, 0.85, 1.0), 0.17) * inset * glass * power * iGlassGlow;
+    }
+
+    float leftBeam = lightBeam(pos, vec3(-naveWidth - 1.0, 4.5, lampZ), vec3(1.0, -0.3, 0.0), bassLevel);
+    float rightBeam = lightBeam(pos, vec3(naveWidth + 1.0, 4.5, lampZ), vec3(-1.0, -0.3, 0.0), bassLevel);
 
     vec3 beamColor = mix(iGlassColor1, iGlassColor2, 0.5) * iGlassGlow;
-    col += beamColor * (leftBeam + rightBeam) * (0.3 + bassLevel * 0.12 + strike.x * 0.7);
+    col += beamColor * (leftBeam + rightBeam) * (0.056 + bassLevel * 0.015 + strike.x * 0.042);
 
     float candleFlicker = 0.8 + 0.2 * sin(iGlobalTime * 10.0 + pos.z * 2.0);
     candleFlicker *= (1.0 + midLevel * 0.3);
@@ -852,8 +866,6 @@ void main() {
   float fogAmount = 1.0 - exp(-t * t / FAR / FAR * 10.0 * fogDensity);
   vec3 fogColor = mix(iStoneColor * 0.1, iLightColor * 0.1, 0.5);
   col = mix(col, fogColor, fogAmount);
-  float sanctuary = exp(-length(uv * vec2(5.5, 3.8)) / (1.0 + 0.65 * iDrop));
-  col += iLightColor * sanctuary * (0.11 * iEnergy + 0.42 * iKick + 0.64 * iDrop);
 
   float dustBase = noise(vec3(uv * 10.0, iGlobalTime * 0.5)) * 0.02;
   float dustSparkle = noise(vec3(uv * 30.0, iGlobalTime * 2.0));
@@ -861,7 +873,7 @@ void main() {
   float dust = dustBase + dustSparkle;
   col += iLightColor * dust * (1.0 + bassLevel);
 
-  col = clamp(col, 0.0, 1.0);
+  col /= 1.0 + max(0.0, max(col.r, max(col.g, col.b)) - 0.85);
 
 
   outColor = vec4(col, 1.0);

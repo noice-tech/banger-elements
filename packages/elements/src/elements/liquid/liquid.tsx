@@ -856,9 +856,7 @@ float turbulentField(vec3 q) {
   return dot(cos(q1 * 1.1), sin(EULER * q * 1.3));
 }
 
-vec3 spectrumRibbons(vec3 p, float time) {
-  float angle = atan(p.y, p.x);
-  float normalizedAngle = (angle + 3.14159) / 6.28318;
+vec3 spectrumRibbons(vec3 p, float time, float normalizedAngle) {
 
   float flowOffset = p.z * 0.15 + time * 0.1;
   float ribbonDist = abs(fract(normalizedAngle * 16.0 + flowOffset * 3.0) - 0.5);
@@ -873,10 +871,10 @@ vec3 spectrumRibbons(vec3 p, float time) {
   return tint * ribbon * amplitude * (1.0 + iAir);
 }
 
-float spectrumDistortion(vec3 p, float time, float radius) {
+float spectrumDistortion(vec3 p, float time, float radius, float azimuth) {
   float depthSample = fract(p.z * 0.08 + time * 0.04);
   float radialSample = fract(radius * 0.5);
-  float angleSample = fract(atan(p.y, p.x) / 6.28318 + time * 0.02);
+  float angleSample = fract(azimuth + time * 0.02);
 
   float depthAmp = texture(iSoundTexture, vec2(depthSample, 0.5)).r;
   float radialAmp = texture(iSoundTexture, vec2(radialSample, 0.5)).r;
@@ -899,24 +897,26 @@ void main() {
   float crest = impulse(delay).x;
   float recoil = impulse(delay + 0.115).x;
   float pressure = crest - 0.52 * recoil;
-  uv *= 1.0 - 0.085 * pressure - 0.06 * iDrop;
+  float azimuth = dot(uv, uv) > 1e-10 ? atan(uv.y, uv.x) / 6.283185 : 0.0;
   vec3 marchPos = vec3(0.0, 0.0, t);
   vec3 marchDir = normalize(vec3(uv, 1.0));
 
   vec3 glow = vec3(0.0);
 
   float swirlAmount = iSwirl;
-  float distortAmount = iDistortion * (1.0 + 0.16 * iEnergy);
+  float distortAmount = iDistortion;
 
   for (float step = 0.0; step < 12.0; step += 1.0) {
     vec3 p = marchPos;
     float radius = length(p.xy);
 
-    float specDist = spectrumDistortion(p, t, radius);
+    float specDist = min(0.35, spectrumDistortion(p, t, radius, azimuth));
 
     vec2 warped = p.xy;
     float swirlAngle = t * 1.4 * swirlAmount + p.z * 2.8 * swirlAmount;
-    swirlAngle += specDist * 2.0 + 0.36 * mids * sin(p.z * 0.7 - t) + 0.15 * pressure;
+    vec2 flow = sin(2.1 * p.yx + vec2(p.z - t, -0.8 * p.z));
+    warped += flow * (0.09 * pressure + 0.055 * mids) * smoothstep(0.2, 1.6, radius);
+    swirlAngle += specDist + 0.09 * mids * sin(p.z * 0.7 - t);
     warped = spiralWarp(sin(warped), swirlAngle);
     vec3 sampleP = vec3(warped, p.z);
 
@@ -926,16 +926,14 @@ void main() {
     float separation = 0.0015 + abs(turb1 - turb2 * 0.35);
 
     float current = sin(1.7 * p.z - t + 2.0 * p.y);
-    float dynamicRadius = iTunnelRadius * (1.0 + specDist * 0.32 + 0.13 * iSub
-      + bass * current * 0.06 + pressure * 0.09 + 0.07 * iDrop);
-    separation = max(separation, dynamicRadius - radius);
+    separation = max(separation, iTunnelRadius - radius);
 
-    float waveAmp = 0.18 + specDist * 0.3;
+    float waveAmp = 0.18 + smoothstep(0.4, 1.6, radius) * (specDist * 0.2 + current * 0.045 * bass);
     separation += abs(p.y * 0.7 + sin(p.z + t * 0.12 + p.x * 1.4)) * waveAmp;
 
     marchPos += marchDir * separation;
 
-    vec3 ribbons = spectrumRibbons(p, t);
+    vec3 ribbons = spectrumRibbons(p, t, azimuth + 0.5 + 0.04 * flow.x * pressure);
 
     float angle = step * 0.5 + p.z * 0.3 + radius * 2.0 + bass * 0.5;
 
@@ -966,17 +964,6 @@ void main() {
   vec3 result = filmicCurve(glow * glow / 850.0);
 
   result = pow(max(result, vec3(0.0)), vec3(1.08));
-
-  float screenAngle = atan(uv.y, uv.x);
-  float normalizedScreenAngle = (screenAngle + 3.14159) / 6.28318;
-  float screenRadius = length(uv);
-
-  float ray = normalizedScreenAngle * 24.0 + 0.6 * sin(screenRadius * 5.0 - t);
-  float rayBand = fract(round(ray) / 24.0);
-  float rayAmp = min(1.0, texture(iSoundTexture, vec2(rayBand, 0.5)).r * iResponsive * 2.0);
-  float inRay = 1.0 - smoothstep(0.0, 0.46, abs(ray - round(ray)));
-  float inLength = 1.0 - smoothstep(0.1, 0.45 + rayAmp, screenRadius);
-  result += mix(iColor2, iGlowColor, rayBand) * inRay * inLength * rayAmp * 0.26;
 
   float haze = 1.0 - exp(-length(marchPos - vec3(0.0, 0.0, t)) * iFog * 0.012);
   vec3 hazeCol = mix(iColor1, iColor2, 0.5) * 0.04;

@@ -929,7 +929,10 @@ vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTim
   vec2 clipId = floor(gridUV);
   vec2 blockUV = fract(gridUV);
   float distanceToHub = avenue.x + avenue.y;
-  vec2 traffic = impulse(min(0.48, distanceToHub * 0.55));
+  vec2 blockSeed = hash2(clipId + 19.0);
+  vec2 streetId = floor(gridUV + 0.5);
+  vec2 routes = hash2(streetId + 7.0);
+  vec2 traffic = impulse(0.35 * smoothstep(0.0, 1.5, distanceToHub) + 0.12 * routes.x);
   float district = hash(floor(clipId / 3.0));
   float power = district < 0.38 ? iLowFreq : (district < 0.76 ? iMidFreq : iPresence);
 
@@ -944,9 +947,10 @@ vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTim
 
     col += streetSpectrumReflection(uv, globalTime);
 
-    float lineGlow = 0.3 + bassLevel * 0.32 + traffic.x * 0.95;
-    col += iLightColor * (0.48 * traffic.x + 0.18 * iDrop);
-    if (isStreetX && isStreetY) col += vec3(0.65, 0.82, 1.0) * traffic.y * 0.85;
+    float activeRoute = smoothstep(0.15, 0.86, routes.y + 0.12 * sin(time + routes.x * 6.28));
+    float lineGlow = 0.19 + activeRoute * (0.32 * bassLevel + traffic.x);
+    col += iLightColor * activeRoute * (0.42 * traffic.x + 0.14 * iDrop);
+    if (isIntersection) col += vec3(0.65, 0.82, 1.0) * traffic.y * routes.x * 0.76;
     if (isStreetX && !isStreetY) {
       float lineY = mod(blockUV.y * 10.0 + time * 0.5, 1.0);
       if (lineY > 0.4 && lineY < 0.6) {
@@ -969,7 +973,7 @@ vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTim
       float distFromEdge = min(blockUV.y, 1.0 - blockUV.y);
       edgeStroke = max(edgeStroke, exp(-abs(distFromEdge - streetWidth) * 80.0));
     }
-    col += iLightColor * edgeStroke * (bassLevel * 0.25 + 0.6 * traffic.x);
+    col += iLightColor * edgeStroke * (bassLevel * 0.16 + 0.64 * activeRoute * traffic.x);
 
     float lampSpacing = 0.25;
     for (float i = 0.0; i < 4.0; i++) {
@@ -998,23 +1002,26 @@ vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTim
     vec2 roofUV = (blockUV - streetWidth) / (1.0 - 2.0 * streetWidth);
     col += iBuildingColor * rooftopDetail(roofUV, clipId) * 0.5;
 
-    vec2 windowGrid = roofUV * vec2(4.0, 6.0);
+    vec2 roomCount = floor(vec2(3.0, 4.0) + blockSeed * vec2(4.0, 5.0));
+    vec2 windowGrid = roofUV * roomCount;
     vec2 windowId = floor(windowGrid);
     vec2 windowUV = fract(windowGrid);
 
     float resident = hash(clipId * 100.0 + windowId);
-    float threshold = 0.72 - 0.22 * power - 0.12 * iEnergy;
+    float shift = sin(time * (0.28 + 0.5 * resident) + 6.28 * resident + windowId.y);
+    float threshold = 0.72 + 0.25 * (blockSeed.y - 0.5) - 0.22 * power - 0.14 * shift - 0.09 * traffic.x;
     float windowOn = smoothstep(threshold - 0.08, threshold + 0.08, resident);
 
     float windowShape = step(0.2, windowUV.x) * step(windowUV.x, 0.8) *
                         step(0.15, windowUV.y) * step(windowUV.y, 0.85);
 
-    col += iLightColor * windowOn * windowShape * (0.45 + 0.27 * power);
+    vec3 room = mix(iLightColor, vec3(0.58, 0.73, 1.0), 0.52 * pow(blockSeed.x, 4.0));
+    col += room * windowOn * windowShape * (0.38 + 0.38 * power + 0.18 * shift);
     col += vec3(0.68, 0.82, 1.0) * windowShape * step(0.95, resident) * iShimmer * 0.6;
 
     float edgeDist = min(min(roofUV.x, 1.0 - roofUV.x), min(roofUV.y, 1.0 - roofUV.y));
     float edgeGlow = exp(-edgeDist * 30.0) * 0.3;
-    col += iLightColor * edgeGlow * (0.45 + power * 0.48 + traffic.x * 0.9);
+    col += iLightColor * edgeGlow * (0.35 + blockSeed.y * (power * 0.54 + traffic.x * 0.83));
   }
 
   return col;
@@ -1074,7 +1081,7 @@ vec3 carLights(vec2 uv, float time, float bassLevel, float midLevel, float highL
     vec2 stretchedPos = toLight;
     float alongDir = dot(toLight, -carDir);
     if (alongDir > 0.0) {
-      stretchedPos -= carDir * alongDir * (1.0 - 1.0/trailStretch);
+      stretchedPos += carDir * alongDir * (1.0 - 1.0/trailStretch);
     }
     float trailDist = length(stretchedPos);
 
