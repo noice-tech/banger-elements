@@ -8,7 +8,15 @@ import {
 	Neuron,
 	Matrix,
 } from '../../../../../packages/elements/dist/components';
-import {color, range, numberControl, type Control, musicDefaults, musicControls} from './controls';
+import {
+	booleanControl,
+	color,
+	range,
+	numberControl,
+	type Control,
+	musicDefaults,
+	musicControls,
+} from './controls';
 export const shaderExamples = {
 	pulse: {
 		component: Pulse,
@@ -113,6 +121,8 @@ export const shaderExamples = {
 			glassColor1: '#4f4f4f',
 			glassColor2: '#3366ff',
 			lightColor: '#ffcc88',
+			hideMosaic: false,
+			mosaicColor: '#688bff',
 			speed: 0.5,
 			columnScale: 1,
 			glassGlow: 2,
@@ -126,7 +136,9 @@ export const shaderExamples = {
 			color('stoneColor', 'Stone Color'),
 			color('glassColor1', 'Glass Color 1'),
 			color('glassColor2', 'Glass Color 2'),
-			color('lightColor', 'Light Color'),
+			color('lightColor', 'Ambient light color'),
+			booleanControl('hideMosaic', 'Hide mosaic windows'),
+			color('mosaicColor', 'Mosaic window color'),
 			range('speed', 'Speed', 0.1, 2, 0.1),
 			range('columnScale', 'Column Scale', 0.5, 2, 0.1),
 			range('glassGlow', 'Glass Glow', 0.5, 5, 0.5),

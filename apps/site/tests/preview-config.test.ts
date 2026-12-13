@@ -8,6 +8,19 @@ import {PreviewControls} from '../src/components/preview/PreviewControls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
 
+test('Cathedral: hiding the mosaic hides only its color picker', () => {
+	const {props, controls} = examples.cathedral;
+	assert.equal(props.hideMosaic, false);
+	assert.ok(controls.some(({key, type}) => key === 'hideMosaic' && type === 'boolean'));
+	assert.ok(controls.some(({key, type}) => key === 'mosaicColor' && type === 'color'));
+	assert.ok(isControlVisible('cathedral', props, 'mosaicColor'));
+	const hidden = {...props, hideMosaic: true};
+	assert.deepEqual(
+		controls.filter(({key}) => !isControlVisible('cathedral', hidden, key)).map(({key}) => key),
+		['mosaicColor'],
+	);
+});
+
 test('Trip: preview controls preserve the original shader controls', () => {
 	const {props, controls} = examples.trip;
 	assert.equal(props.baseColor, '#ff00ff');
