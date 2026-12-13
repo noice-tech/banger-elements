@@ -166,7 +166,7 @@ const neuronSchema = {
 	},
 	cameraMovement: {
 		type: 'number',
-		default: 2.5,
+		default: 0.1,
 		min: 0,
 		max: 5,
 		step: 0.1,
@@ -1256,7 +1256,7 @@ function drawNeuron(state: NeuronState, frame: NeuronFrame) {
 	gl.uniform1f(uniforms.iReflection, bounded(frame.reflection, 0, 1, 0.5));
 	gl.uniform1f(uniforms.iFog, bounded(frame.fog, 0, 2, 0.5));
 	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 10, 2));
-	gl.uniform1f(uniforms.iCameraMovement, bounded(frame.cameraMovement, 0, 5, 2.5));
+	gl.uniform1f(uniforms.iCameraMovement, bounded(frame.cameraMovement, 0, 5, 0.1));
 	gl.activeTexture(gl.TEXTURE0);
 	gl.bindTexture(gl.TEXTURE_2D, state.audioTexture);
 	const data = new Uint8Array(frame.bars.length * 4);

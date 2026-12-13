@@ -38,6 +38,8 @@ export const imageInputs: Partial<
 > = {
 	halo: {prop: 'artworkSrc', label: 'Artwork', dependents: []},
 	chrome: {prop: 'textureSrc', label: 'Texture', dependents: ['textureScale', 'textureBlend']},
+	downfall: {prop: 'textureSrc', label: 'Texture', dependents: []},
+	rain: {prop: 'textureSrc', label: 'Background texture', dependents: []},
 };
 
 const circleVariantControls: Record<string, string[]> = {
@@ -49,10 +51,18 @@ const circleVariantControls: Record<string, string[]> = {
 	dotSize: ['dotted-ring'],
 };
 
+const conditionalControls: Partial<
+	Record<string, Record<string, (props: Record<string, PreviewValue>) => boolean>>
+> = {
+	cathedral: {mosaicColor: (props) => !props.hideMosaic},
+	flowers: {color: (props) => props.colorMode === 'solid'},
+	waveform: {color: (props) => props.colorMode !== 'frequency'},
+	oscilloscope: {timeSpanMs: (props) => props.displayMode !== 'single-cycle'},
+};
+
 export function isControlVisible(slug: string, props: Record<string, PreviewValue>, key: string) {
-	if (slug === 'cathedral' && key === 'mosaicColor') return !props.hideMosaic;
-	if (slug === 'waveform' && key === 'color') return props.colorMode !== 'frequency';
-	if (slug === 'oscilloscope' && key === 'timeSpanMs') return props.displayMode !== 'single-cycle';
+	const condition = conditionalControls[slug]?.[key];
+	if (condition) return condition(props);
 	if (!['circle', 'spectre'].includes(slug)) return true;
 	if (key === 'middleColor') return props.colorMode === 'gradient-3';
 	if (['startColor', 'endColor'].includes(key)) return props.colorMode !== 'rainbow';
