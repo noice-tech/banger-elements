@@ -6,6 +6,7 @@
 		"**/.react-router/**",
 		"**/build/**",
 		"out/**",
+		"brand/**",
 		"**/public/**",
 		"tools/oxlint/comments/fixtures/**"
 	],
