@@ -6,3 +6,4 @@ tmp/
 **/dist/
 out/
 public/
+.agents/
