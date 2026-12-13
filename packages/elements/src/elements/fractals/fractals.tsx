@@ -745,7 +745,8 @@ void main() {
 		orientation = vec2(-orientation.y, orientation.x);
 		float phase = iGlobalTime + 0.22 * hit.y * petal.x * petal.y;
 		float ridge = abs(sin(fold * iPattern + phase));
-		float width = 0.08 * (1.0 + 0.5 * hit.x + 0.18 * band);
+		float push = 0.5 * hit.x + 0.18 * band;
+		float width = 0.08 * pow(4.0 / depth, 1.5) * (1.0 + push / (1.0 + push));
 		float glow = pow(width / max(0.0008, ridge), 1.2);
 		vec3 hue = trans(r + i * 0.4 + iGlobalTime * 0.4 + 0.025 * iBrightness);
 		compiled += weight * hue * glow;
