@@ -12,6 +12,11 @@
 			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
 			"outputs": []
 		},
+		"@banger-elements/site#typecheck": {
+			"dependsOn": ["^build", "build"],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+			"outputs": [".react-router/**"]
+		},
 		"test": {
 			"dependsOn": ["build"],
 			"inputs": ["$TURBO_DEFAULT$"],
