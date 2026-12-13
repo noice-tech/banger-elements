@@ -11,7 +11,7 @@ import type {Route} from './+types/transition';
 import {media} from '../lib/media';
 import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
-import {prose, wrapDocs, wrapWide} from '../components/ui';
+import {measure, pageBottom, pageTop, prose, wrap} from '../components/ui';
 
 const TransitionPreview = lazy(() => import('../components/transitions/transition-preview'));
 
@@ -59,8 +59,8 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 
 	return (
 		<>
-			<div className={wrapWide}>
-				<header className="pt-[clamp(2rem,4vw,3rem)] pb-7">
+			<div className={wrap}>
+				<header className={`${pageTop} pb-7`}>
 					<h1
 						id="_top"
 						className="text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[0.98] tracking-[-0.05em]"
@@ -109,9 +109,9 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 				</div>
 			</div>
 
-			<div className={`${wrapDocs} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
-				<p>{entry.description}</p>
-				<div className={prose}>
+			<div className={`${wrap} ${pageBottom} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
+				<p className={measure}>{entry.description}</p>
+				<div className={`${prose} ${measure}`}>
 					<h2 id="how-to-use">How to use</h2>
 					<p>
 						Use Remotion {entry.minRemotionVersion} or newer. Download the file into{' '}

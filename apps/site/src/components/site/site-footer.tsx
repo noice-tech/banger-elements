@@ -2,9 +2,9 @@ import {Link} from 'react-router';
 import {elementCategories} from '../../data/elements';
 import {transitionsSection} from '../../data/transitions';
 import {GITHUB} from '../../lib/site';
+import {wrap as row} from '../ui';
 import {Brand} from './brand';
 
-const row = 'max-w-[calc(1360px+2*var(--spacing-gutter))] mx-auto px-gutter';
 const heading = 'mb-[0.85rem] text-fg-3 text-[0.75rem] leading-[normal]';
 const link = 'block py-[0.3rem] text-fg-2 text-[0.9rem] no-underline hover:text-fg';
 

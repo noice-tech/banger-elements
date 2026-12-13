@@ -4,6 +4,7 @@ import {GITHUB} from '../../lib/site';
 import {ClientOnly} from '../client-only';
 import StudioActions from '../studio-actions';
 import {Brand} from './brand';
+import {wrap} from '../ui';
 import {GitHubIcon} from './github-icon';
 import {SiteNav} from './site-nav';
 
@@ -23,7 +24,7 @@ export const SiteHeader = () => {
 	}, []);
 	return (
 		<header className="sticky top-0 z-50 h-header border-b border-line bg-[rgb(7_8_12/0.72)] backdrop-blur-[16px] backdrop-saturate-150">
-			<div className="flex items-center gap-8 max-w-[calc(1360px+2*var(--spacing-gutter))] h-full mx-auto px-gutter">
+			<div className={`${wrap} flex items-center gap-8 h-full`}>
 				<Brand />
 				<SiteNav variant="bar" label="Main" />
 				<div className="flex items-center gap-2 ml-auto">
