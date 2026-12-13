@@ -27,19 +27,6 @@ export const SiteHeader = () => {
 				<Brand />
 				<SiteNav className="site-nav" label="Main" />
 				<div className="site-header-end">
-					<a className="parent-link" href="https://banger.show/">
-						banger.show
-						<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">
-							<path
-								d="M3.5 8.5l5-5M4.5 3.5h4v4"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="1.4"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						</svg>
-					</a>
 					<a className="icon-link" href={GITHUB} aria-label="Banger Elements on GitHub">
 						<GitHubIcon />
 					</a>
@@ -62,7 +49,6 @@ export const SiteHeader = () => {
 						</summary>
 						<SiteNav className="mobile-menu-panel" label="Mobile">
 							<a href={GITHUB}>GitHub</a>
-							<a href="https://banger.show/">banger.show</a>
 						</SiteNav>
 					</details>
 				</div>
