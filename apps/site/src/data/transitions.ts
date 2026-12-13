@@ -28,6 +28,7 @@ export const transitions = [
 			'colors replaces the palette with up to four CSS colors.',
 			'traffic adds cars to the streets of the generated world. It is off by default. In our Swangle test renders it added about 30% to the render time.',
 			'images places your own photos in the world, and from and to set where the camera starts and lands.',
+			'sound plays the Sky Shift whoosh, timed so its hit lands with the incoming scene. Pass SKY_SHIFT_SOUND, exported from the file. soundVolume sets its volume.',
 			'audio is the track to react to, audioOffsetInSeconds is where in the track the composition starts, and reactivity sets how strong the reaction is.',
 		],
 		limitation: `The live preview uses HTML-in-canvas, which needs Chrome 149 or newer with Canvas Draw Element turned on at chrome://flags/#canvas-draw-element. In other browsers this page plays a recorded clip, and the preview in your own project shows a hard cut halfway through. Rendering needs Remotion ${skyShiftRemotion} or newer with ANGLE or Swangle. Swangle renders on the CPU and is slow.`,

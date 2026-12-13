@@ -63,6 +63,8 @@ All options are optional.
 | `audio`                | none           | URL of the song to react to. See below.                                                                                                                                     |
 | `audioOffsetInSeconds` | `0`            | Seconds into the song at frame 0 of the composition, if your `<Audio>` trims the start.                                                                                     |
 | `reactivity`           | `1`            | Strength of the audio reaction, 0 to 3.                                                                                                                                     |
+| `sound`                | none           | URL of the transition sound, usually `SKY_SHIFT_SOUND`. See below.                                                                                                          |
+| `soundVolume`          | `1`            | Volume of that sound, 0 to 2.                                                                                                                                               |
 
 ## Your own imagery
 
@@ -99,6 +101,21 @@ A WMS or ArcGIS `exportImage` endpoint returns one ready frame per request, so t
 Request the frames in Web Mercator (`EPSG:3857`) and use its meters as world units. Ask for the same aspect ratio in pixels as the bounding box, so the frame isn't stretched. Web Mercator's y points north, so a frame with the box `minX, minY, maxX, maxY` goes in as `{x: minX, y: -maxY, width: maxX - minX, height: maxY - minY}`.
 
 Check the license before you publish. swisstopo requires the credit "© swisstopo" next to the imagery or at the end of the video. Luxembourg (CC0), North Rhine-Westphalia (DL-DE Zero) and US NAIP (public domain) need no credit. For repeated renders, download the frames once into `public/` and use `staticFile()`, so renders work offline and don't hit the service every time.
+
+## Sound
+
+```ts
+import {SKY_SHIFT_SOUND, skyShift} from './sky-shift';
+
+skyShift({sound: SKY_SHIFT_SOUND});
+```
+
+Sky Shift plays this sound itself, so don't add an `<Audio>` for it. It has three whooshes on the climb, a hum over the world, then three whooshes on the way down and a hit.
+
+- The climb starts with the transition. The way down starts so that the hit lands halfway through the landing handoff, when the incoming scene snaps back in. The tail plays on for about two seconds after the transition ends.
+- Below about 3 seconds the climb is cut short and only the way down plays.
+- `SKY_SHIFT_SOUND` is hosted at `media.banger-elements.dev`. To render offline, download it into `public/` and pass `staticFile('sky-shift.mp3')`.
+- Your own sound works too if it follows the same layout: the way down starts at 4.8 s and the hit is at 7.05 s.
 
 ## Audio
 

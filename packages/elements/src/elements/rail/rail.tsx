@@ -1212,6 +1212,7 @@ const AudioLayer = Interactive.withSchema({
 		enabled,
 		offsetFrames,
 		onShift,
+		name,
 		from = 0,
 		trimBefore = 0,
 		...layer
@@ -1223,12 +1224,13 @@ const AudioLayer = Interactive.withSchema({
 		}, [onShift, shift]);
 		return enabled ? (
 			<Sequence
+				name={name}
 				layout="none"
 				showInTimeline={false}
 				from={-offsetFrames}
 				durationInFrames={Number.MAX_SAFE_INTEGER}
 			>
-				<Audio {...layer} src={src} from={from} trimBefore={trimBefore} />
+				<Audio {...layer} name={name} src={src} from={from} trimBefore={trimBefore} />
 			</Sequence>
 		) : null;
 	},
