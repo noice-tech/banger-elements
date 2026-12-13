@@ -1,5 +1,5 @@
 import {useLocation, type MetaArgs} from 'react-router';
-import {Collection} from '../components/site/Collection';
+import {Collection} from '../components/site/collection';
 import {elementCategories} from '../data/elements';
 import {pageMeta} from '../lib/site';
 import {media} from '../lib/media';

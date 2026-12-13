@@ -1,6 +1,6 @@
 import {Outlet} from 'react-router';
-import {SiteFooter} from '../components/site/SiteFooter';
-import {SiteHeader} from '../components/site/SiteHeader';
+import {SiteFooter} from '../components/site/site-footer';
+import {SiteHeader} from '../components/site/site-header';
 
 export default function SiteLayout() {
 	return (

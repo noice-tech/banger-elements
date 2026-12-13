@@ -1,11 +1,11 @@
 import {useEffect, useMemo, useRef, useState, type SyntheticEvent} from 'react';
 import {Player, type PlayerRef} from '@remotion/player';
 import {createPortal} from 'react-dom';
-import StudioActions from './StudioActions';
+import StudioActions from './studio-actions';
 import {examples, playbackAudio, type PreviewKind} from './preview/examples';
 import {DEMO_DROP_SECONDS} from './scenes/timing';
-import {PreviewRenderer, PREVIEW_WIDTH, PREVIEW_HEIGHT} from './preview/PreviewRenderer';
-import {PreviewControls} from './preview/PreviewControls';
+import {PreviewRenderer, PREVIEW_WIDTH, PREVIEW_HEIGHT} from './preview/preview-renderer';
+import {PreviewControls} from './preview/preview-controls';
 import {usePreviewAudio, usePreviewImage} from './preview/use-preview-assets';
 import {imageInputs} from './preview-config';
 import type {PreviewProps} from './preview/types';

@@ -1,13 +1,13 @@
 import {Composition, registerRoot} from 'remotion';
-import {Root} from '../Root';
+import {Root} from '../root';
 import {FisheyePreview} from '../../../site/src/components/preview/fisheye';
 import {VhsPreview} from '../../../site/src/components/preview/vhs';
 import {WetGlassPreview} from '../../../site/src/components/preview/wet-glass';
 import {Reel} from '../../../site/src/components/reel/reel';
 import {REEL_FPS, REEL_FRAMES} from '../../../site/src/components/reel/scenes';
-import {SceneVideo} from '../../../site/src/components/scenes/SceneVideo';
+import {SceneVideo} from '../../../site/src/components/scenes/scene-video';
 import {sceneFrames, SCENE_FPS, sceneTimings} from '../../../site/src/components/scenes/timing';
-import {WrapDemo} from '../../../site/src/components/wrap/WrapDemo';
+import {WrapDemo} from '../../../site/src/components/wrap/wrap-demo';
 import {
 	WRAP_FPS,
 	WRAP_FRAMES,

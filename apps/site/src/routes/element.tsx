@@ -1,20 +1,20 @@
 import {lazy, Suspense} from 'react';
 import {Link, data, useLoaderData, type MetaArgs} from 'react-router';
-import {ClientOnly} from '../components/ClientOnly';
+import {ClientOnly} from '../components/client-only';
 import {highlightCode} from '../components/highlight';
 import type {PreviewKind} from '../components/preview/examples';
-import {GitHubIcon} from '../components/site/GitHubIcon';
+import {GitHubIcon} from '../components/site/github-icon';
 import {elementPayloadHtml, elementPayloadMimeType} from '../data/element-payloads';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
 import {media} from '../lib/media';
 import {GITHUB, elementPath, pageMeta} from '../lib/site';
 import type {Route} from './+types/element';
-import {ReferenceSection} from '../components/site/ReferenceSection';
+import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
 import {prose, wrap, wrapDocs, wrapWide} from '../components/ui';
 
-const Preview = lazy(() => import('../components/Preview'));
+const Preview = lazy(() => import('../components/preview'));
 
 const entryFor = (slug: string | undefined) => elements.find((entry) => entry.slug === slug);
 

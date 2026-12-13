@@ -1,19 +1,19 @@
 import {lazy, Suspense} from 'react';
 import {Link, data, type MetaArgs} from 'react-router';
-import {ClientOnly} from '../components/ClientOnly';
+import {ClientOnly} from '../components/client-only';
 import {highlightCode} from '../components/highlight';
-import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
-import {GitHubIcon} from '../components/site/GitHubIcon';
+import {StudioTransitionNote} from '../components/site/studio-transition-note';
+import {GitHubIcon} from '../components/site/github-icon';
 import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
 import {GITHUB, pageMeta, transitionPath} from '../lib/site';
 import type {Route} from './+types/transition';
 import {media} from '../lib/media';
-import {ReferenceSection} from '../components/site/ReferenceSection';
+import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
 import {prose, wrapDocs, wrapWide} from '../components/ui';
 
-const TransitionPreview = lazy(() => import('../components/transitions/TransitionPreview'));
+const TransitionPreview = lazy(() => import('../components/transitions/transition-preview'));
 
 const entryFor = (slug: string | undefined) => transitions.find((entry) => entry.slug === slug);
 

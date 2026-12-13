@@ -8,7 +8,7 @@ import {
 import {DEMO_DROP_SECONDS} from '../scenes/timing';
 import {examples, type PreviewKind} from './examples';
 import {numberControl, responsePresets, type Control} from './controls';
-import {ControlField} from './ControlField';
+import {ControlField} from './control-field';
 import type {PreviewProps, PreviewValue} from './types';
 import type {usePreviewAudio, usePreviewImage} from './use-preview-assets';
 import {controlNote} from '../ui';

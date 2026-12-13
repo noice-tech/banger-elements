@@ -2,7 +2,7 @@ import {Link} from 'react-router';
 import {elementCategories} from '../../data/elements';
 import {transitionsSection} from '../../data/transitions';
 import {GITHUB} from '../../lib/site';
-import {Brand} from './Brand';
+import {Brand} from './brand';
 
 const row = 'max-w-[calc(1360px+2*var(--spacing-gutter))] mx-auto px-gutter';
 const heading = 'mb-[0.85rem] text-fg-3 text-[0.75rem] leading-[normal]';
