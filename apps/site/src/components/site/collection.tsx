@@ -5,6 +5,8 @@ import {
 } from '@remotion/studio-protocol';
 import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {elementCategories, elements} from '../../data/elements';
+import {configuredPayload, type SourcePayload} from '../configured-source';
+import {lookFor} from '../preview/gallery-look';
 import StudioFallback, {type StudioFailure} from './studio-fallback';
 import {ElementTile} from './element-tile';
 import {button, buttonSize} from '../ui';
@@ -24,9 +26,9 @@ const payloadFor = (slug: string) => {
 		request = fetch(`/elements/${slug}.json`).then(async (response) => {
 			if (!response.ok)
 				throw new Error(`Could not load ${slug} (${response.status}). Reload to retry.`);
-			const {type, version, durationInFrames, element} =
-				(await response.json()) as StudioElementPayload;
-			const payload: StudioElementPayload = {type, version, durationInFrames, element};
+			const template = (await response.json()) as SourcePayload;
+			const size = template.element.dimensions ?? {width: 1280, height: 720};
+			const payload = configuredPayload(template, {...lookFor(slug), ...size});
 			loaded.set(slug, payload);
 			return payload;
 		});

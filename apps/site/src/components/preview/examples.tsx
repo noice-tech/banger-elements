@@ -15,6 +15,7 @@ import {FisheyePreview, fisheyePreviewDefaults} from './fisheye';
 import {VhsPreview, vhsPreviewDefaults} from './vhs';
 import {WetGlassPreview, wetGlassPreviewDefaults} from './wet-glass';
 import {shaderExamples} from './shader-updates';
+import {galleryLook} from './gallery-look';
 import {
 	Waveform,
 	Spectre,
@@ -155,14 +156,13 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			baseColor: '#ff00ff',
-			mixColor: '#9333ea',
 			pulsating: 6.28318,
 			zoom: 1.5,
 			pattern: 8,
 			responsive: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.fractals,
 		},
 		controls: [
 			color('baseColor', 'Base color'),
@@ -180,7 +180,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			baseColor: '#9333ea',
 			volume: 0.15,
 			depth: 4,
 			speed: 2,
@@ -189,6 +188,7 @@ export const examples = {
 			responsive: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.hyperloop,
 		},
 		controls: [
 			color('baseColor', 'Base color'),
@@ -207,8 +207,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#9333ea',
-			endColor: '#ff00ff',
 			textureScale: 1,
 			textureRotation: 1,
 			variant: 1,
@@ -218,6 +216,7 @@ export const examples = {
 			responsive: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.downfall,
 		},
 		controls: [
 			color('startColor', 'Base color'),
@@ -238,7 +237,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#877d87',
 			scale: 5,
 			responsive: 1,
 			randomColors: false,
@@ -249,6 +247,7 @@ export const examples = {
 			amount: 1.5,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.kaleidoscope,
 		},
 		controls: [
 			color('startColor', 'Theme color'),
@@ -269,8 +268,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#0f5f7a',
-			endColor: '#db0791',
 			responsive: 1,
 			speed: 1,
 			dark: false,
@@ -281,6 +278,7 @@ export const examples = {
 			bpm: 120,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.eye,
 		},
 		controls: [
 			color('startColor', 'Theme color'),
@@ -302,10 +300,7 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			strokeColor: '#a1a1a1',
 			backgroundColor: '#000000',
-			colorMode: 'rainbow',
-			color: '#9333ea',
 			scale: 15,
 			responsive: 1,
 			rotationSpeed: 1,
@@ -314,6 +309,7 @@ export const examples = {
 			pattern: 2,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.flowers,
 		},
 		controls: [
 			color('strokeColor', 'Stroke color'),
@@ -338,7 +334,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#c21aff',
 			moonColor: '#000000',
 			responsive: 1.3,
 			hideMoon: false,
@@ -350,6 +345,7 @@ export const examples = {
 			volume: 0.5,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.moon,
 		},
 		controls: [
 			color('startColor', 'Theme color'),
@@ -371,16 +367,12 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#324952',
-			endColor: '#001361',
-			lightsColor: '#f5fff7',
-			groundColor: '#0cb8cf',
-			shineColor: '#949494',
 			responsive: 1,
 			stars: 1,
 			speed: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.city,
 		},
 		controls: [
 			color('startColor', 'Theme color'),
@@ -400,17 +392,14 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			backgroundColor: '#070c22',
-			intensifyColor: '#221d49',
-			starsColor: '#858585',
 			responsive: 1,
-			enableStars: true,
 			starsAudioReactivity: 1,
 			stars: 6,
 			pattern: 0.25,
 			speed: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.basic,
 		},
 		controls: [
 			color('backgroundColor', 'Background color'),
@@ -431,10 +420,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#877d87',
-			endColor: '#c800ff',
-			tintColor: '#9333ea',
-			tint: 0,
 			sunPosition: 0.02,
 			sunSize: 0,
 			volume: 0.25,
@@ -445,6 +430,7 @@ export const examples = {
 			responsive: 1,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.rail,
 		},
 		controls: [
 			color('startColor', 'Theme'),
@@ -472,9 +458,8 @@ export const examples = {
 			distancing: 2.5,
 			blur: 0.9,
 			intensity: 3,
-			tintColor: '#9333ea',
-			tint: 0,
 			inputGainDb: 0,
+			...galleryLook.rain,
 		},
 		controls: [
 			range('textureScale', 'Background scale', 0.5, 20, 0.5),
@@ -491,9 +476,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			baseColor: '#ff00ff',
-			tintColor: '#9333ea',
-			tint: 0,
 			zoom: 0.8,
 			...musicDefaults,
 			stellarDensity: 17,
@@ -502,6 +484,7 @@ export const examples = {
 			responsive: 1,
 			timeOffsetInSeconds: 0,
 			inputGainDb: 0,
+			...galleryLook.space,
 		},
 		controls: [
 			color('baseColor', 'Base color'),
@@ -522,9 +505,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			startColor: '#9333ea',
-			endColor: '#ff00ff',
-			sphereColor: '#4b9dc3',
 			hideSphere: false,
 			...musicDefaults,
 			mountainsPattern: 1,
@@ -536,6 +516,7 @@ export const examples = {
 			bpm: 120,
 			timeOffsetInSeconds: 0,
 			inputGainDb: 0,
+			...galleryLook.synthwave,
 		},
 		controls: [
 			color('startColor', 'Base color'),
@@ -559,8 +540,6 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			baseColor: '#ff00ff',
-			mixColor: '#9333ea',
 			colorful: 0,
 			contrast: 6,
 			cubeScale: 1,
@@ -568,6 +547,7 @@ export const examples = {
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,
+			...galleryLook.mushrooms,
 		},
 		controls: [
 			color('baseColor', 'Base color'),
@@ -586,14 +566,13 @@ export const examples = {
 		width: 1280,
 		height: 720,
 		props: {
-			baseColor: '#ff00ff',
-			intensifyColor: '#9333ea',
 			thickness: 1,
 			pattern: 0.7,
 			intensity: 10,
 			bpm: 120,
 			timeOffsetInSeconds: 0,
 			inputGainDb: 0,
+			...galleryLook.trip,
 		},
 		controls: [
 			color('baseColor', 'Base color'),
@@ -669,10 +648,10 @@ export const examples = {
 		props: {
 			inputGainDb: 4,
 			intensity: 1.6,
-			color: '#b794ff',
 			colorMode: 'solid',
 			resolution: 1,
 			windowInSeconds: 2,
+			...galleryLook.waveform,
 		},
 		controls: [
 			select('colorMode', 'Color mode', [
@@ -693,8 +672,6 @@ export const examples = {
 		props: {
 			inputGainDb: 4,
 			intensity: 4,
-			startColor: '#3373d4',
-			endColor: '#f567f5',
 			colorMode: 'gradient',
 			count: 64,
 			barWidth: 3,
@@ -706,6 +683,7 @@ export const examples = {
 			gradientAngle: 0,
 			segmentGap: 0.4,
 			spectreVariant: 'bars',
+			...galleryLook.spectre,
 		},
 		controls: [
 			select('spectreVariant', 'Treatment', [
@@ -746,11 +724,11 @@ export const examples = {
 		props: {
 			inputGainDb: 4,
 			amplitude: 1.5,
-			lineColor: '#51e8cc',
 			lineWidth: 3,
 			sampleCount: 1024,
 			displayMode: 'pitch',
 			timeSpanMs: 46.4,
+			...galleryLook.oscilloscope,
 		},
 		controls: [
 			select('displayMode', 'Trigger mode', [
@@ -782,9 +760,8 @@ export const examples = {
 			density: 1.5,
 			pattern: 4,
 			volume: 2,
-			startColor: '#592bb3',
-			endColor: '#195753',
 			colorMode: 'gradient',
+			...galleryLook.pulsar,
 		},
 		controls: [
 			colorMode,
@@ -807,8 +784,6 @@ export const examples = {
 			radius: 0.46,
 			count: 64,
 			lineWidth: 3,
-			startColor: '#b794ff',
-			endColor: '#51e8cc',
 			colorMode: 'gradient',
 			circleVariant: 'radial-bars',
 			middleColor: '#f567f5',
@@ -819,6 +794,7 @@ export const examples = {
 			lineThickness: 3,
 			dotSize: 3,
 			showLines: true,
+			...galleryLook.circle,
 		},
 		controls: [
 			select('circleVariant', 'Treatment', [
@@ -890,12 +866,10 @@ export const examples = {
 			motionBlur: true,
 			glowBlur: 0,
 			glowSpread: 0,
-			colorMode: 'rainbow',
-			startColor: '#aa8bff',
-			endColor: '#51e8cc',
 			centerColor: '#2d2d2d',
 			centerMode: 'filled',
 			artworkSrc: '',
+			...galleryLook.halo,
 		},
 		controls: [
 			colorMode,
@@ -930,7 +904,7 @@ export const examples = {
 			startTimeInSeconds: -5,
 			reactiveSpeed: true,
 			maskHalo: false,
-			color: '#b794ff',
+			...galleryLook['audio-particles'],
 		},
 		controls: [
 			color('color', 'Particle color'),
