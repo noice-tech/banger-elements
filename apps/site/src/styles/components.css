@@ -335,9 +335,6 @@ summary {
 .preview-stage[data-ready='true'] .preview-player {
 	opacity: 1;
 }
-.preview-stage .__remotion-player {
-	cursor: pointer;
-}
 /* Remotion's control buttons have no side padding, so the default ring is a tall sliver. */
 .preview-stage button:focus-visible {
 	outline-offset: 0;
