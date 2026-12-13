@@ -186,52 +186,25 @@ body.showcase {
 
 /* Hero -------------------------------------------------------------------- */
 .hero {
-	padding-top: clamp(2.5rem, 5vw, 4rem);
+	padding-top: clamp(1.75rem, 3.5vw, 2.5rem);
 }
 .hero-copy {
 	display: grid;
 	justify-items: start;
 }
 .hero h1 {
-	font-size: clamp(2.4rem, 5.2vw, 4.25rem);
+	font-size: clamp(2rem, 3.6vw, 3rem);
 	font-weight: 600;
 	line-height: 1;
 	letter-spacing: -0.055em;
 }
-.halo-word {
-	margin-left: 0.06em;
-	color: var(--text);
-	white-space: nowrap;
-}
-/* Anchor at the word's baseline. Match the video offsets in scripts/hero-word/root.tsx. */
-.halo-word-glow {
-	position: relative;
-	display: inline-block;
-	width: 0;
-	height: 0;
-}
-.halo-word-glow video {
-	position: absolute;
-	bottom: calc((317em - 498em) / 240);
-	left: calc(-144em / 240);
-	z-index: -1;
-	width: calc(1014em / 240);
-	max-width: none;
-	height: calc(498em / 240);
-	mix-blend-mode: screen;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 700ms var(--ease-out);
-}
-.halo-word-glow video[data-playing] {
-	opacity: 1;
-}
 .hero-copy .lede {
-	max-width: 50rem;
-	margin-top: 1rem;
+	max-width: 52rem;
+	margin-top: 0.6rem;
+	font-size: 1rem;
 }
 .page-home #collection {
-	padding-top: clamp(2rem, 4vw, 3rem);
+	padding-top: clamp(1.25rem, 2.5vw, 1.75rem);
 }
 
 /* Live stages ------------------------------------------------------------- */
@@ -1520,17 +1493,12 @@ body.showcase {
 
 /* Category pages ---------------------------------------------------------- */
 .page-hero {
-	padding-block: clamp(3rem, 7vw, 5.5rem) clamp(2rem, 4vw, 3rem);
+	padding-block: clamp(1.75rem, 3.5vw, 2.5rem) clamp(1.25rem, 2.5vw, 1.75rem);
 }
 .page-hero h1 {
-	max-width: 14ch;
-	font-size: clamp(2.75rem, 7vw, 5.5rem);
-	line-height: 0.96;
-	letter-spacing: -0.052em;
-}
-.page-hero .lede {
-	max-width: 36rem;
-	margin-top: 1.4rem;
+	font-size: clamp(1.75rem, 3vw, 2.25rem);
+	line-height: 1.1;
+	letter-spacing: -0.035em;
 }
 .page-category main {
 	padding-bottom: clamp(4rem, 8vw, 6rem);
@@ -1860,7 +1828,7 @@ body.showcase {
 		height: 33px;
 	}
 	.hero h1 {
-		font-size: clamp(2.1rem, 10vw, 2.8rem);
+		font-size: clamp(1.75rem, 8vw, 2.25rem);
 	}
 	.stage-bar {
 		flex-direction: column;
@@ -1940,9 +1908,6 @@ body.showcase {
 	}
 	.filmstrip {
 		overflow-x: auto;
-	}
-	.halo-word-glow {
-		display: none;
 	}
 	.filmstrip-row[aria-hidden='true'] {
 		display: none;

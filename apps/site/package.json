@@ -18,7 +18,6 @@
 		"posters": "node scripts/posters.mjs",
 		"previews": "node scripts/previews.mjs",
 		"clips": "node scripts/clips.mjs",
-		"hero-word": "node scripts/hero-word.mjs",
 		"reel": "node scripts/reel.mjs",
 		"scenes": "node scripts/scenes.mjs",
 		"test": "tsx --test tests/*.test.ts",
