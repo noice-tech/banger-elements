@@ -11,7 +11,12 @@ const media = path.join(workspace, 'media');
 const manifestFile = path.join(workspace, 'src/media.json');
 const BUCKET = 'banger-elements-media';
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const CONTENT_TYPES = {'.webm': 'video/webm', '.webp': 'image/webp', '.jpg': 'image/jpeg'};
+const CONTENT_TYPES = {
+	'.webm': 'video/webm',
+	'.webp': 'image/webp',
+	'.jpg': 'image/jpeg',
+	'.mp3': 'audio/mpeg',
+};
 const SHARE_SIZE = [1200, 630];
 const wranglerArgs = process.argv.slice(2);
 const wrangler = path.join(
