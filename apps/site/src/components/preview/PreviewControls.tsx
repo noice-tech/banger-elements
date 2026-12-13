@@ -7,7 +7,7 @@ import {
 } from '../preview-config';
 import {DEMO_DROP_SECONDS} from '../scenes/timing';
 import {examples, type PreviewKind} from './examples';
-import {numberControl, type Control} from './controls';
+import {numberControl, responsePresets, type Control} from './controls';
 import {ControlField} from './ControlField';
 import type {PreviewProps, PreviewValue} from './types';
 import type {usePreviewAudio, usePreviewImage} from './use-preview-assets';
@@ -79,6 +79,52 @@ function ImageControls({
 	);
 }
 
+function presetOptions(slug: PreviewKind, defaults: PreviewProps) {
+	if ('responseSmoothness' in defaults) {
+		return {
+			presets: responsePresets(Number(defaults.responsive)),
+			label: 'Audio response',
+			ariaLabel: 'Audio response preset',
+			customLabel: 'Custom response',
+		};
+	}
+	const metal = examples.ferrofluid.props;
+	const looks =
+		slug === 'ferrofluid'
+			? [
+					{label: 'Studio metal', props: metal},
+					{
+						label: 'Polished chrome',
+						props: {
+							...metal,
+							color: '#aab1c0',
+							shineColor: '#d4e5ff',
+							roughness: 0.05,
+							iridescence: 0,
+							intensity: 1.4,
+						},
+					},
+					{
+						label: 'Ultraviolet',
+						props: {
+							...metal,
+							color: '#27123e',
+							shineColor: '#d5a2ff',
+							roughness: 0.22,
+							iridescence: 0.8,
+							intensity: 2.8,
+						},
+					},
+				]
+			: [];
+	return {
+		presets: looks,
+		label: 'Starting point',
+		ariaLabel: 'Preview preset',
+		customLabel: 'Custom look',
+	};
+}
+
 export function PreviewControls({
 	slug,
 	customProps,
@@ -101,34 +147,7 @@ export function PreviewControls({
 	const update = (key: string, value: PreviewValue) => {
 		setCustomProps((current) => ({...current, [key]: value}));
 	};
-	const presets =
-		selected === 'ferrofluid'
-			? [
-					{label: 'Studio metal', props: examples.ferrofluid.props},
-					{
-						label: 'Polished chrome',
-						props: {
-							...examples.ferrofluid.props,
-							color: '#aab1c0',
-							shineColor: '#d4e5ff',
-							roughness: 0.05,
-							iridescence: 0,
-							intensity: 1.4,
-						},
-					},
-					{
-						label: 'Ultraviolet',
-						props: {
-							...examples.ferrofluid.props,
-							color: '#27123e',
-							shineColor: '#d5a2ff',
-							roughness: 0.22,
-							iridescence: 0.8,
-							intensity: 2.8,
-						},
-					},
-				]
-			: [];
+	const {presets, label, ariaLabel, customLabel} = presetOptions(selected, example.props);
 	const activePreset = presets.findIndex((preset) =>
 		Object.entries(preset.props).every(([key, value]) => customProps[key] === value),
 	);
@@ -233,9 +252,9 @@ export function PreviewControls({
 			>
 				{presets.length > 0 ? (
 					<label className="preset-picker">
-						<span>Starting point</span>
+						<span>{label}</span>
 						<select
-							aria-label="Preview preset"
+							aria-label={ariaLabel}
 							value={activePreset}
 							onChange={(event) => {
 								const preset = presets[Number(event.target.value)];
@@ -243,7 +262,7 @@ export function PreviewControls({
 							}}
 						>
 							<option value={-1} disabled>
-								Custom look
+								{customLabel}
 							</option>
 							{presets.map((preset, index) => (
 								<option key={preset.label} value={index}>

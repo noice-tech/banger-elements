@@ -21,6 +21,10 @@ type HyperloopOptions = {
 	readonly audioOffsetInSeconds?: number;
 	readonly playAudio?: boolean;
 	readonly inputGainDb?: number;
+	readonly impact?: number;
+	readonly responseSmoothness?: number;
+	readonly detail?: number;
+	readonly dynamics?: number;
 	readonly baseColor?: string;
 	readonly volume?: number;
 	readonly depth?: number;
@@ -58,6 +62,42 @@ const hyperloopSchema = {
 		keyframable: false,
 	},
 
+	impact: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'Impact',
+		hiddenFromList: true,
+	},
+	responseSmoothness: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Response smoothness',
+		hiddenFromList: true,
+	},
+	detail: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'High-frequency detail',
+		hiddenFromList: true,
+	},
+	dynamics: {
+		type: 'number',
+		default: 0.6,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Musical dynamics',
+		hiddenFromList: true,
+	},
 	inputGainDb: {
 		type: 'number',
 		default: 0,
@@ -208,109 +248,236 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	return {...result, audioData: complete ? audioData : null};
 }
 
-const bandRate = 60;
-const bandFftSize = 2048;
-const bandRangeDb = 18;
-const bandPeakSeconds = 6;
-const bandPeakDecayDbPerSecond = 2;
-const bandPeakStep = 4;
-const audioBandRanges = [
-	{from: 40, to: 140, floorDb: -42, releaseSeconds: 0.3},
-	{from: 300, to: 2000, floorDb: -45, releaseSeconds: 0.25},
-	{from: 4000, to: 12000, floorDb: -55, releaseSeconds: 0.15},
-] as const;
-const bandWindow = Float64Array.from(
-	{length: bandFftSize},
-	(_, index) => 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / bandFftSize),
-);
-const bandReversed = Uint16Array.from({length: bandFftSize}, (_, index) => {
-	let reversed = 0;
-	for (let bit = 1; bit < bandFftSize; bit <<= 1)
-		reversed = (reversed << 1) | (index & bit ? 1 : 0);
-	return reversed;
-});
-const bandCos = Float64Array.from({length: bandFftSize / 2}, (_, index) =>
-	Math.cos((2 * Math.PI * index) / bandFftSize),
-);
-const bandSin = Float64Array.from(
-	{length: bandFftSize / 2},
-	(_, index) => -Math.sin((2 * Math.PI * index) / bandFftSize),
-);
-const silentBandLevels = audioBandRanges.map(() => -120);
-const bandLevelCache = new Map<string, number[]>();
-function bandLevels(audioData: MediaUtilsAudioData, offset: number, tap: number) {
-	const time = tap / bandRate;
-	if (time < 0 || time >= audioData.durationInSeconds) return silentBandLevels;
-	const key = `${audioData.resultId}:${offset}:${tap}`;
-	const cached = bandLevelCache.get(key);
-	if (cached) return cached;
-	const samples = audioData.channelWaveforms[0];
-	const start = Math.floor((time - offset) * audioData.sampleRate) - bandFftSize / 2;
-	const real = new Float64Array(bandFftSize);
-	const imaginary = new Float64Array(bandFftSize);
-	for (let index = 0; index < bandFftSize; index++)
-		real[bandReversed[index]] = (samples[start + index] ?? 0) * bandWindow[index];
-	for (let size = 2; size <= bandFftSize; size <<= 1) {
-		const half = size >> 1;
-		const stride = bandFftSize / size;
-		for (let block = 0; block < bandFftSize; block += size)
-			for (let index = 0; index < half; index++) {
-				const a = block + index;
-				const b = a + half;
-				const cos = bandCos[index * stride];
-				const sin = bandSin[index * stride];
-				const re = real[b] * cos - imaginary[b] * sin;
-				const im = real[b] * sin + imaginary[b] * cos;
-				real[b] = real[a] - re;
-				imaginary[b] = imaginary[a] - im;
-				real[a] += re;
-				imaginary[a] += im;
+const music = (() => {
+	type Controls = {
+		inputGainDb: number;
+		responsive: number;
+		impact: number;
+		responseSmoothness: number;
+		detail: number;
+		dynamics: number;
+	};
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
+	const size = 2048;
+	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
+	const anchor = [-9, -9, -14, -15, -20, -23, -29];
+	const silence = anchor.map(() => -120);
+	const window = Float32Array.from(
+		{length: size},
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
+	);
+	const reversed = Uint16Array.from({length: size}, (_, i) => {
+		let result = 0;
+		for (let bit = 1; bit < size; bit <<= 1) result = (result << 1) | (i & bit ? 1 : 0);
+		return result;
+	});
+	const cos = Float32Array.from({length: size / 2}, (_, i) => Math.cos((2 * Math.PI * i) / size));
+	const sin = Float32Array.from({length: size / 2}, (_, i) => -Math.sin((2 * Math.PI * i) / size));
+	const real = new Float32Array(size);
+	const imag = new Float32Array(size);
+	function accumulate(samples: Float32Array, start: number, sampleRate: number, power: number[]) {
+		imag.fill(0);
+		for (let i = 0; i < size; i++) real[reversed[i]] = (samples[start + i] ?? 0) * window[i];
+		for (let span = 2; span <= size; span *= 2) {
+			const half = span / 2;
+			const stride = size / span;
+			for (let block = 0; block < size; block += span) {
+				for (let i = 0; i < half; i++) {
+					const a = block + i;
+					const b = a + half;
+					const c = cos[i * stride],
+						s = sin[i * stride];
+					const re = real[b] * c - imag[b] * s;
+					const im = real[b] * s + imag[b] * c;
+					real[b] = real[a] - re;
+					imag[b] = imag[a] - im;
+					real[a] += re;
+					imag[a] += im;
+				}
 			}
-	}
-	const binWidth = audioData.sampleRate / bandFftSize;
-	const levels = audioBandRanges.map(({from, to}) => {
-		let power = 0;
-		const end = Math.min(bandFftSize / 2, Math.ceil(to / binWidth));
-		for (let bin = Math.ceil(from / binWidth); bin < end; bin++)
-			power += real[bin] * real[bin] + imaginary[bin] * imaginary[bin];
-		return 10 * Math.log10((power * 16) / (bandFftSize * bandFftSize) + 1e-12);
-	});
-	if (bandLevelCache.size >= 4096) bandLevelCache.clear();
-	bandLevelCache.set(key, levels);
-	return levels;
-}
-function audioBands(
-	audioData: MediaUtilsAudioData,
-	offset: number,
-	time: number,
-	inputGainDb: number,
-) {
-	if (time < 0 || time >= audioData.durationInSeconds) return audioBandRanges.map(() => 0);
-	const now = Math.floor(time * bandRate + 1e-6);
-	const gain = bounded(inputGainDb, -30, 30, 0);
-	return audioBandRanges.map(({floorDb, releaseSeconds}, band) => {
-		let reference = Math.max(floorDb, bandLevels(audioData, offset, now)[band]);
-		const first = now - bandPeakSeconds * bandRate;
-		for (
-			let tap = first - (first % bandPeakStep);
-			tap <= now + bandPeakSeconds * bandRate;
-			tap += bandPeakStep
-		)
-			reference = Math.max(
-				reference,
-				bandLevels(audioData, offset, tap)[band] -
-					(Math.abs(now - tap) / bandRate) * bandPeakDecayDbPerSecond,
-			);
-		const releaseTaps = Math.round(releaseSeconds * bandRate);
-		let envelope = 0;
-		for (let step = 0; step <= releaseTaps; step++) {
-			const level = bandLevels(audioData, offset, now - step)[band];
-			const value = (level - reference + bandRangeDb + gain) / bandRangeDb;
-			envelope = Math.max(envelope, Math.min(1, value) - step / releaseTaps);
 		}
-		return envelope;
-	});
+		for (let b = 0; b < power.length; b++) {
+			const lo = (edges[b] * size) / sampleRate,
+				hi = (edges[b + 1] * size) / sampleRate;
+			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
+				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
+				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
+			}
+		}
+	}
+	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
+	function analyze(
+		audio: MediaUtilsAudioData | null,
+		offset: number,
+		time: number,
+		controls: Controls,
+		defaultResponse = 1,
+	) {
+		const values = new Float32Array(16 + impulseHistory + 2);
+		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
+			return values;
+		const {channelWaveforms: channels, sampleRate} = audio;
+		const cache = windows.get(channels) ?? new Map<number, number[]>();
+		windows.set(channels, cache);
+		const now = Math.floor(time * rate + 1e-6);
+		const origin = Math.round(offset * sampleRate);
+		function read(age: number) {
+			if (age > now) return silence;
+			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
+			const hit = cache.get(center);
+			if (hit) return hit;
+			const power = anchor.map(() => 0);
+			const count = Math.min(channels.length, 2);
+			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
+			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
+			if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
+			cache.set(center, levels);
+			return levels;
+		}
+		const gain = bounded(controls.inputGainDb, -30, 30, 0);
+		const smooth = bounded(controls.responseSmoothness, 0, 1, 0.5);
+		const impact = bounded(controls.impact, 0, 2, 1);
+		const detail = bounded(controls.detail, 0, 2, 1);
+		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
+		const strength = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
+		const peaks = anchor.map((db) => db - 18);
+		const past: number[][] = [];
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
+			const levels = read(age);
+			past.push(levels);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
+		}
+		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
+		function level(db: number, b: number) {
+			const x = unit((db + gain - reference[b] + 30) / 32);
+			return x * x;
+		}
+		function energy(db: number[]) {
+			return (
+				(level(db[0], 0) +
+					level(db[1], 1) +
+					level(db[2], 2) +
+					2 * level(db[3], 3) +
+					level(db[4], 4) +
+					level(db[5], 5)) /
+				7
+			);
+		}
+		const envelope = anchor.map(() => 0);
+		const release = [18, 12, 14, 12, 7, 5, 5];
+		let kick = 0,
+			percussion = 0,
+			change = 0,
+			drop = 0,
+			pressure = 0;
+		for (let age = 42; age >= 0; age--) {
+			const db = read(age),
+				prev = read(age + 3),
+				before = read(age + 5);
+			let low = 0,
+				top = 0,
+				flux = 0;
+			for (let b = 0; b < 7; b++) {
+				const current = level(db[b], b);
+				const rise = unit((db[b] - Math.max(prev[b], before[b]) - 2) / 11) * Math.sqrt(current);
+				if (b < 2) low = Math.max(low, rise);
+				if (b >= 4) top = Math.max(top, rise);
+				flux += rise;
+				const delta = current - envelope[b];
+				envelope[b] +=
+					delta *
+					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
+			}
+			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
+			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
+			change = Math.max(unit(flux / 3), change * 0.82);
+			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
+			if (age <= impulseHistory && age % 2 === 0) {
+				values[16 + age] = kick * impact * strength;
+				values[17 + age] = percussion * impact * strength;
+			}
+			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
+				let baseline = 0;
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
+			}
+		}
+		let recent = 0,
+			earlier = 0;
+		for (let i = 0; i < past.length; i++) {
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
+		}
+		const [sub, bass, warmth, mid, presence, high, air] = envelope;
+		const body = Math.max(bass, 0.78 * sub);
+		const tone = Math.max(mid, 0.72 * warmth, 0.55 * presence);
+		const treble = Math.max(high, 0.75 * air, 0.6 * presence) * detail;
+		values.set(
+			[
+				body,
+				tone,
+				treble,
+				sub,
+				warmth,
+				presence,
+				air * detail,
+				unit(1.55 * recent),
+				kick * impact,
+				percussion * impact,
+				drop * impact,
+				unit((recent - earlier) * 3) * (1 - drop),
+				Math.max(high, air) * detail,
+				unit((presence + high + air) / 3),
+				change,
+				pressure,
+			].map((v) => v * strength),
+		);
+		return values;
+	}
+	const glsl = `
+uniform vec4 iMusic[12];
+#define iLowFreq iMusic[0].x
+#define iMidFreq iMusic[0].y
+#define iHighFreq iMusic[0].z
+#define iSub iMusic[0].w
+#define iWarmth iMusic[1].x
+#define iPresence iMusic[1].y
+#define iAir iMusic[1].z
+#define iEnergy iMusic[1].w
+#define iKick iMusic[2].x
+#define iPercussion iMusic[2].y
+#define iDrop iMusic[2].z
+#define iBuild iMusic[2].w
+#define iShimmer iMusic[3].x
+#define iBrightness iMusic[3].y
+#define iChange iMusic[3].z
+#define iPressure iMusic[3].w
+vec2 impulseAt(int n) {
+  vec4 pair = iMusic[4 + n / 2];
+  return n % 2 == 0 ? pair.xy : pair.zw;
 }
+vec2 impulse(float seconds) {
+  float t = clamp(seconds * 30.0, 0.0, 15.0);
+  int n = int(t);
+  return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
+}
+`;
+	return {analyze, glsl};
+})();
 
 function bounded(value: number, min: number, max: number, fallback: number) {
 	return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
@@ -392,7 +559,7 @@ type HyperloopFrame = Pick<
 	| 'rotationSpeed'
 	| 'pattern'
 	| 'responsive'
-> & {readonly time: number; readonly bands: readonly number[]};
+> & {readonly time: number; readonly signals: Float32Array};
 
 type HyperloopState = {
 	readonly gl: WebGL2RenderingContext;
@@ -401,16 +568,13 @@ type HyperloopState = {
 	readonly vertexCount: number;
 	readonly uniforms: Record<
 		| 'iGlobalTime'
-		| 'iLowFreq'
-		| 'iMidFreq'
-		| 'iHighFreq'
+		| 'iMusic'
 		| 'iBaseColor'
 		| 'iVolume'
 		| 'iDepth'
 		| 'iSpeed'
 		| 'iRotationSpeed'
 		| 'iPattern'
-		| 'iResponsive'
 		| 'iAspect',
 		WebGLUniformLocation | null
 	>;
@@ -471,16 +635,13 @@ function setupHyperloop(canvas: HTMLCanvasElement): HyperloopState {
 			vertexCount: geometry.length / 5,
 			uniforms: {
 				iGlobalTime: gl.getUniformLocation(program, 'iGlobalTime'),
-				iLowFreq: gl.getUniformLocation(program, 'iLowFreq'),
-				iMidFreq: gl.getUniformLocation(program, 'iMidFreq'),
-				iHighFreq: gl.getUniformLocation(program, 'iHighFreq'),
+				iMusic: gl.getUniformLocation(program, 'iMusic'),
 				iBaseColor: gl.getUniformLocation(program, 'iBaseColor'),
 				iVolume: gl.getUniformLocation(program, 'iVolume'),
 				iDepth: gl.getUniformLocation(program, 'iDepth'),
 				iSpeed: gl.getUniformLocation(program, 'iSpeed'),
 				iRotationSpeed: gl.getUniformLocation(program, 'iRotationSpeed'),
 				iPattern: gl.getUniformLocation(program, 'iPattern'),
-				iResponsive: gl.getUniformLocation(program, 'iResponsive'),
 				iAspect: gl.getUniformLocation(program, 'iAspect'),
 			},
 		};
@@ -503,16 +664,13 @@ function drawHyperloop(
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.uniform1f(uniforms.iAspect, frame.width / frame.height);
 	gl.uniform1f(uniforms.iGlobalTime, frame.time);
-	gl.uniform1f(uniforms.iLowFreq, frame.bands[0] ?? 0);
-	gl.uniform1f(uniforms.iMidFreq, frame.bands[1] ?? 0);
-	gl.uniform1f(uniforms.iHighFreq, frame.bands[2] ?? 0);
+	gl.uniform4fv(uniforms.iMusic, frame.signals);
 	gl.uniform3fv(uniforms.iBaseColor, linearColor(frame.baseColor));
 	gl.uniform1f(uniforms.iVolume, bounded(frame.volume, 0.05, 10.5, 0.15));
 	gl.uniform1f(uniforms.iDepth, bounded(frame.depth, 1.0, 50.0, 4.0));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.5, 4.0, 2.0));
 	gl.uniform1f(uniforms.iRotationSpeed, bounded(frame.rotationSpeed, 1.0, 20.0, 2.3));
 	gl.uniform1f(uniforms.iPattern, bounded(frame.pattern, 1.0, 3.0, 1.0));
-	gl.uniform1f(uniforms.iResponsive, bounded(frame.responsive, 0, 3, 1));
 	gl.disable(gl.BLEND);
 	gl.disable(gl.DEPTH_TEST);
 	gl.enable(gl.CULL_FACE);
@@ -581,15 +739,12 @@ precision highp int;
 
 uniform float iGlobalTime;
 uniform sampler2D iChannel0;
-uniform float iLowFreq;
-uniform float iMidFreq;
-uniform float iHighFreq;
+${music.glsl}
 uniform float iVolume;
 uniform float iDepth;
 uniform float iSpeed;
 uniform float iRotationSpeed;
 uniform float iPattern;
-uniform float iResponsive;
 uniform vec3 iBaseColor;
 in vec2 vUv;
 out vec4 outColor;
@@ -644,50 +799,37 @@ void main()
 	vec2 q = vUv;
     vec2 nuv = (vUv - vec2(0.495, 0.473)) / vec2(0.12, 0.24);
 	vec2 p = nuv;
-    vec2 fooo = (2.0 * vec2(.0, .0) - iResolution.xy) / min(iResolution.x, iResolution.y);
+    float radius = length(p - vec2(0.0, 0.1));
+    float delay = 0.40 * radius / (0.65 + radius);
+    vec2 front = impulse(delay);
+    float tail = impulse(delay + 0.085).x;
+    float thrust = front.x - 0.48 * tail;
     p += vec2(0.0, -0.1);
-    float cop = 0.0, ax = 0.0, az = 0.0;
-    if (.0 > 0.0) {
-        cop = 3.0 * fooo.r;
-        ax = 3.0 * fooo.g;
-    }
-    mat3 nB = mat3(
-         cos(cop), 0.0,  sin(cop),
-         0.0,     1.0,      0.0,
-        -sin(cop), 0.0,  cos(cop)
-    );
-    mat3 nR = mat3(
-        1.0,      0.0,     0.0,
-        0.0,  cos(ax), sin(ax),
-        0.0, -sin(ax), cos(ax)
-    );
-    mat3 m = nR * nB;
-    vec3 v = vec3(p, 1.0);
-    v = m * v;
-    float v_xy = max(length(v.xy), 0.000001);
-    float z = v.z / v_xy;
-	float volume_field = iVolume;
+    float p_len = max(radius, 0.000001);
     vec2 star;
-    float p_len = length(v.xy);
-    star.y = z * volume_field + iGlobalTime * iSpeed * energy;
-    float a = atan(v.y, v.x);
+    star.y = iVolume / p_len + iGlobalTime * iSpeed * energy;
+    float a = atan(p.y, p.x);
     a -= iGlobalTime * iRotationSpeed * energy;
     float x = fract(a / TAU);
     star.x = x + star.y / TAU * 1.25;
     star *= vec2(iPattern, 0.2);
-    vec3 xyt = vec3(star, 0.15 * iGlobalTime * energy);
+    vec3 xyt = vec3(star, 0.15 * iGlobalTime * energy + 0.08 * thrust + 0.06 * iSub);
     float val = mix(mutagen(xyt + vec3(1.,0.,0.)), mutagen(xyt), smoothstep(0.0, 1.0, x));
     val = clamp(0.45 + 0.55 * val, 0.0, 1.0);
-    float bass = pow(clamp(iLowFreq, 0.0, 1.0), 1.5) * iResponsive;
-    float mid = clamp(iMidFreq, 0.0, 1.0) * iResponsive;
-    float high = clamp(iHighFreq, 0.0, 1.0) * iResponsive;
+    float bass = pow(clamp(iLowFreq, 0.0, 1.0), 1.5);
+    float mid = clamp(iMidFreq, 0.0, 1.0);
+    float high = clamp(iHighFreq, 0.0, 1.0);
     col.rgb = 1.25*iBaseColor * vec3(val) * (0.9 + 0.2 * mid);
-    vec3 white = (0.7 * bass + 0.25 * high) * vec3(smoothstep(0.55, 1.0, val));
-    col.rgb += white;
+    float filament = pow(abs(cos(a * 54.0 + 1.8 * val)), 24.0);
+    float arc = smoothstep(0.38, 0.86, val);
+    vec3 plasma = mix(iBaseColor, vec3(1.0), 0.66);
+    col.rgb += plasma * (0.18 * bass + 0.24 * high + 0.72 * front.x) * arc;
+    col.rgb += plasma * filament * (0.22 * iBuild + 0.5 * front.y) * val;
+    col.rgb += iBaseColor * (0.27 * thrust + 0.15 * tail);
     col.rgb = clamp(col.rgb, 0.0, 1.0);
     float vi = 0.0, vo = 0.0;
     float circle_radius = max(0.025 - iDepth / 10., 1.5 * vo);
-    float circle_amount = exp(-(p_len - circle_radius) * iDepth / (1.0 + 0.5 * bass));
+    float circle_amount = exp(-(p_len - circle_radius) * iDepth);
     col.rgb += clamp(vec3(circle_amount), 0.0, 1.0);
     outColor = vec4(col.rgb,1);
 }
@@ -726,15 +868,6 @@ function linearColor(color: string): number[] {
 	colorCache.set(color, result);
 	return result;
 }
-
-const silentAudio: MediaUtilsAudioData = {
-	channelWaveforms: [new Float32Array(1)],
-	sampleRate: 44100,
-	durationInSeconds: 0,
-	numberOfChannels: 1,
-	resultId: 'banger-elements-silence',
-	isRemote: false,
-};
 
 type AudioLayerProps = {
 	readonly src: string;
@@ -796,12 +929,7 @@ const HyperloopContent: React.FC<Required<HyperloopOptions>> = (props) => {
 		audioShift,
 	);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
-	const bands = audioBands(
-		audioData ?? silentAudio,
-		dataOffsetInSeconds,
-		sourceTime,
-		props.inputGainDb,
-	);
+	const signals = music.analyze(audioData, dataOffsetInSeconds, sourceTime, props);
 	return (
 		<>
 			<AudioLayer
@@ -811,7 +939,7 @@ const HyperloopContent: React.FC<Required<HyperloopOptions>> = (props) => {
 				offsetFrames={offsetFrames}
 				onShift={setAudioShift}
 			/>
-			<HyperloopCanvas {...props} time={time} bands={bands} />
+			<HyperloopCanvas {...props} time={time} signals={signals} />
 		</>
 	);
 };
@@ -820,6 +948,10 @@ const HyperloopInner: React.FC<HyperloopProps> = ({
 	audioSrc = hyperloopSchema.audioSrc.default,
 	audioOffsetInSeconds = hyperloopSchema.audioOffsetInSeconds.default,
 	playAudio = hyperloopSchema.playAudio.default,
+	impact = hyperloopSchema.impact.default,
+	responseSmoothness = hyperloopSchema.responseSmoothness.default,
+	detail = hyperloopSchema.detail.default,
+	dynamics = hyperloopSchema.dynamics.default,
 	inputGainDb = hyperloopSchema.inputGainDb.default,
 	baseColor = hyperloopSchema.baseColor.default,
 	volume = hyperloopSchema.volume.default,
@@ -850,6 +982,10 @@ const HyperloopInner: React.FC<HyperloopProps> = ({
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
+				impact={impact}
+				responseSmoothness={responseSmoothness}
+				detail={detail}
+				dynamics={dynamics}
 				inputGainDb={inputGainDb}
 				baseColor={baseColor}
 				volume={volume}

@@ -8,7 +8,15 @@ import {
 	Neuron,
 	Matrix,
 } from '../../../../../packages/elements/dist/components';
-import {color, range, numberControl, type Control} from './controls';
+import {
+	booleanControl,
+	color,
+	range,
+	numberControl,
+	type Control,
+	musicDefaults,
+	musicControls,
+} from './controls';
 export const shaderExamples = {
 	pulse: {
 		component: Pulse,
@@ -73,6 +81,7 @@ export const shaderExamples = {
 			speed: 1,
 			fog: 0.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -94,6 +103,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Rooftop;
@@ -111,19 +121,24 @@ export const shaderExamples = {
 			glassColor1: '#4f4f4f',
 			glassColor2: '#3366ff',
 			lightColor: '#ffcc88',
+			hideMosaic: false,
+			mosaicColor: '#688bff',
 			speed: 0.5,
 			columnScale: 1,
 			glassGlow: 2,
 			responsive: 1,
 			fog: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
 			color('stoneColor', 'Stone Color'),
 			color('glassColor1', 'Glass Color 1'),
 			color('glassColor2', 'Glass Color 2'),
-			color('lightColor', 'Light Color'),
+			color('lightColor', 'Ambient light color'),
+			booleanControl('hideMosaic', 'Hide mosaic windows'),
+			color('mosaicColor', 'Mosaic window color'),
 			range('speed', 'Speed', 0.1, 2, 0.1),
 			range('columnScale', 'Column Scale', 0.5, 2, 0.1),
 			range('glassGlow', 'Glass Glow', 0.5, 5, 0.5),
@@ -137,6 +152,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Cathedral;
@@ -157,9 +173,10 @@ export const shaderExamples = {
 			swirl: 1,
 			distortion: 0.3,
 			tunnelRadius: 2,
-			responsive: 0,
+			responsive: 1,
 			fog: 0.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -180,6 +197,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Liquid;
@@ -207,6 +225,7 @@ export const shaderExamples = {
 			responsive: 2,
 			lightMovement: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -230,6 +249,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Chrome;
@@ -254,6 +274,7 @@ export const shaderExamples = {
 			responsive: 2,
 			cameraMovement: 2.5,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -275,6 +296,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Neuron;
@@ -300,6 +322,7 @@ export const shaderExamples = {
 			glow: 1,
 			responsive: 1,
 			timeOffsetInSeconds: 0,
+			...musicDefaults,
 			inputGainDb: 0,
 		},
 		controls: [
@@ -321,6 +344,7 @@ export const shaderExamples = {
 				0.01,
 			),
 			range('inputGainDb', 'Visual gain', -30, 30, 1),
+			...musicControls,
 		],
 	} satisfies {
 		component: typeof Matrix;

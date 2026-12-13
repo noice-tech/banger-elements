@@ -19,11 +19,12 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Float above a city of audio-reactive rooftops.',
 		description:
-			'A procedural skyline with rooftop details, street lights, fog and frequency-driven lighting.',
+			'Watch pulses spread through the street grid while different districts light up with bass, melody and percussion.',
 		controls: [
 			'skyColor / buildingColor / streetColor / lightColor — city palette',
 			'cameraHeight / gridDensity / carDensity / fog — skyline and lights',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -34,11 +35,14 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through illuminated arches and stained glass.',
 		description:
-			'A raymarched cathedral with glowing glass, stone columns and atmospheric lighting.',
+			'Light travels between the side lamps and up the stained-glass panels. The floor reflects each pulse a moment later.',
 		controls: [
-			'stoneColor / glassColor1 / glassColor2 / lightColor — architecture palette',
+			'stoneColor / glassColor1 / glassColor2 — stone and lamp palette',
+			'lightColor — ambient light inside the cathedral',
+			'mosaicColor / hideMosaic — tint or hide the mosaic windows without changing the lamps',
 			'columnScale / glassGlow / fog / speed — architecture and movement',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -48,11 +52,13 @@ export const shaderDetails = {
 		title: 'Liquid',
 		renderer: 'WebGL2',
 		tagline: 'Flow through a swirling, luminous liquid tunnel.',
-		description: 'Organic tunnel walls, spectral ribbons and volumetric light follow the music.',
+		description:
+			'Bass bends the currents along the tunnel walls. Highlights ripple through the liquid and settle after each hit.',
 		controls: [
 			'color1 / color2 / glowColor — liquid palette',
 			'swirl / distortion / tunnelRadius / fog — tunnel shape',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -63,12 +69,13 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Liquid metal reflecting the shape of your sound.',
 		description:
-			'A flowing, bump-mapped metallic surface with spectrum reflections, moving lights and an optional image texture.',
+			'Impacts dent the metal and bend the reflections as the surface rebounds. Add an optional image texture.',
 		controls: [
 			'color1 / color2 / color3 — metal palette',
 			'warpIntensity / warpSpeed / bumpStrength / specularPower — metal surface',
 			'textureSrc / textureScale / textureBlend — optional CORS-accessible image tiled over the metal; scale and blend need an image',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -79,11 +86,12 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'Explore an illuminated network of neural structures.',
 		description:
-			'A procedural neural landscape with reflective surfaces, pulsing sparks and frequency-driven glow.',
+			'The two sides of the neural tissue flex and light up in succession. High notes catch the reflective folds.',
 		controls: [
 			'color1 / color2 / glowColor — neural palette',
 			'scale / thickness / reflection / fog / cameraMovement — structure and camera',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -94,12 +102,13 @@ export const shaderDetails = {
 		renderer: 'WebGL2',
 		tagline: 'An evolving field of colorful fractal interference.',
 		description:
-			'Layered noise creates flowing, audio-reactive patterns with an optimized kernel supporting up to 24 iterations.',
+			'Impacts bend a flowing interference pattern while percussion shifts its colors and treble catches the folds.',
 		controls: [
 			'color1 / color2 / glowColor — pattern palette',
 			'scale / iterations / spread / colorCycle / glow — structure and treatment',
 			'textureSrc — optional CORS-accessible noise image; empty uses procedural noise',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:

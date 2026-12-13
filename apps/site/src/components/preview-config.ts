@@ -1,6 +1,10 @@
 export type PreviewValue = string | number | boolean;
 
 const advancedKeys = new Set([
+	'impact',
+	'responseSmoothness',
+	'detail',
+	'dynamics',
 	'shineX',
 	'shineY',
 	'shineZ',
@@ -46,9 +50,10 @@ const circleVariantControls: Record<string, string[]> = {
 };
 
 export function isControlVisible(slug: string, props: Record<string, PreviewValue>, key: string) {
+	if (slug === 'cathedral' && key === 'mosaicColor') return !props.hideMosaic;
 	if (slug === 'waveform' && key === 'color') return props.colorMode !== 'frequency';
 	if (slug === 'oscilloscope' && key === 'timeSpanMs') return props.displayMode !== 'single-cycle';
-	if (slug !== 'circle' && slug !== 'spectre') return true;
+	if (!['circle', 'spectre'].includes(slug)) return true;
 	if (key === 'middleColor') return props.colorMode === 'gradient-3';
 	if (['startColor', 'endColor'].includes(key)) return props.colorMode !== 'rainbow';
 	if (['rainbowSpeed', 'saturation', 'brightness'].includes(key))

@@ -21,6 +21,10 @@ type EyeOptions = {
 	readonly audioOffsetInSeconds?: number;
 	readonly playAudio?: boolean;
 	readonly inputGainDb?: number;
+	readonly impact?: number;
+	readonly responseSmoothness?: number;
+	readonly detail?: number;
+	readonly dynamics?: number;
 	readonly startColor?: string;
 	readonly endColor?: string;
 	readonly responsive?: number;
@@ -58,6 +62,42 @@ const eyeSchema = {
 		default: true,
 		description: 'Play audio (disable when stacking)',
 		keyframable: false,
+	},
+	impact: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'Impact',
+		hiddenFromList: true,
+	},
+	responseSmoothness: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Response smoothness',
+		hiddenFromList: true,
+	},
+	detail: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'High-frequency detail',
+		hiddenFromList: true,
+	},
+	dynamics: {
+		type: 'number',
+		default: 0.6,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Musical dynamics',
+		hiddenFromList: true,
 	},
 	inputGainDb: {
 		type: 'number',
@@ -208,117 +248,236 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
-const bandRate = 60;
-const bandFftSize = 2048;
-const bandRangeDb = 18;
-const bandPeakSeconds = 6;
-const bandPeakDecayDbPerSecond = 2;
-const bandPeakStep = 4;
-const audioBandRanges = [
-	{from: 40, to: 140, floorDb: -42, releaseSeconds: 0.3},
-	{from: 300, to: 2000, floorDb: -45, releaseSeconds: 0.25},
-	{from: 4000, to: 12000, floorDb: -55, releaseSeconds: 0.15},
-] as const;
-const bandWindow = Float64Array.from(
-	{length: bandFftSize},
-	(_, index) => 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / bandFftSize),
-);
-const bandReversed = Uint16Array.from({length: bandFftSize}, (_, index) => {
-	let reversed = 0;
-	for (let bit = 1; bit < bandFftSize; bit <<= 1)
-		reversed = (reversed << 1) | (index & bit ? 1 : 0);
-	return reversed;
-});
-const bandCos = Float64Array.from({length: bandFftSize / 2}, (_, index) =>
-	Math.cos((2 * Math.PI * index) / bandFftSize),
-);
-const bandSin = Float64Array.from(
-	{length: bandFftSize / 2},
-	(_, index) => -Math.sin((2 * Math.PI * index) / bandFftSize),
-);
-const silentBandLevels = audioBandRanges.map(() => -120);
-const bandLevelCache = new Map<string, number[]>();
-function bandLevels(audioData: MediaUtilsAudioData, offset: number, tap: number) {
-	const time = tap / bandRate;
-	if (time < 0 || time >= audioData.durationInSeconds) return silentBandLevels;
-	const key = `${audioData.resultId}:${offset}:${tap}`;
-	const cached = bandLevelCache.get(key);
-	if (cached) return cached;
-	const samples = audioData.channelWaveforms[0];
-	const start = Math.floor((time - offset) * audioData.sampleRate) - bandFftSize / 2;
-	const real = new Float64Array(bandFftSize);
-	const imaginary = new Float64Array(bandFftSize);
-	for (let index = 0; index < bandFftSize; index++)
-		real[bandReversed[index]] = (samples[start + index] ?? 0) * bandWindow[index];
-	for (let size = 2; size <= bandFftSize; size <<= 1) {
-		const half = size >> 1;
-		const stride = bandFftSize / size;
-		for (let block = 0; block < bandFftSize; block += size)
-			for (let index = 0; index < half; index++) {
-				const a = block + index;
-				const b = a + half;
-				const cos = bandCos[index * stride];
-				const sin = bandSin[index * stride];
-				const re = real[b] * cos - imaginary[b] * sin;
-				const im = real[b] * sin + imaginary[b] * cos;
-				real[b] = real[a] - re;
-				imaginary[b] = imaginary[a] - im;
-				real[a] += re;
-				imaginary[a] += im;
+const music = (() => {
+	type Controls = {
+		inputGainDb: number;
+		responsive: number;
+		impact: number;
+		responseSmoothness: number;
+		detail: number;
+		dynamics: number;
+	};
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
+	const size = 2048;
+	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
+	const anchor = [-9, -9, -14, -15, -20, -23, -29];
+	const silence = anchor.map(() => -120);
+	const window = Float32Array.from(
+		{length: size},
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
+	);
+	const reversed = Uint16Array.from({length: size}, (_, i) => {
+		let result = 0;
+		for (let bit = 1; bit < size; bit <<= 1) result = (result << 1) | (i & bit ? 1 : 0);
+		return result;
+	});
+	const cos = Float32Array.from({length: size / 2}, (_, i) => Math.cos((2 * Math.PI * i) / size));
+	const sin = Float32Array.from({length: size / 2}, (_, i) => -Math.sin((2 * Math.PI * i) / size));
+	const real = new Float32Array(size);
+	const imag = new Float32Array(size);
+	function accumulate(samples: Float32Array, start: number, sampleRate: number, power: number[]) {
+		imag.fill(0);
+		for (let i = 0; i < size; i++) real[reversed[i]] = (samples[start + i] ?? 0) * window[i];
+		for (let span = 2; span <= size; span *= 2) {
+			const half = span / 2;
+			const stride = size / span;
+			for (let block = 0; block < size; block += span) {
+				for (let i = 0; i < half; i++) {
+					const a = block + i;
+					const b = a + half;
+					const c = cos[i * stride],
+						s = sin[i * stride];
+					const re = real[b] * c - imag[b] * s;
+					const im = real[b] * s + imag[b] * c;
+					real[b] = real[a] - re;
+					imag[b] = imag[a] - im;
+					real[a] += re;
+					imag[a] += im;
+				}
 			}
-	}
-	const binWidth = audioData.sampleRate / bandFftSize;
-	const levels = audioBandRanges.map(({from, to}) => {
-		let power = 0;
-		const end = Math.min(bandFftSize / 2, Math.ceil(to / binWidth));
-		for (let bin = Math.ceil(from / binWidth); bin < end; bin++)
-			power += real[bin] * real[bin] + imaginary[bin] * imaginary[bin];
-		return 10 * Math.log10((power * 16) / (bandFftSize * bandFftSize) + 1e-12);
-	});
-	if (bandLevelCache.size >= 4096) bandLevelCache.clear();
-	bandLevelCache.set(key, levels);
-	return levels;
-}
-function audioBands(
-	audioData: MediaUtilsAudioData,
-	offset: number,
-	time: number,
-	inputGainDb: number,
-) {
-	if (time < 0 || time >= audioData.durationInSeconds) return audioBandRanges.map(() => 0);
-	const now = Math.floor(time * bandRate + 1e-6);
-	const gain = bounded(inputGainDb, -30, 30, 0);
-	return audioBandRanges.map(({floorDb, releaseSeconds}, band) => {
-		let reference = Math.max(floorDb, bandLevels(audioData, offset, now)[band]);
-		const first = now - bandPeakSeconds * bandRate;
-		for (
-			let tap = first - (first % bandPeakStep);
-			tap <= now + bandPeakSeconds * bandRate;
-			tap += bandPeakStep
-		)
-			reference = Math.max(
-				reference,
-				bandLevels(audioData, offset, tap)[band] -
-					(Math.abs(now - tap) / bandRate) * bandPeakDecayDbPerSecond,
-			);
-		const releaseTaps = Math.round(releaseSeconds * bandRate);
-		let envelope = 0;
-		for (let step = 0; step <= releaseTaps; step++) {
-			const level = bandLevels(audioData, offset, now - step)[band];
-			const value = (level - reference + bandRangeDb + gain) / bandRangeDb;
-			envelope = Math.max(envelope, Math.min(1, value) - step / releaseTaps);
 		}
-		return envelope;
-	});
+		for (let b = 0; b < power.length; b++) {
+			const lo = (edges[b] * size) / sampleRate,
+				hi = (edges[b + 1] * size) / sampleRate;
+			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
+				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
+				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
+			}
+		}
+	}
+	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
+	function analyze(
+		audio: MediaUtilsAudioData | null,
+		offset: number,
+		time: number,
+		controls: Controls,
+		defaultResponse = 1,
+	) {
+		const values = new Float32Array(16 + impulseHistory + 2);
+		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
+			return values;
+		const {channelWaveforms: channels, sampleRate} = audio;
+		const cache = windows.get(channels) ?? new Map<number, number[]>();
+		windows.set(channels, cache);
+		const now = Math.floor(time * rate + 1e-6);
+		const origin = Math.round(offset * sampleRate);
+		function read(age: number) {
+			if (age > now) return silence;
+			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
+			const hit = cache.get(center);
+			if (hit) return hit;
+			const power = anchor.map(() => 0);
+			const count = Math.min(channels.length, 2);
+			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
+			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
+			if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
+			cache.set(center, levels);
+			return levels;
+		}
+		const gain = bounded(controls.inputGainDb, -30, 30, 0);
+		const smooth = bounded(controls.responseSmoothness, 0, 1, 0.5);
+		const impact = bounded(controls.impact, 0, 2, 1);
+		const detail = bounded(controls.detail, 0, 2, 1);
+		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
+		const strength = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
+		const peaks = anchor.map((db) => db - 18);
+		const past: number[][] = [];
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
+			const levels = read(age);
+			past.push(levels);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
+		}
+		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
+		function level(db: number, b: number) {
+			const x = unit((db + gain - reference[b] + 30) / 32);
+			return x * x;
+		}
+		function energy(db: number[]) {
+			return (
+				(level(db[0], 0) +
+					level(db[1], 1) +
+					level(db[2], 2) +
+					2 * level(db[3], 3) +
+					level(db[4], 4) +
+					level(db[5], 5)) /
+				7
+			);
+		}
+		const envelope = anchor.map(() => 0);
+		const release = [18, 12, 14, 12, 7, 5, 5];
+		let kick = 0,
+			percussion = 0,
+			change = 0,
+			drop = 0,
+			pressure = 0;
+		for (let age = 42; age >= 0; age--) {
+			const db = read(age),
+				prev = read(age + 3),
+				before = read(age + 5);
+			let low = 0,
+				top = 0,
+				flux = 0;
+			for (let b = 0; b < 7; b++) {
+				const current = level(db[b], b);
+				const rise = unit((db[b] - Math.max(prev[b], before[b]) - 2) / 11) * Math.sqrt(current);
+				if (b < 2) low = Math.max(low, rise);
+				if (b >= 4) top = Math.max(top, rise);
+				flux += rise;
+				const delta = current - envelope[b];
+				envelope[b] +=
+					delta *
+					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
+			}
+			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
+			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
+			change = Math.max(unit(flux / 3), change * 0.82);
+			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
+			if (age <= impulseHistory && age % 2 === 0) {
+				values[16 + age] = kick * impact * strength;
+				values[17 + age] = percussion * impact * strength;
+			}
+			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
+				let baseline = 0;
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
+			}
+		}
+		let recent = 0,
+			earlier = 0;
+		for (let i = 0; i < past.length; i++) {
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
+		}
+		const [sub, bass, warmth, mid, presence, high, air] = envelope;
+		const body = Math.max(bass, 0.78 * sub);
+		const tone = Math.max(mid, 0.72 * warmth, 0.55 * presence);
+		const treble = Math.max(high, 0.75 * air, 0.6 * presence) * detail;
+		values.set(
+			[
+				body,
+				tone,
+				treble,
+				sub,
+				warmth,
+				presence,
+				air * detail,
+				unit(1.55 * recent),
+				kick * impact,
+				percussion * impact,
+				drop * impact,
+				unit((recent - earlier) * 3) * (1 - drop),
+				Math.max(high, air) * detail,
+				unit((presence + high + air) / 3),
+				change,
+				pressure,
+			].map((v) => v * strength),
+		);
+		return values;
+	}
+	const glsl = `
+uniform vec4 iMusic[12];
+#define iLowFreq iMusic[0].x
+#define iMidFreq iMusic[0].y
+#define iHighFreq iMusic[0].z
+#define iSub iMusic[0].w
+#define iWarmth iMusic[1].x
+#define iPresence iMusic[1].y
+#define iAir iMusic[1].z
+#define iEnergy iMusic[1].w
+#define iKick iMusic[2].x
+#define iPercussion iMusic[2].y
+#define iDrop iMusic[2].z
+#define iBuild iMusic[2].w
+#define iShimmer iMusic[3].x
+#define iBrightness iMusic[3].y
+#define iChange iMusic[3].z
+#define iPressure iMusic[3].w
+vec2 impulseAt(int n) {
+  vec4 pair = iMusic[4 + n / 2];
+  return n % 2 == 0 ? pair.xy : pair.zw;
 }
-const silentAudio: MediaUtilsAudioData = {
-	channelWaveforms: [new Float32Array(1)],
-	sampleRate: 44100,
-	durationInSeconds: 0,
-	numberOfChannels: 1,
-	resultId: 'banger-elements-silence',
-	isRemote: false,
-};
+vec2 impulse(float seconds) {
+  float t = clamp(seconds * 30.0, 0.0, 15.0);
+  int n = int(t);
+  return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
+}
+`;
+	return {analyze, glsl};
+})();
 
 function geometry() {
 	const vertices: number[] = [];
@@ -369,12 +528,9 @@ uniform sampler2D iChannel1;
 uniform sampler2D iChannel2;
 
 uniform float iBpm;
-uniform float iLowFreq;
-uniform float iMidFreq;
-uniform float iHighFreq;
+${music.glsl}
 uniform float iSpeed;
 uniform float iSmooth;
-uniform float iIntensity;
 uniform float iVolume;
 uniform float iAmount;
 
@@ -519,7 +675,8 @@ float vesica(vec2 p, vec2 sz) {
 float outerEye(vec2 p, float th) {
   float a  = mix(0.0, 1.0, smoothstep(0.995, 1.0, cos(th+TTIME/BPERIOD)));
   const float w = 1.14;
-  float h = mix(0.48, 0.05, a);
+  float blink = smoothstep(0.45, 0.94, iDrop) * smoothstep(-0.25, 0.65, sin(th));
+  float h = mix(0.48, 0.05, max(a, blink));
   float d0 =  vesica(p, vec2(w, h));
   return d0;
 }
@@ -527,7 +684,11 @@ float outerEye(vec2 p, float th) {
 const vec2 iris_center = vec2(0.0, 0.28);
 vec4 completeEye(vec2 p, float th) {
   const float iris_outer = 0.622;
-  float iris_inner = 0.285 * (1.0 + 0.3 * g_bass);
+  float delay = 0.075 * (1.0 + sin(th));
+  vec2 reaction = impulse(delay);
+  float dilation = impulse(delay + 0.17).x;
+  float iris_inner = clamp(0.285 + 0.065 * iPressure - 0.14 * reaction.x + 0.04 * dilation, 0.125, 0.42);
+  vec2 gaze = iris_center + vec2(0.06 * cos(th), -0.035) * (iEnergy + 0.5 * reaction.y);
 
   float t0 = abs(0.9*p.x);
   t0 *= t0;
@@ -541,23 +702,26 @@ vec4 completeEye(vec2 p, float th) {
   float d5 = d0;
 
   vec2 p1 = p;
-  p1 -= iris_center;
+  p1 -= gaze;
   float d1 = circle(p1, iris_outer);
   d1 = max(d1,d0+dt0);
   float d6 = d1;
 
   vec2 p2 = p;
-  p2 -= vec2(0.155, 0.35);
-  float d2 = circle(p2, 0.065);
+  p2 -= gaze + vec2(0.155 + 0.045 * g_high, 0.07 + 0.05 * reaction.y);
+  float d2 = circle(p2, 0.065 + 0.018 * g_high);
 
   vec2 p3 = p;
-  p3 -= iris_center;
+  p3 -= gaze;
   p3 = toPolar(p3);
+  float ripple = sin(6.0 * p3.y + th + 13.0 * p3.x);
+  p3.x += 0.035 * g_mid * sin(18.0 * p3.y + th) + 0.03 * reaction.y;
+  p3.x += (0.023 * reaction.x - 0.016 * dilation) * ripple;
   float n3 = mod1(p3.x, 0.05);
   float d3 = abs(p3.x)-0.0125*(1.0-1.0*length(p1));
 
   vec2 p4 = p;
-  p4 -= iris_center;
+  p4 -= gaze;
   float d4 = circle(p4, iris_inner);
 
   d3 = max(d3,-d4);
@@ -623,7 +787,9 @@ float warp(vec2 p, out vec2 v, out vec2 w) {
   p.y += TIME*0.125+1.5*g_th;
 
   g_hf = f;
-  vec2 pp = p;
+  float pull = impulse(0.15 + 0.13 * sin(2.1 * p.y + g_th)).x;
+  vec2 ooze = sin(p.yx * vec2(3.2, 2.5) + vec2(g_th, TIME * 0.43));
+  p += ooze * vec2(0.065 * iWarmth, 0.12 * pull + 0.07 * iPressure);
 
   vec2 vx = g_vx;
   vec2 vy = g_vy;
@@ -636,9 +802,10 @@ float warp(vec2 p, out vec2 v, out vec2 w) {
 
 
   v = vec2(fbm(p + vx, aa), fbm(p + vy, aa))*f;
-  w = vec2(fbm(p + 3.0*v + wx, aa), fbm(p + 3.0*v + wy, aa))*f;
+  vec2 stretch = v * vec2(3.0 - 0.48 * pull, 3.0 + 0.75 * pull + 0.36 * g_mid);
+  w = vec2(fbm(p + stretch + wx, aa), fbm(p + stretch + wy, aa))*f;
 
-  return -tanh_approx(fbm(p + 2.25*w, aa)*f);
+  return -tanh_approx(fbm(p + (2.25 + 0.32 * iPresence)*w, aa)*f);
 }
 
 vec3 normal(vec2 p) {
@@ -727,6 +894,8 @@ vec3 weird(vec2 p) {
 
   col += (0.5 + 0.5 * g_high)*lcol1*pow(ref1, 20.0);
   col += 0.5*lcol2*pow(ref2, 10.0);
+  float wet = pow(max(0.0, 1.0 - n.y), 3.0);
+  col += wet * mix(lcol1, lcol2, 0.5 + 0.5 * h) * (0.21 * iPressure + 0.24 * iShimmer);
   col *= hf;
 
 
@@ -756,7 +925,10 @@ vec4 plane3(vec3 ro, vec3 rd, vec3 pp, vec3 off, float aa, float n) {
   vec3 acol = vec3(df);
   vec3 icol = weird(p);
   vec3 ecol = mix(vec3(0.0), vec3(1.0), ax);
-  vec3 bcol = mix(icol, ecol, az*0.5*df);
+  vec3 bcol = mix(icol, ecol, az * 0.68 * df);
+  float iris = az * (1.0 - ay);
+  float glint = exp(-110.0 * dot(p - iris_center - vec2(0.155, 0.07), p - iris_center - vec2(0.155, 0.07)));
+  bcol += iris * glint * vec3(0.8, 0.9, 1.0) * (0.45 * g_high + 0.6 * iPercussion);
   vec4 col = vec4(bcol, aw);
 
   return col;
@@ -853,9 +1025,9 @@ vec3 effect(vec2 p, vec2 q) {
 }
 
 void main() {
-  g_bass = pow(clamp(iLowFreq, 0.0, 1.0), 1.5) * iIntensity;
-  g_mid = clamp(iMidFreq, 0.0, 1.0) * iIntensity;
-  g_high = clamp(iHighFreq, 0.0, 1.0) * iIntensity;
+  g_bass = pow(clamp(iLowFreq, 0.0, 1.0), 1.5);
+  g_mid = clamp(iMidFreq, 0.0, 1.0);
+  g_high = clamp(iHighFreq, 0.0, 1.0);
   vec2 uv = (vUv - vec2(.39, .32)) / vec2(0.2, 0.4);
 	vec2 q = uv;
   vec2 p = -1. + 2. * q;
@@ -916,7 +1088,7 @@ type EyeFrame = Pick<
 	readonly width: number;
 	readonly height: number;
 	readonly time: number;
-	readonly bands: readonly number[];
+	readonly signals: Float32Array;
 	readonly textureSrc?: string;
 };
 type EyeState = {
@@ -926,13 +1098,10 @@ type EyeState = {
 	readonly vertexCount: number;
 	readonly uniforms: Record<
 		| 'iGlobalTime'
-		| 'iLowFreq'
-		| 'iMidFreq'
-		| 'iHighFreq'
+		| 'iMusic'
 		| 'iAspect'
 		| 'iStartColor'
 		| 'iEndColor'
-		| 'iIntensity'
 		| 'iSpeed'
 		| 'iDark'
 		| 'iColorful'
@@ -994,13 +1163,10 @@ function setupEye(canvas: HTMLCanvasElement): EyeState {
 			vertexCount: data.length / 5,
 			uniforms: {
 				iGlobalTime: gl.getUniformLocation(program, 'iGlobalTime'),
-				iLowFreq: gl.getUniformLocation(program, 'iLowFreq'),
-				iMidFreq: gl.getUniformLocation(program, 'iMidFreq'),
-				iHighFreq: gl.getUniformLocation(program, 'iHighFreq'),
+				iMusic: gl.getUniformLocation(program, 'iMusic'),
 				iAspect: gl.getUniformLocation(program, 'iAspect'),
 				iStartColor: gl.getUniformLocation(program, 'iStartColor'),
 				iEndColor: gl.getUniformLocation(program, 'iEndColor'),
-				iIntensity: gl.getUniformLocation(program, 'iIntensity'),
 				iSpeed: gl.getUniformLocation(program, 'iSpeed'),
 				iDark: gl.getUniformLocation(program, 'iDark'),
 				iColorful: gl.getUniformLocation(program, 'iColorful'),
@@ -1026,12 +1192,9 @@ function drawEye(state: EyeState, frame: EyeFrame) {
 	gl.clear(gl.COLOR_BUFFER_BIT);
 	gl.uniform1f(uniforms.iAspect, frame.width / frame.height);
 	gl.uniform1f(uniforms.iGlobalTime, frame.time);
-	gl.uniform1f(uniforms.iLowFreq, frame.bands[0] ?? 0);
-	gl.uniform1f(uniforms.iMidFreq, frame.bands[1] ?? 0);
-	gl.uniform1f(uniforms.iHighFreq, frame.bands[2] ?? 0);
+	gl.uniform4fv(uniforms.iMusic, frame.signals);
 	gl.uniform3fv(uniforms.iStartColor, linearColor(frame.startColor));
 	gl.uniform3fv(uniforms.iEndColor, linearColor(frame.endColor));
-	gl.uniform1f(uniforms.iIntensity, bounded(frame.responsive, 0, 3, 1));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.1, 2, 1));
 	gl.uniform1i(uniforms.iDark, Number(frame.dark));
 	gl.uniform1i(uniforms.iColorful, Number(frame.colorful));
@@ -1156,12 +1319,7 @@ const EyeContent: React.FC<Required<EyeOptions> & {width: number; height: number
 	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const time = frame / fps + bounded(props.timeOffsetInSeconds, 0, 86400, 0);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
-	const bands = audioBands(
-		audioData ?? silentAudio,
-		dataOffsetInSeconds,
-		sourceTime,
-		props.inputGainDb,
-	);
+	const signals = music.analyze(audioData, dataOffsetInSeconds, sourceTime, props);
 	return (
 		<>
 			<AudioLayer
@@ -1171,7 +1329,7 @@ const EyeContent: React.FC<Required<EyeOptions> & {width: number; height: number
 				offsetFrames={offsetFrames}
 				onShift={setAudioShift}
 			/>
-			<EyeCanvas {...props} time={time} bands={bands} />
+			<EyeCanvas {...props} time={time} signals={signals} />
 		</>
 	);
 };
@@ -1179,6 +1337,10 @@ const EyeInner: React.FC<EyeProps> = ({
 	audioSrc = eyeSchema.audioSrc.default,
 	audioOffsetInSeconds = eyeSchema.audioOffsetInSeconds.default,
 	playAudio = eyeSchema.playAudio.default,
+	impact = eyeSchema.impact.default,
+	responseSmoothness = eyeSchema.responseSmoothness.default,
+	detail = eyeSchema.detail.default,
+	dynamics = eyeSchema.dynamics.default,
 	inputGainDb = eyeSchema.inputGainDb.default,
 	startColor = eyeSchema.startColor.default,
 	endColor = eyeSchema.endColor.default,
@@ -1212,6 +1374,10 @@ const EyeInner: React.FC<EyeProps> = ({
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
+				impact={impact}
+				responseSmoothness={responseSmoothness}
+				detail={detail}
+				dynamics={dynamics}
 				inputGainDb={inputGainDb}
 				startColor={startColor}
 				endColor={endColor}
