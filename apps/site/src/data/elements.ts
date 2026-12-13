@@ -173,11 +173,12 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Neon mountains, a mirrored grid and a cosmic skyline.',
 		description:
-			'Kicks ripple through the neon grid and lift the mountain ridges. Percussion lights the grid intersections, triangle and planetary rings.',
+			'Kicks send light down the neon grid and lift the mountain ridges. Percussion lights the triangle and planetary rings.',
 		controls: [
 			'startColor / endColor / sphereColor — landscape, outline and sphere colors',
 			'hideSphere — hide the sphere inside the triangle, not the background',
 			'mountainsPattern / mountainsHeight / mountainsSmoothness / mountainsDistance — terrain shape',
+			'gridVibration — add ripples and percussion flashes to the grid, from 0 (off) to 1 (full)',
 			'impact / responseSmoothness / detail / dynamics — tune kicks, smoothing, treble accents and section contrast',
 			'bpm — animation tempo; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',

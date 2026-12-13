@@ -97,6 +97,17 @@ test('new shader preview defaults lie on their native slider grids', () => {
 	}
 });
 
+test('Synthwave: grid vibration stays opt-in across audio presets', () => {
+	const {props, controls} = examples.synthwave;
+	assert.equal(props.gridVibration, 0);
+	const slider = controls.find(({key}) => key === 'gridVibration');
+	assert.equal(slider?.min, 0);
+	assert.equal(slider?.max, 1);
+	for (const preset of responsePresets(props.responsive)) {
+		assert.ok(!('gridVibration' in preset.props));
+	}
+});
+
 test('musical shaders start reactive and expose envelope tuning under Advanced', () => {
 	for (const slug of [
 		'basic',

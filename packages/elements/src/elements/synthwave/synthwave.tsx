@@ -32,6 +32,7 @@ type SynthwaveOptions = {
 	readonly mountainsPattern?: number;
 	readonly mountainsHeight?: number;
 	readonly mountainsSmoothness?: number;
+	readonly gridVibration?: number;
 	readonly mountainsDistance?: number;
 	readonly responsive?: number;
 	readonly bpm?: number;
@@ -138,6 +139,15 @@ const synthwaveSchema = {
 		min: 1,
 		max: 10,
 		step: 0.5,
+		hiddenFromList: false,
+	},
+	gridVibration: {
+		type: 'number',
+		default: 0,
+		min: 0,
+		max: 1,
+		step: 0.05,
+		description: 'Grid vibration',
 		hiddenFromList: false,
 	},
 	mountainsSmoothness: {
@@ -571,6 +581,7 @@ type SynthwaveFrame = Pick<
 	| 'mountainsPattern'
 	| 'mountainsHeight'
 	| 'mountainsSmoothness'
+	| 'gridVibration'
 	| 'mountainsDistance'
 	| 'bpm'
 > & {readonly time: number; readonly signals: Float32Array};
@@ -590,6 +601,7 @@ type SynthwaveState = {
 		| 'iMountainsPattern'
 		| 'iMountainsHeight'
 		| 'iMountainsSmoothness'
+		| 'iGridVibration'
 		| 'iMountainsDistance'
 		| 'iBpm'
 		| 'iAspect',
@@ -660,6 +672,7 @@ function setupSynthwave(canvas: HTMLCanvasElement): SynthwaveState {
 				iMountainsPattern: gl.getUniformLocation(program, 'iMountainsPattern'),
 				iMountainsHeight: gl.getUniformLocation(program, 'iMountainsHeight'),
 				iMountainsSmoothness: gl.getUniformLocation(program, 'iMountainsSmoothness'),
+				iGridVibration: gl.getUniformLocation(program, 'iGridVibration'),
 				iMountainsDistance: gl.getUniformLocation(program, 'iMountainsDistance'),
 				iBpm: gl.getUniformLocation(program, 'iBpm'),
 				iAspect: gl.getUniformLocation(program, 'iAspect'),
@@ -692,6 +705,7 @@ function drawSynthwave(
 	gl.uniform1f(uniforms.iMountainsPattern, bounded(frame.mountainsPattern, 1, 100, 1));
 	gl.uniform1f(uniforms.iMountainsHeight, bounded(frame.mountainsHeight, 1, 10, 4));
 	gl.uniform1f(uniforms.iMountainsSmoothness, bounded(frame.mountainsSmoothness, 1, 10, 1));
+	gl.uniform1f(uniforms.iGridVibration, bounded(frame.gridVibration, 0, 1, 0));
 	gl.uniform1f(uniforms.iMountainsDistance, bounded(frame.mountainsDistance, -10, 10, 0));
 	gl.uniform1f(uniforms.iBpm, bounded(frame.bpm, 1, 300, 120));
 	gl.disable(gl.BLEND);
@@ -769,6 +783,7 @@ uniform float iMountainsPattern;
 uniform float iMountainsDistance;
 uniform float iMountainsHeight;
 uniform float iMountainsSmoothness;
+uniform float iGridVibration;
 uniform bool iSphereTransparency;
 
 uniform vec3 iStartColor;
@@ -1325,19 +1340,23 @@ vec3 groundRender(vec3 col, vec3 ro, vec3 rd, inout float maxt) {
   float flank = smoothstep(0.0, 4.5, abs(gp.x));
   float delay = 0.32 * exp(-0.32 * max(gp.z - ro.z - 1.6, 0.0)) + 0.095 * flank;
   vec2 pulse = impulse(delay);
-  float wake = impulse(delay + 0.085).x;
-  float lift = (0.078 * pulse.x - 0.036 * wake) * (1.0 - 0.46 * flank);
-  lift *= 1.0 - smoothstep(3.0, 11.0, gpd);
-  vec2 ggp = gp.xz - rd.xz * gpd * lift;
+  vec2 ggp = gp.xz;
+  if (iGridVibration > 0.0) {
+    float wake = impulse(delay + 0.085).x;
+    float lift = (0.078 * pulse.x - 0.036 * wake) * (1.0 - 0.46 * flank);
+    lift *= 1.0 - smoothstep(3.0, 11.0, gpd);
+    ggp -= rd.xz * gpd * lift * iGridVibration;
+  }
+  float accent = pulse.y * iGridVibration;
   ggp.y += TIME;
   float gcf = sin(ggp.x)*sin(ggp.y);
   mod2(ggp, vec2(1.0));
   vec2 distanceToLine = max(abs(ggp), vec2(0.001, max(0.01 * dfy, 0.001)));
-  float rail = (1.0 + 0.34 * iSub + 0.9 * pulse.y) / distanceToLine.x;
+  float rail = (1.0 + 0.34 * iSub + 0.9 * accent) / distanceToLine.x;
   float bar = (1.0 + 1.85 * pulse.x + 0.44 * iDrop) / distanceToLine.y;
   float junction = 1.0 - smoothstep(0.0, 0.16, length(ggp));
   vec3 gcol = mix(iStartColor, iEndColor, clamp(gcf + 0.65 * pulse.x + 0.24 * iMidFreq, 0.0, 1.0)) / 55.;
-  gcol *= max(rail, bar) + min(rail, bar) * junction * pulse.y;
+  gcol *= max(rail, bar) + min(rail, bar) * junction * accent;
 
   float rmaxt = 1E6;
   vec3 rcol = outerSkyRender(gp, grr);
@@ -1529,6 +1548,7 @@ const SynthwaveInner: React.FC<SynthwaveProps> = ({
 	mountainsPattern = synthwaveSchema.mountainsPattern.default,
 	mountainsHeight = synthwaveSchema.mountainsHeight.default,
 	mountainsSmoothness = synthwaveSchema.mountainsSmoothness.default,
+	gridVibration = synthwaveSchema.gridVibration.default,
 	mountainsDistance = synthwaveSchema.mountainsDistance.default,
 	responsive = synthwaveSchema.responsive.default,
 	bpm = synthwaveSchema.bpm.default,
@@ -1566,6 +1586,7 @@ const SynthwaveInner: React.FC<SynthwaveProps> = ({
 				mountainsPattern={mountainsPattern}
 				mountainsHeight={mountainsHeight}
 				mountainsSmoothness={mountainsSmoothness}
+				gridVibration={gridVibration}
 				mountainsDistance={mountainsDistance}
 				responsive={responsive}
 				bpm={bpm}
