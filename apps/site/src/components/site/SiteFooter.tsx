@@ -1,5 +1,4 @@
 import {Link} from 'react-router';
-import packageMetadata from '../../../package.json';
 import {elementCategories} from '../../data/elements';
 import {transitionsSection} from '../../data/transitions';
 import {GITHUB} from '../../lib/site';
@@ -35,7 +34,6 @@ export const SiteFooter = () => (
 			</nav>
 		</div>
 		<div className="site-foot-base">
-			<span>v{packageMetadata.version} · MIT licensed</span>
 			<span>
 				Made by <a href="https://noice.tech/">noice.tech</a>
 			</span>
