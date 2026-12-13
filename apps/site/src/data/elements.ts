@@ -73,27 +73,29 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Pulsating layers of luminous fractal patterns.',
 		description:
-			'A colorful procedural background with repeating shapes and audio-reactive pulses.',
+			'Bass moves the largest shapes, mids bend the folds and treble picks out the finest ridges. Louder sections reveal deeper layers.',
 		controls: [
 			'baseColor / mixColor — palette',
 			'pulsating / zoom / pattern — fractal structure',
-			'responsive / inputGainDb — audio response; responsive defaults to zero',
+			'responsive / inputGainDb — audio response and visual gain; set responsive to zero to bypass',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
-			'Requires WebGL2. Opaque within its bounds. Fractal layers are capped at 64 for extreme audio gain.',
+			'Requires WebGL2. Opaque within its bounds. Four base layers stay visible; up to three more fade in with the music.',
 	},
 	hyperloop: {
 		title: 'Hyperloop',
 		renderer: 'WebGL2',
 		tagline: 'Race through a twisting tunnel of light.',
 		description:
-			'A swirling noise tunnel with adjustable depth, rotation and bass-reactive highlights.',
+			'Kicks light up the swirling tunnel walls in sequence. Percussion picks out fine streaks around the rim.',
 		controls: [
 			'baseColor — tunnel tint',
 			'volume / depth / pattern — tunnel structure',
 			'speed / rotationSpeed — motion; changes alter phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
@@ -104,13 +106,15 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Dive through an intricate metallic labyrinth.',
 		description:
-			'A raymarched lattice with reflective surfaces, a looping camera path and audio-reactive lighting.',
+			'A looping descent through metallic chambers. Kicks light up the panel seams and percussion catches the edges.',
 		controls: [
 			'startColor / endColor — surface palette',
 			'textureSrc / textureScale / textureRotation — optional image surface; empty uses a procedural pattern',
 			'variant / bloating / intensity — lattice shape',
 			'bpm — camera tempo; changes alter phase',
-			'inputGainDb / timeOffsetInSeconds — audio gain and animation phase',
+			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
+			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
 			'Requires WebGL2. Raymarching and textured reflections are GPU-intensive. Image URLs need CORS access. Opaque within its bounds.',
@@ -120,14 +124,16 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Ride through a colorful fractal landscape.',
 		description:
-			'A cartoon-shaded journey with dark outlines, rolling geometry and an audio-reactive sun.',
+			'Light pulses from the sun along twin rails through a rolling, cartoon-shaded landscape.',
 		controls: [
 			'startColor / endColor — theme and sky',
 			'tintColor / tint — recolor the whole frame in one hue; tint 0 keeps the original colors',
 			'sunPosition / sunSize / intensity — sun placement and audio response',
 			'volume / sides / waves / stroke — landscape shape and outlines',
 			'textureSrc / textureScale / textureSize / textureRounded — optional flying image',
-			'inputGainDb / timeOffsetInSeconds — audio gain and animation phase',
+			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
+			'timeOffsetInSeconds — animation phase, independent of audio trim',
 		],
 		limitation:
 			'Requires WebGL2. Raymarching can be GPU-intensive. Image URLs need CORS access. Opaque within its bounds.',
@@ -153,13 +159,14 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Drift through an audio-reactive star field.',
 		description:
-			'A full-frame fractal cosmos with glowing clouds and stars. Customize its color, density and drift speed, or layer a visualizer on top.',
+			'Bass lights up layers of cosmic dust from far to near. Percussion makes the stars glint while the field drifts at the speed you set.',
 		controls: [
 			'baseColor — star field tint',
 			'tintColor / tint — recolor the whole frame in one hue; tint 0 keeps the original colors',
 			'zoom / stellarDensity / pattern — fractal structure; stellar density uses whole iterations',
 			'speed — animation speed; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
+			'impact / responseSmoothness / detail / dynamics — pulses, smoothing, star glints and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
 		],
 		limitation:
@@ -170,11 +177,13 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Neon mountains, a mirrored grid and a cosmic skyline.',
 		description:
-			'A retro-futuristic procedural landscape that reacts to your music. Shape the mountains, customize the neon palette and set the animation tempo.',
+			'The mountain skyline traces 20 frequency bands, from bass near the triangle to treble on the outer peaks. Kicks send light down the neon grid.',
 		controls: [
 			'startColor / endColor / sphereColor — landscape, outline and sphere colors',
 			'hideSphere — hide the sphere inside the triangle, not the background',
 			'mountainsPattern / mountainsHeight / mountainsSmoothness / mountainsDistance — terrain shape',
+			'gridVibration — add ripples and percussion flashes to the grid, from 0 (off) to 1 (full)',
+			'impact / responseSmoothness / detail / dynamics — kicks, smoothing, treble accents and section contrast; Studio hides these, so set them in code',
 			'bpm — animation tempo; changing it changes phase rather than accumulating speed',
 			'responsive / inputGainDb — audio response and visual gain, without changing playback volume',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
@@ -193,6 +202,7 @@ const details = {
 			'colorful / contrast / cubeScale — pattern, contrast and scale',
 			'responsive — audio response; zero turns it off',
 			'inputGainDb — visual audio gain, without changing playback volume',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'timeOffsetInSeconds — animation phase, independent of audioOffsetInSeconds',
 		],
 		limitation:
@@ -227,6 +237,7 @@ const details = {
 			'scale / pattern / amount — mirrored structure and density',
 			'disableMovement / still / speed — animation behavior',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. Dense patterns can shimmer at small output sizes.',
@@ -236,12 +247,13 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Travel through an endless field of surreal watching eyes.',
 		description:
-			'A procedural eye tunnel with alternate color treatments. Pupils widen and the tunnel brightens with the bass.',
+			'The glossy skin stretches and ripples around each eye as the pupils contract on hits and dilate with sustained bass.',
 		controls: [
 			'startColor / endColor / colorful / dark — color treatment',
 			'amount / smoothness / volume — eye field geometry',
 			'speed / bpm — camera motion',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Procedural distance fields are GPU-intensive. Opaque within its bounds.',
@@ -251,13 +263,14 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'A rotating garden of geometric, audio-reactive blooms.',
 		description:
-			'Layered flower forms repeat across a hexagonal field with animated petals and glowing edges.',
+			'Waves of opening petals spread across a hexagonal garden. Different blooms follow different frequency ranges.',
 		controls: [
 			'strokeColor / backgroundColor — palette',
 			'colorMode / color — rainbow petals, or one solid petal color',
 			'scale / pattern / volume — flower shape and repetition',
 			'rotationSpeed / flowersSpeed — field and petal motion',
 			'responsive / inputGainDb — audio response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. Fine outlines may alias when scaled down.',
@@ -267,12 +280,14 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'An eclipsed moon wrapped in stars and a live spectrum.',
 		description:
-			'A procedural night sky with a moon, atmospheric glow and spectrum lines mapped around its surface.',
+			'Cloud banks rise in sequence beneath a steady moon. Treble catches their edges as each swell rolls toward the foreground.',
 		controls: [
 			'startColor / moonColor — sky and moon palette',
 			'hideMoon / hideAudio — independently hide the moon or spectrum',
+			'cloudsReact — cloud motion and lighting from audio, from 0 (drift only) to 1 (full response)',
 			'stars / pattern / speed / volume — sky density and motion',
 			'responsive / inputGainDb — spectrum response and visual gain',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. Opaque within its bounds. The spectrum uses a 308-bin audio texture updated per frame.',
@@ -282,12 +297,13 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'Glide past a neon skyline and an infinite glowing grid.',
 		description:
-			'A procedural cityscape with animated buildings, stars and a perspective ground plane. Windows light up with the music.',
+			'Windows pick up different parts of the music at their own pace while a wave rolls across the neon grid toward the viewer.',
 		controls: [
 			'startColor / endColor — buildings and sky glow',
 			'lightsColor / groundColor / shineColor — windows and grid palette',
 			'textureSrc — optional noise image for the window pattern',
 			'stars / speed / responsive / inputGainDb — density, motion and audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 		],
 		limitation:
 			'Requires WebGL2. External texture URLs need CORS access; an internal deterministic noise texture is used when empty. Opaque within its bounds.',
@@ -297,11 +313,12 @@ const details = {
 		renderer: 'WebGL2',
 		tagline: 'A restrained audio-reactive gradient sky with optional stars.',
 		description:
-			'A lightweight procedural background where the intensify color glows from the center with the bass. Add a flickering star field if you like.',
+			'Soft washes of color drift across each other with the bass and mids. Optional stars catch the treble.',
 		controls: [
 			'backgroundColor / intensifyColor / starsColor — palette',
 			'enableStars / stars / pattern — star field and flicker',
 			'starsAudioReactivity / responsive / inputGainDb — audio response',
+			'impact / responseSmoothness / detail / dynamics — hit strength, smoothing, treble detail and section contrast; Studio hides these, so set them in code',
 			'speed / timeOffsetInSeconds — star-field movement and phase',
 		],
 		limitation: 'Requires WebGL2. Opaque within its bounds. Stars are disabled by default.',

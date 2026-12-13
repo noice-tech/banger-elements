@@ -3,9 +3,23 @@ import test from 'node:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ControlField} from '../src/components/preview/ControlField';
+import {responsePresets} from '../src/components/preview/controls';
 import {PreviewControls} from '../src/components/preview/PreviewControls';
 import {isAdvancedControl, isControlVisible} from '../src/components/preview-config';
 import {examples} from '../src/components/preview/examples';
+
+test('Cathedral: hiding the mosaic hides only its color picker', () => {
+	const {props, controls} = examples.cathedral;
+	assert.equal(props.hideMosaic, false);
+	assert.ok(controls.some(({key, type}) => key === 'hideMosaic' && type === 'boolean'));
+	assert.ok(controls.some(({key, type}) => key === 'mosaicColor' && type === 'color'));
+	assert.ok(isControlVisible('cathedral', props, 'mosaicColor'));
+	const hidden = {...props, hideMosaic: true};
+	assert.deepEqual(
+		controls.filter(({key}) => !isControlVisible('cathedral', hidden, key)).map(({key}) => key),
+		['mosaicColor'],
+	);
+});
 
 test('Trip: preview controls preserve the original shader controls', () => {
 	const {props, controls} = examples.trip;
@@ -83,6 +97,58 @@ test('new shader preview defaults lie on their native slider grids', () => {
 	}
 });
 
+test('Synthwave: grid vibration stays opt-in across audio presets', () => {
+	const {props, controls} = examples.synthwave;
+	assert.equal(props.gridVibration, 0);
+	const slider = controls.find(({key}) => key === 'gridVibration');
+	assert.equal(slider?.min, 0);
+	assert.equal(slider?.max, 1);
+	for (const preset of responsePresets(props.responsive)) {
+		assert.ok(!('gridVibration' in preset.props));
+	}
+});
+
+test('musical shaders start reactive and expose envelope tuning under Advanced', () => {
+	for (const slug of [
+		'basic',
+		'cathedral',
+		'chrome',
+		'city',
+		'downfall',
+		'eye',
+		'flowers',
+		'fractals',
+		'hyperloop',
+		'kaleidoscope',
+		'liquid',
+		'matrix',
+		'moon',
+		'mushrooms',
+		'neuron',
+		'rail',
+		'rooftop',
+		'space',
+		'synthwave',
+	] as const) {
+		const {props, controls} = examples[slug];
+		assert.ok(props.responsive > 0, slug);
+		for (const preset of responsePresets(props.responsive)) {
+			for (const [key, value] of Object.entries(preset.props)) {
+				const field = controls.find((c) => c.key === key)!;
+				assert.ok(value >= field.min! && value <= field.max!, `${slug} ${preset.label}: ${key}`);
+				const steps = (value - field.min!) / field.step!;
+				assert.ok(Math.abs(steps - Math.round(steps)) < 1e-6, `${slug} ${preset.label}: ${key}`);
+			}
+		}
+		assert.equal(controls.find((c) => c.key === 'responsive')?.min, 0, slug);
+		for (const key of ['impact', 'responseSmoothness', 'detail', 'dynamics'] as const) {
+			assert.ok(isAdvancedControl(key));
+			assert.equal(controls.filter((c) => c.key === key).length, 1, `${slug}: ${key}`);
+			assert.ok(Number.isFinite(props[key]));
+		}
+	}
+});
+
 test('VHS preview exposes no date option', () => {
 	assert.ok(!('dateText' in examples.vhs.props));
 	assert.ok(!examples.vhs.controls.some(({key}) => String(key) === 'dateText'));
@@ -123,6 +189,13 @@ function renderLookControls(
 		}),
 	);
 }
+
+test('response presets apply only to musical shaders', () => {
+	const html = renderLookControls('chrome', null);
+	assert.ok(html.includes('Audio response preset'));
+	assert.match(html, /<option[^>]*selected[^>]*>Balanced<\/option>/);
+	assert.ok(!renderLookControls('halo', null).includes('Audio response preset'));
+});
 
 test('Chrome preview has a texture input and shows scale and blend only once an image loads', () => {
 	const empty = renderLookControls('chrome', null);

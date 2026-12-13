@@ -10,6 +10,8 @@ export type SchemaField = {
 	readonly options: readonly string[] | null;
 	/** Set for controls that Studio shows only for some values of an enum control. */
 	readonly shownWhen: {readonly control: string; readonly values: readonly string[]} | null;
+	/** False for number props with `hiddenFromList: true`, which Studio does not show. */
+	readonly inStudio: boolean;
 };
 
 const unwrap = (expression: ts.Expression) => {
@@ -109,6 +111,7 @@ export function schemaFields(source: string): SchemaField[] {
 				max: literal(property(field, 'max')) as number | null,
 				options,
 				shownWhen,
+				inStudio: !(type === 'number' && literal(property(field, 'hiddenFromList')) === true),
 			});
 			if (variants) {
 				const variantObject = resolve(variants);

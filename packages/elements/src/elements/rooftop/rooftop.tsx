@@ -21,6 +21,10 @@ type RooftopOptions = {
 	readonly audioOffsetInSeconds?: number;
 	readonly playAudio?: boolean;
 	readonly inputGainDb?: number;
+	readonly impact?: number;
+	readonly responseSmoothness?: number;
+	readonly detail?: number;
+	readonly dynamics?: number;
 	readonly skyColor?: string;
 	readonly buildingColor?: string;
 	readonly streetColor?: string;
@@ -57,6 +61,42 @@ const rooftopSchema = {
 		default: true,
 		description: 'Play audio (disable when stacking)',
 		keyframable: false,
+	},
+	impact: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'Impact',
+		hiddenFromList: true,
+	},
+	responseSmoothness: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Response smoothness',
+		hiddenFromList: true,
+	},
+	detail: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'High-frequency detail',
+		hiddenFromList: true,
+	},
+	dynamics: {
+		type: 'number',
+		default: 0.6,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Musical dynamics',
+		hiddenFromList: true,
 	},
 	inputGainDb: {
 		type: 'number',
@@ -365,23 +405,10 @@ type BandPlan = {
 
 const bandPlans = new Map<string, BandPlan>();
 
-function frequencyToSpectrumPosition(frequency: number): number {
-	return (
-		Math.log(frequency / SPECTRUM_MIN_FREQUENCY) /
-		Math.log(SPECTRUM_MAX_FREQUENCY / SPECTRUM_MIN_FREQUENCY)
-	);
-}
-
 function spectrumPositionToFrequency(position: number): number {
 	return (
 		SPECTRUM_MIN_FREQUENCY * Math.pow(SPECTRUM_MAX_FREQUENCY / SPECTRUM_MIN_FREQUENCY, position)
 	);
-}
-
-function getBarAtFrequency(bars: number[], frequency: number): number {
-	const index = Math.floor(frequencyToSpectrumPosition(frequency) * bars.length);
-
-	return bars[Math.min(bars.length - 1, Math.max(0, index))] ?? 0;
 }
 
 function getBandPlan(sampleRate: number, fftSize: number, count: number): BandPlan {
@@ -504,6 +531,237 @@ function spectrumBars(audioData: MediaUtilsAudioData, offset: number, time: numb
 		outputBarsCount: count,
 	});
 }
+const music = (() => {
+	type Controls = {
+		inputGainDb: number;
+		responsive: number;
+		impact: number;
+		responseSmoothness: number;
+		detail: number;
+		dynamics: number;
+	};
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
+	const size = 2048;
+	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
+	const anchor = [-9, -9, -14, -15, -20, -23, -29];
+	const silence = anchor.map(() => -120);
+	const window = Float32Array.from(
+		{length: size},
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
+	);
+	const reversed = Uint16Array.from({length: size}, (_, i) => {
+		let result = 0;
+		for (let bit = 1; bit < size; bit <<= 1) result = (result << 1) | (i & bit ? 1 : 0);
+		return result;
+	});
+	const cos = Float32Array.from({length: size / 2}, (_, i) => Math.cos((2 * Math.PI * i) / size));
+	const sin = Float32Array.from({length: size / 2}, (_, i) => -Math.sin((2 * Math.PI * i) / size));
+	const real = new Float32Array(size);
+	const imag = new Float32Array(size);
+	function accumulate(samples: Float32Array, start: number, sampleRate: number, power: number[]) {
+		imag.fill(0);
+		for (let i = 0; i < size; i++) real[reversed[i]] = (samples[start + i] ?? 0) * window[i];
+		for (let span = 2; span <= size; span *= 2) {
+			const half = span / 2;
+			const stride = size / span;
+			for (let block = 0; block < size; block += span) {
+				for (let i = 0; i < half; i++) {
+					const a = block + i;
+					const b = a + half;
+					const c = cos[i * stride],
+						s = sin[i * stride];
+					const re = real[b] * c - imag[b] * s;
+					const im = real[b] * s + imag[b] * c;
+					real[b] = real[a] - re;
+					imag[b] = imag[a] - im;
+					real[a] += re;
+					imag[a] += im;
+				}
+			}
+		}
+		for (let b = 0; b < power.length; b++) {
+			const lo = (edges[b] * size) / sampleRate,
+				hi = (edges[b + 1] * size) / sampleRate;
+			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
+				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
+				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
+			}
+		}
+	}
+	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
+	function analyze(
+		audio: MediaUtilsAudioData | null,
+		offset: number,
+		time: number,
+		controls: Controls,
+		defaultResponse = 1,
+	) {
+		const values = new Float32Array(16 + impulseHistory + 2);
+		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
+			return values;
+		const {channelWaveforms: channels, sampleRate} = audio;
+		const cache = windows.get(channels) ?? new Map<number, number[]>();
+		windows.set(channels, cache);
+		const now = Math.floor(time * rate + 1e-6);
+		const origin = Math.round(offset * sampleRate);
+		function read(age: number) {
+			if (age > now) return silence;
+			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
+			const hit = cache.get(center);
+			if (hit) return hit;
+			const power = anchor.map(() => 0);
+			const count = Math.min(channels.length, 2);
+			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
+			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
+			if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
+			cache.set(center, levels);
+			return levels;
+		}
+		const gain = bounded(controls.inputGainDb, -30, 30, 0);
+		const smooth = bounded(controls.responseSmoothness, 0, 1, 0.5);
+		const impact = bounded(controls.impact, 0, 2, 1);
+		const detail = bounded(controls.detail, 0, 2, 1);
+		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
+		const strength = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
+		const peaks = anchor.map((db) => db - 18);
+		const past: number[][] = [];
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
+			const levels = read(age);
+			past.push(levels);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
+		}
+		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
+		function level(db: number, b: number) {
+			const x = unit((db + gain - reference[b] + 30) / 32);
+			return x * x;
+		}
+		function energy(db: number[]) {
+			return (
+				(level(db[0], 0) +
+					level(db[1], 1) +
+					level(db[2], 2) +
+					2 * level(db[3], 3) +
+					level(db[4], 4) +
+					level(db[5], 5)) /
+				7
+			);
+		}
+		const envelope = anchor.map(() => 0);
+		const release = [18, 12, 14, 12, 7, 5, 5];
+		let kick = 0,
+			percussion = 0,
+			change = 0,
+			drop = 0,
+			pressure = 0;
+		for (let age = 42; age >= 0; age--) {
+			const db = read(age),
+				prev = read(age + 3),
+				before = read(age + 5);
+			let low = 0,
+				top = 0,
+				flux = 0;
+			for (let b = 0; b < 7; b++) {
+				const current = level(db[b], b);
+				const rise = unit((db[b] - Math.max(prev[b], before[b]) - 2) / 11) * Math.sqrt(current);
+				if (b < 2) low = Math.max(low, rise);
+				if (b >= 4) top = Math.max(top, rise);
+				flux += rise;
+				const delta = current - envelope[b];
+				envelope[b] +=
+					delta *
+					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
+			}
+			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
+			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
+			change = Math.max(unit(flux / 3), change * 0.82);
+			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
+			if (age <= impulseHistory && age % 2 === 0) {
+				values[16 + age] = kick * impact * strength;
+				values[17 + age] = percussion * impact * strength;
+			}
+			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
+				let baseline = 0;
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
+			}
+		}
+		let recent = 0,
+			earlier = 0;
+		for (let i = 0; i < past.length; i++) {
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
+		}
+		const [sub, bass, warmth, mid, presence, high, air] = envelope;
+		const body = Math.max(bass, 0.78 * sub);
+		const tone = Math.max(mid, 0.72 * warmth, 0.55 * presence);
+		const treble = Math.max(high, 0.75 * air, 0.6 * presence) * detail;
+		values.set(
+			[
+				body,
+				tone,
+				treble,
+				sub,
+				warmth,
+				presence,
+				air * detail,
+				unit(1.55 * recent),
+				kick * impact,
+				percussion * impact,
+				drop * impact,
+				unit((recent - earlier) * 3) * (1 - drop),
+				Math.max(high, air) * detail,
+				unit((presence + high + air) / 3),
+				change,
+				pressure,
+			].map((v) => v * strength),
+		);
+		return values;
+	}
+	const glsl = `
+uniform vec4 iMusic[12];
+#define iLowFreq iMusic[0].x
+#define iMidFreq iMusic[0].y
+#define iHighFreq iMusic[0].z
+#define iSub iMusic[0].w
+#define iWarmth iMusic[1].x
+#define iPresence iMusic[1].y
+#define iAir iMusic[1].z
+#define iEnergy iMusic[1].w
+#define iKick iMusic[2].x
+#define iPercussion iMusic[2].y
+#define iDrop iMusic[2].z
+#define iBuild iMusic[2].w
+#define iShimmer iMusic[3].x
+#define iBrightness iMusic[3].y
+#define iChange iMusic[3].z
+#define iPressure iMusic[3].w
+vec2 impulseAt(int n) {
+  vec4 pair = iMusic[4 + n / 2];
+  return n % 2 == 0 ? pair.xy : pair.zw;
+}
+vec2 impulse(float seconds) {
+  float t = clamp(seconds * 30.0, 0.0, 15.0);
+  int n = int(t);
+  return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
+}
+`;
+	return {analyze, glsl};
+})();
+
 const silentAudio: MediaUtilsAudioData = {
 	channelWaveforms: [new Float32Array(1)],
 	sampleRate: 44100,
@@ -559,9 +817,7 @@ precision highp int;
 uniform float iGlobalTime;
 uniform sampler2D iSoundTexture;
 
-uniform float iLowFreq;
-uniform float iMidFreq;
-uniform float iHighFreq;
+${music.glsl}
 
 uniform float iCameraHeight;
 uniform float iGridDensity;
@@ -664,13 +920,20 @@ vec3 streetSpectrumReflection(vec2 streetUV, float time) {
   return col;
 }
 
-vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
+vec3 cityGrid(vec2 uv, vec2 avenue, float time, float bassLevel, float globalTime) {
   vec3 col = vec3(0.0);
 
   float gridScale = iGridDensity * 8.0;
   vec2 gridUV = uv * gridScale;
   vec2 clipId = floor(gridUV);
   vec2 blockUV = fract(gridUV);
+  float distanceToHub = avenue.x + avenue.y;
+  vec2 blockSeed = hash2(clipId + 19.0);
+  vec2 streetId = floor(gridUV + 0.5);
+  vec2 routes = hash2(streetId + 7.0);
+  vec2 traffic = impulse(0.35 * smoothstep(0.0, 1.5, distanceToHub) + 0.12 * routes.x);
+  float district = hash(floor(clipId / 3.0));
+  float power = district < 0.38 ? iLowFreq : (district < 0.76 ? iMidFreq : iPresence);
 
   float streetWidth = 0.12;
   bool isStreetX = blockUV.x < streetWidth || blockUV.x > (1.0 - streetWidth);
@@ -683,7 +946,10 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
 
     col += streetSpectrumReflection(uv, globalTime);
 
-    float lineGlow = 0.3 + bassLevel * 0.7;
+    float activeRoute = smoothstep(0.15, 0.86, routes.y + 0.12 * sin(time + routes.x * 6.28));
+    float lineGlow = 0.19 + activeRoute * (0.32 * bassLevel + traffic.x);
+    col += iLightColor * activeRoute * (0.42 * traffic.x + 0.14 * iDrop);
+    if (isIntersection) col += vec3(0.65, 0.82, 1.0) * traffic.y * routes.x * 0.76;
     if (isStreetX && !isStreetY) {
       float lineY = mod(blockUV.y * 10.0 + time * 0.5, 1.0);
       if (lineY > 0.4 && lineY < 0.6) {
@@ -706,7 +972,7 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
       float distFromEdge = min(blockUV.y, 1.0 - blockUV.y);
       edgeStroke = max(edgeStroke, exp(-abs(distFromEdge - streetWidth) * 80.0));
     }
-    col += iLightColor * edgeStroke * bassLevel * 0.5;
+    col += iLightColor * edgeStroke * (bassLevel * 0.16 + 0.64 * activeRoute * traffic.x);
 
     float lampSpacing = 0.25;
     for (float i = 0.0; i < 4.0; i++) {
@@ -727,7 +993,7 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
     }
   } else {
     float height = buildingHeight(clipId);
-    height += bassLevel * 0.1;
+    height += iEnergy * 0.08;
 
     float brightness = 0.3 + height * 0.4;
     col = iBuildingColor * brightness;
@@ -735,22 +1001,26 @@ vec3 cityGrid(vec2 uv, float time, float bassLevel, float globalTime) {
     vec2 roofUV = (blockUV - streetWidth) / (1.0 - 2.0 * streetWidth);
     col += iBuildingColor * rooftopDetail(roofUV, clipId) * 0.5;
 
-    vec2 windowGrid = roofUV * vec2(4.0, 6.0);
+    vec2 roomCount = floor(vec2(3.0, 4.0) + blockSeed * vec2(4.0, 5.0));
+    vec2 windowGrid = roofUV * roomCount;
     vec2 windowId = floor(windowGrid);
     vec2 windowUV = fract(windowGrid);
 
-    float windowOn = step(0.6, hash(clipId * 100.0 + windowId));
-    float windowFlicker = step(0.95, hash(clipId + windowId + floor(time * 2.0)));
-    windowOn = max(windowOn, windowFlicker);
+    float resident = hash(clipId * 100.0 + windowId);
+    float shift = sin(time * (0.28 + 0.5 * resident) + 6.28 * resident + windowId.y);
+    float threshold = 0.72 + 0.25 * (blockSeed.y - 0.5) - 0.22 * power - 0.14 * shift - 0.09 * traffic.x;
+    float windowOn = smoothstep(threshold - 0.08, threshold + 0.08, resident);
 
     float windowShape = step(0.2, windowUV.x) * step(windowUV.x, 0.8) *
                         step(0.15, windowUV.y) * step(windowUV.y, 0.85);
 
-    col += iLightColor * windowOn * windowShape * 0.6;
+    vec3 room = mix(iLightColor, vec3(0.58, 0.73, 1.0), 0.52 * pow(blockSeed.x, 4.0));
+    col += room * windowOn * windowShape * (0.38 + 0.38 * power + 0.18 * shift);
+    col += vec3(0.68, 0.82, 1.0) * windowShape * step(0.95, resident) * iShimmer * 0.6;
 
     float edgeDist = min(min(roofUV.x, 1.0 - roofUV.x), min(roofUV.y, 1.0 - roofUV.y));
     float edgeGlow = exp(-edgeDist * 30.0) * 0.3;
-    col += iLightColor * edgeGlow * (0.5 + bassLevel * 0.5);
+    col += iLightColor * edgeGlow * (0.35 + blockSeed.y * (power * 0.54 + traffic.x * 0.83));
   }
 
   return col;
@@ -806,11 +1076,11 @@ vec3 carLights(vec2 uv, float time, float bassLevel, float midLevel, float highL
     vec2 toLight = uv - carPos;
     float carDist = length(toLight);
 
-    float trailStretch = 1.0 + bassLevel * 2.0;
+    float trailStretch = 1.0 + iPressure * 1.8 + 0.72 * iKick;
     vec2 stretchedPos = toLight;
     float alongDir = dot(toLight, -carDir);
     if (alongDir > 0.0) {
-      stretchedPos -= carDir * alongDir * (1.0 - 1.0/trailStretch);
+      stretchedPos += carDir * alongDir * (1.0 - 1.0/trailStretch);
     }
     float trailDist = length(stretchedPos);
 
@@ -837,54 +1107,15 @@ vec3 atmosphere(vec2 uv, float dist) {
   return fogColor * fogAmount;
 }
 
-vec3 spectrumAurora(vec2 uv, float time) {
-  vec3 col = vec3(0.0);
-
-  float horizonMask = smoothstep(0.0, -1.2, uv.y);
-  if (horizonMask < 0.01) return col;
-
-  float flow = time * 0.2;
-
-  for (float layer = 0.0; layer < 6.0; layer++) {
-    float layerOffset = layer * 0.1;
-    float layerSpeed = 1.0 + layer * 0.5;
-
-    for (float band = 0.0; band < 16.0; band++) {
-      float bandOffset = band / 16.0;
-
-      float sampleX = fract(uv.x * 0.5 + 0.5 + bandOffset + sin(uv.y * 4.0 + flow * layerSpeed + layer) * 0.2);
-      sampleX = fract(sampleX + flow * 0.1 * layerSpeed);
-
-      float amplitude = texture(iSoundTexture, vec2(sampleX, 0.5)).r * iResponsive * 2.5;
-
-      if (amplitude < 0.1) continue;
-
-      float bandY = -0.4 - layerOffset - bandOffset * 0.3;
-      float bandHeight = amplitude * 0.8;
-
-      float bandMask = smoothstep(bandHeight, 0.0, abs(uv.y - bandY));
-      bandMask *= amplitude * amplitude;
-
-      vec3 auroraColor = mix(iSkyColor, iLightColor, sampleX);
-      auroraColor = mix(auroraColor, iStreetColor, layer / 6.0);
-      auroraColor = mix(auroraColor, vec3(1.0, 0.2, 0.6), bandOffset * 0.4);
-
-      col += auroraColor * bandMask * 2.5 * horizonMask / 16.0;
-    }
-  }
-
-  return col;
-}
-
 void main() {
   vec2 uv = (vUv - vec2(0.5, 0.5)) / vec2(0.25, 0.25);
   uv.y *= iResolution.y / iResolution.x;
 
   float time = iGlobalTime * iSpeed;
   float globalTime = iGlobalTime;
-  float bassLevel = iLowFreq * iResponsive;
-  float midLevel = iMidFreq * iResponsive;
-  float highLevel = iHighFreq * iResponsive;
+  float bassLevel = iLowFreq;
+  float midLevel = iMidFreq;
+  float highLevel = iHighFreq;
 
   vec3 ro = vec3(0.0, iCameraHeight * 2.0, 0.0);
   vec3 rd = normalize(vec3(uv.x, -1.0, uv.y));
@@ -892,21 +1123,20 @@ void main() {
   float groundDist = -ro.y / rd.y;
   vec2 groundPos = ro.xz + rd.xz * groundDist;
 
+  vec2 avenue = abs(groundPos) * 0.3 / iCameraHeight;
   groundPos += time * 0.02;
   groundPos += vec2(sin(time * 0.1), cos(time * 0.13)) * 0.1;
 
   vec3 col = iSkyColor * 0.1;
 
-  col += spectrumAurora(uv, globalTime);
-
   if (groundDist > 0.0) {
     vec2 cityUV = groundPos * 0.1;
 
-    col = cityGrid(cityUV, time, bassLevel, globalTime);
+    col = cityGrid(cityUV, avenue, time, bassLevel, globalTime);
     col += carLights(fract(cityUV), time, bassLevel, midLevel, highLevel);
 
     float dist = length(groundPos);
-    col = mix(col, atmosphere(uv, dist), smoothstep(5.0, 15.0, dist));
+    col = mix(col, atmosphere(uv, dist), smoothstep(5.0, 15.0 + 2.0 * iSub, dist));
 
     float vignette = 1.0 - length(uv) * 0.3;
     col *= vignette;
@@ -954,7 +1184,11 @@ function linearColor(color: string) {
 	return result;
 }
 
-type RooftopFrame = Required<RooftopOptions> & {readonly time: number; readonly bars: number[]};
+type RooftopFrame = Required<RooftopOptions> & {
+	readonly time: number;
+	readonly signals: Float32Array;
+	readonly bars: number[];
+};
 type RooftopState = {
 	readonly gl: WebGL2RenderingContext;
 	readonly program: WebGLProgram;
@@ -1047,9 +1281,7 @@ function setupRooftop(canvas: HTMLCanvasElement): RooftopState {
 			uniforms: Object.fromEntries(
 				[
 					'iGlobalTime',
-					'iLowFreq',
-					'iMidFreq',
-					'iHighFreq',
+					'iMusic',
 					'iAspect',
 					'iSoundTexture',
 					'iSkyColor',
@@ -1084,9 +1316,7 @@ function drawRooftop(state: RooftopState, frame: RooftopFrame) {
 	gl.uniform1f(uniforms.iAspect, frame.width / frame.height);
 	gl.uniform1f(uniforms.iGlobalTime, frame.time);
 	const gain = 10 ** (bounded(frame.inputGainDb, -30, 30, 0) / 20);
-	gl.uniform1f(uniforms.iLowFreq, getBarAtFrequency(frame.bars, 60) * gain);
-	gl.uniform1f(uniforms.iMidFreq, getBarAtFrequency(frame.bars, 1000) * gain);
-	gl.uniform1f(uniforms.iHighFreq, getBarAtFrequency(frame.bars, 8000) * gain);
+	gl.uniform4fv(uniforms.iMusic, frame.signals);
 	gl.uniform3fv(uniforms.iSkyColor, linearColor(frame.skyColor));
 	gl.uniform3fv(uniforms.iBuildingColor, linearColor(frame.buildingColor));
 	gl.uniform3fv(uniforms.iStreetColor, linearColor(frame.streetColor));
@@ -1237,6 +1467,7 @@ const RooftopContent: React.FC<Required<RooftopOptions> & {width: number; height
 	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const time = frame / fps + bounded(props.timeOffsetInSeconds, 0, 86400, 0);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
+	const signals = music.analyze(audioData, dataOffsetInSeconds, sourceTime, props, 2);
 	const bars = spectrumBars(audioData ?? silentAudio, dataOffsetInSeconds, sourceTime);
 	return (
 		<>
@@ -1247,7 +1478,7 @@ const RooftopContent: React.FC<Required<RooftopOptions> & {width: number; height
 				offsetFrames={offsetFrames}
 				onShift={setAudioShift}
 			/>
-			<RooftopCanvas {...props} time={time} bars={bars} />
+			<RooftopCanvas {...props} time={time} signals={signals} bars={bars} />
 		</>
 	);
 };
@@ -1256,6 +1487,10 @@ const RooftopInner: React.FC<RooftopProps> = ({
 	audioSrc = rooftopSchema.audioSrc.default,
 	audioOffsetInSeconds = rooftopSchema.audioOffsetInSeconds.default,
 	playAudio = rooftopSchema.playAudio.default,
+	impact = rooftopSchema.impact.default,
+	responseSmoothness = rooftopSchema.responseSmoothness.default,
+	detail = rooftopSchema.detail.default,
+	dynamics = rooftopSchema.dynamics.default,
 	inputGainDb = rooftopSchema.inputGainDb.default,
 	skyColor = rooftopSchema.skyColor.default,
 	buildingColor = rooftopSchema.buildingColor.default,
@@ -1287,6 +1522,10 @@ const RooftopInner: React.FC<RooftopProps> = ({
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
+				impact={impact}
+				responseSmoothness={responseSmoothness}
+				detail={detail}
+				dynamics={dynamics}
 				inputGainDb={inputGainDb}
 				skyColor={skyColor}
 				buildingColor={buildingColor}

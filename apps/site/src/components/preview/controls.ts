@@ -16,6 +16,41 @@ export const range = <Key extends string>(
 	step: number,
 ): Control<Key> => ({key, label, type: 'range', min, max, step});
 
+export const musicDefaults = {impact: 1, responseSmoothness: 0.5, detail: 1, dynamics: 0.6};
+export const musicControls = [
+	range('impact', 'Impact', 0, 2, 0.1),
+	range('responseSmoothness', 'Response smoothness', 0, 1, 0.1),
+	range('detail', 'High-frequency detail', 0, 2, 0.1),
+	range('dynamics', 'Musical dynamics', 0, 1, 0.1),
+];
+
+export function responsePresets(responsive: number) {
+	const preset = (
+		label: string,
+		scale: number,
+		impact: number,
+		responseSmoothness: number,
+		detail: number,
+		dynamics: number,
+	) => ({
+		label,
+		props: {
+			responsive: Math.round(responsive * scale * 10) / 10,
+			impact,
+			responseSmoothness,
+			detail,
+			dynamics,
+		},
+	});
+	return [
+		preset('Subtle', 0.5, 0.4, 0.8, 0.5, 0.8),
+		preset('Smooth', 1, 0.6, 1, 0.7, 0.5),
+		{label: 'Balanced', props: {responsive, ...musicDefaults}},
+		preset('Punchy', 1, 1.5, 0.2, 1.1, 0.8),
+		preset('Extreme', 1.5, 1.8, 0.1, 1.5, 0.4),
+	];
+}
+
 export const numberControl = <Key extends string>(
 	key: Key,
 	label: string,

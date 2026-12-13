@@ -25,11 +25,16 @@ type MoonOptions = {
 	readonly audioOffsetInSeconds?: number;
 	readonly playAudio?: boolean;
 	readonly inputGainDb?: number;
+	readonly impact?: number;
+	readonly responseSmoothness?: number;
+	readonly detail?: number;
+	readonly dynamics?: number;
 	readonly startColor?: string;
 	readonly moonColor?: string;
 	readonly responsive?: number;
 	readonly hideMoon?: boolean;
 	readonly hideAudio?: boolean;
+	readonly cloudsReact?: number;
 	readonly stars?: number;
 	readonly pattern?: number;
 	readonly speed?: number;
@@ -62,6 +67,42 @@ const moonSchema = {
 		description: 'Play audio (disable when stacking)',
 		keyframable: false,
 	},
+	impact: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'Impact',
+		hiddenFromList: true,
+	},
+	responseSmoothness: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Response smoothness',
+		hiddenFromList: true,
+	},
+	detail: {
+		type: 'number',
+		default: 1,
+		min: 0,
+		max: 2,
+		step: 0.1,
+		description: 'High-frequency detail',
+		hiddenFromList: true,
+	},
+	dynamics: {
+		type: 'number',
+		default: 0.6,
+		min: 0,
+		max: 1,
+		step: 0.1,
+		description: 'Musical dynamics',
+		hiddenFromList: true,
+	},
 	inputGainDb: {
 		type: 'number',
 		default: 0,
@@ -80,6 +121,15 @@ const moonSchema = {
 		max: 4,
 		step: 0.1,
 		description: 'Audio reactivity',
+		hiddenFromList: false,
+	},
+	cloudsReact: {
+		type: 'number',
+		default: 0.5,
+		min: 0,
+		max: 1,
+		step: 0.05,
+		description: 'Cloud reactivity',
 		hiddenFromList: false,
 	},
 	hideMoon: {type: 'boolean', default: false, description: 'Hide moon'},
@@ -205,15 +255,18 @@ function useVisualizerAudio(src: string, time: number, fps: number) {
 	usePlaybackBuffer(pending || !complete);
 	return {...result, audioData: complete ? audioData : null};
 }
-function computeBars(values: number[]) {
-	const bars = Array.from({length: 308}, () => 0.0025);
-	const step = (22000 - 20) / values.length;
-	for (let index = 0; index < values.length; index++) {
-		const frequency = 20 + index * step;
-		const bin = Math.floor((Math.log10(frequency / 20) / Math.log10(1100)) * 308);
-		if (bin < 308) bars[bin] += bin < 103 ? values[index] * 1.3 : values[index];
-	}
-	return bars.map((value) => (Number.isFinite(value) ? value : 0));
+function computeBars(values: number[], sampleRate: number) {
+	const step = sampleRate / (2 * values.length);
+	return Array.from({length: 308}, (_, i) => {
+		const lo = (35 * 420 ** (i / 308)) / step;
+		const hi = (35 * 420 ** ((i + 1) / 308)) / step;
+		let power = 0;
+		for (let bin = Math.round(lo); bin < Math.min(hi + 0.5, values.length); bin++) {
+			const weight = Math.min(hi, bin + 0.5) - Math.max(lo, bin - 0.5);
+			power += weight * values[bin] ** 2;
+		}
+		return Math.sqrt(power / Math.min(1, hi - lo));
+	});
 }
 function spectrumBars(audioData: MediaUtilsAudioData, offset: number, time: number) {
 	if (time < 0 || time >= audioData.durationInSeconds) return Array(308).fill(0) as number[];
@@ -227,8 +280,240 @@ function spectrumBars(audioData: MediaUtilsAudioData, offset: number, time: numb
 			optimizeFor: 'speed',
 			smoothing: true,
 		}),
+		audioData.sampleRate,
 	);
 }
+const music = (() => {
+	type Controls = {
+		inputGainDb: number;
+		responsive: number;
+		impact: number;
+		responseSmoothness: number;
+		detail: number;
+		dynamics: number;
+	};
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const rate = 60;
+	const contextStride = 6;
+	const impulseHistory = 30;
+	const size = 2048;
+	const edges = [25, 60, 150, 400, 2000, 5000, 10000, 16000];
+	const anchor = [-9, -9, -14, -15, -20, -23, -29];
+	const silence = anchor.map(() => -120);
+	const window = Float32Array.from(
+		{length: size},
+		(_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
+	);
+	const reversed = Uint16Array.from({length: size}, (_, i) => {
+		let result = 0;
+		for (let bit = 1; bit < size; bit <<= 1) result = (result << 1) | (i & bit ? 1 : 0);
+		return result;
+	});
+	const cos = Float32Array.from({length: size / 2}, (_, i) => Math.cos((2 * Math.PI * i) / size));
+	const sin = Float32Array.from({length: size / 2}, (_, i) => -Math.sin((2 * Math.PI * i) / size));
+	const real = new Float32Array(size);
+	const imag = new Float32Array(size);
+	function accumulate(samples: Float32Array, start: number, sampleRate: number, power: number[]) {
+		imag.fill(0);
+		for (let i = 0; i < size; i++) real[reversed[i]] = (samples[start + i] ?? 0) * window[i];
+		for (let span = 2; span <= size; span *= 2) {
+			const half = span / 2;
+			const stride = size / span;
+			for (let block = 0; block < size; block += span) {
+				for (let i = 0; i < half; i++) {
+					const a = block + i;
+					const b = a + half;
+					const c = cos[i * stride],
+						s = sin[i * stride];
+					const re = real[b] * c - imag[b] * s;
+					const im = real[b] * s + imag[b] * c;
+					real[b] = real[a] - re;
+					imag[b] = imag[a] - im;
+					real[a] += re;
+					imag[a] += im;
+				}
+			}
+		}
+		for (let b = 0; b < power.length; b++) {
+			const lo = (edges[b] * size) / sampleRate,
+				hi = (edges[b + 1] * size) / sampleRate;
+			for (let i = Math.max(1, Math.round(lo)); i < Math.min(size / 2, hi + 0.5); i++) {
+				const weight = Math.min(hi, i + 0.5) - Math.max(lo, i - 0.5);
+				power[b] += weight * (real[i] ** 2 + imag[i] ** 2);
+			}
+		}
+	}
+	const windows = new WeakMap<Float32Array[], Map<number, number[]>>();
+	function analyze(
+		audio: MediaUtilsAudioData | null,
+		offset: number,
+		time: number,
+		controls: Controls,
+		defaultResponse = 1,
+	) {
+		const values = new Float32Array(16 + impulseHistory + 2);
+		if (!audio || time < 0 || time >= audio.durationInSeconds || !controls.responsive)
+			return values;
+		const {channelWaveforms: channels, sampleRate} = audio;
+		const cache = windows.get(channels) ?? new Map<number, number[]>();
+		windows.set(channels, cache);
+		const now = Math.floor(time * rate + 1e-6);
+		const origin = Math.round(offset * sampleRate);
+		function read(age: number) {
+			if (age > now) return silence;
+			const center = Math.round(((now - age) * sampleRate) / rate) - origin;
+			const hit = cache.get(center);
+			if (hit) return hit;
+			const power = anchor.map(() => 0);
+			const count = Math.min(channels.length, 2);
+			for (let i = 0; i < count; i++) accumulate(channels[i], center - size / 2, sampleRate, power);
+			const levels = power.map((p) => 10 * Math.log10(1e-12 + (p * 16) / (size * size * count)));
+			if (cache.size >= 2048) cache.delete(cache.keys().next().value!);
+			cache.set(center, levels);
+			return levels;
+		}
+		const gain = bounded(controls.inputGainDb, -30, 30, 0);
+		const smooth = bounded(controls.responseSmoothness, 0, 1, 0.5);
+		const impact = bounded(controls.impact, 0, 2, 1);
+		const detail = bounded(controls.detail, 0, 2, 1);
+		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
+		const strength = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
+		const peaks = anchor.map((db) => db - 18);
+		const past: number[][] = [];
+		const contextPhase = now % contextStride;
+		for (let age = contextPhase; age < 4 * rate; age += contextStride) {
+			const levels = read(age);
+			past.push(levels);
+			const penalty = age / 45 + Math.max(0, 12 - age) + Math.max(0, age - 222);
+			for (let b = 0; b < edges.length - 1; b++) peaks[b] = Math.max(peaks[b], levels[b] - penalty);
+		}
+		const reference = peaks.map((p, b) => anchor[b] + (p - anchor[b]) * (1 - 0.7 * dynamics));
+		function level(db: number, b: number) {
+			const x = unit((db + gain - reference[b] + 30) / 32);
+			return x * x;
+		}
+		function energy(db: number[]) {
+			return (
+				(level(db[0], 0) +
+					level(db[1], 1) +
+					level(db[2], 2) +
+					2 * level(db[3], 3) +
+					level(db[4], 4) +
+					level(db[5], 5)) /
+				7
+			);
+		}
+		const envelope = anchor.map(() => 0);
+		const release = [18, 12, 14, 12, 7, 5, 5];
+		let kick = 0,
+			percussion = 0,
+			change = 0,
+			drop = 0,
+			pressure = 0;
+		for (let age = 42; age >= 0; age--) {
+			const db = read(age),
+				prev = read(age + 3),
+				before = read(age + 5);
+			let low = 0,
+				top = 0,
+				flux = 0;
+			for (let b = 0; b < 7; b++) {
+				const current = level(db[b], b);
+				const rise = unit((db[b] - Math.max(prev[b], before[b]) - 2) / 11) * Math.sqrt(current);
+				if (b < 2) low = Math.max(low, rise);
+				if (b >= 4) top = Math.max(top, rise);
+				flux += rise;
+				const delta = current - envelope[b];
+				envelope[b] +=
+					delta *
+					(delta > 0 ? 1 / (1 + smooth * (b < 4 ? 3 : 1)) : 1 / (release[b] * (0.32 + smooth)));
+			}
+			kick = Math.max(low, kick * (0.68 + 0.2 * smooth));
+			percussion = Math.max(top, percussion * (0.55 + 0.23 * smooth));
+			change = Math.max(unit(flux / 3), change * 0.82);
+			pressure += (Math.max(envelope[0], envelope[1]) - pressure) * 0.09;
+			if (age <= impulseHistory && age % 2 === 0) {
+				values[16 + age] = kick * impact * strength;
+				values[17 + age] = percussion * impact * strength;
+			}
+			if (low > 0.25 && now - age > rate) {
+				const start = Math.ceil((age - contextPhase) / contextStride) + 2;
+				let baseline = 0;
+				for (let i = 0; i < 10; i++) baseline += energy(past[start + i]) / 10;
+				drop = Math.max(
+					drop,
+					low *
+						unit((energy(db) - baseline - 0.16) * 3) *
+						Math.exp(-age / 19) *
+						unit((42 - age) / 8),
+				);
+			}
+		}
+		let recent = 0,
+			earlier = 0;
+		for (let i = 0; i < past.length; i++) {
+			const phase = (i * contextStride + contextPhase) / rate;
+			const loudness = energy(past[i]);
+			if (phase < 1) recent += (loudness * (1 - Math.cos(2 * Math.PI * phase))) / 10;
+			else earlier += (loudness * (1 - Math.cos((2 * Math.PI * (phase - 1)) / 3))) / 30;
+		}
+		const [sub, bass, warmth, mid, presence, high, air] = envelope;
+		const body = Math.max(bass, 0.78 * sub);
+		const tone = Math.max(mid, 0.72 * warmth, 0.55 * presence);
+		const treble = Math.max(high, 0.75 * air, 0.6 * presence) * detail;
+		values.set(
+			[
+				body,
+				tone,
+				treble,
+				sub,
+				warmth,
+				presence,
+				air * detail,
+				unit(1.55 * recent),
+				kick * impact,
+				percussion * impact,
+				drop * impact,
+				unit((recent - earlier) * 3) * (1 - drop),
+				Math.max(high, air) * detail,
+				unit((presence + high + air) / 3),
+				change,
+				pressure,
+			].map((v) => v * strength),
+		);
+		return values;
+	}
+	const glsl = `
+uniform vec4 iMusic[12];
+#define iLowFreq iMusic[0].x
+#define iMidFreq iMusic[0].y
+#define iHighFreq iMusic[0].z
+#define iSub iMusic[0].w
+#define iWarmth iMusic[1].x
+#define iPresence iMusic[1].y
+#define iAir iMusic[1].z
+#define iEnergy iMusic[1].w
+#define iKick iMusic[2].x
+#define iPercussion iMusic[2].y
+#define iDrop iMusic[2].z
+#define iBuild iMusic[2].w
+#define iShimmer iMusic[3].x
+#define iBrightness iMusic[3].y
+#define iChange iMusic[3].z
+#define iPressure iMusic[3].w
+vec2 impulseAt(int n) {
+  vec4 pair = iMusic[4 + n / 2];
+  return n % 2 == 0 ? pair.xy : pair.zw;
+}
+vec2 impulse(float seconds) {
+  float t = clamp(seconds * 30.0, 0.0, 15.0);
+  int n = int(t);
+  return mix(impulseAt(n), impulseAt(min(15, n+1)), fract(t));
+}
+`;
+	return {analyze, glsl};
+})();
+
 const silentAudio: MediaUtilsAudioData = {
 	channelWaveforms: [new Float32Array(1)],
 	sampleRate: 44100,
@@ -287,9 +572,7 @@ uniform sampler2D iChannel1;
 uniform sampler2D iChannel2;
 
 uniform float iBpm;
-uniform float iLowFreq;
-uniform float iMidFreq;
-uniform float iHighFreq;
+${music.glsl}
 uniform float iScale;
 uniform float iIntensity;
 uniform float iVolume;
@@ -299,6 +582,7 @@ uniform float iSpeed;
 
 uniform bool iHideMoon;
 uniform bool iHideAudio;
+uniform float iCloudsReact;
 
 uniform vec3 iStartColor;
 uniform vec3 iMoonColor;
@@ -449,9 +733,10 @@ float loheight(vec2 p) {
 
 vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
   float h = hash(n);
-  float s = mix(0.05, 0.25, h);
-
-  vec3 hn;
+  float distanceToCamera = pp.z - ro.z;
+  float delay = 0.33 * (1.0 - smoothstep(0.0, 10.0, distanceToCamera)) + 0.045 * h;
+  vec2 swell = impulse(delay);
+  float ebb = impulse(delay + 0.11).x;
   vec2 p = (pp-off*2.0*vec3(1.0, 1.0, 0.0)).xy;
 
   float distortionStrength = -0.25;
@@ -462,14 +747,17 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
   p.y += 0.25;
 
   vec2 stp = vec2(iVolume, 0.33);
-  float he    = hiheight(vec2(p.x, pp.z)*stp);
-  float lohe  = loheight(vec2(p.x, pp.z)*stp);
+  float billow = sin(2.6 * p.x + 6.28 * h + 0.23 * iGlobalTime);
+  float lift = iCloudsReact * (0.12 * iSub + 0.21 * swell.x - 0.07 * ebb) * (0.64 + 0.36 * billow);
+  vec2 cloud = vec2(p.x + iCloudsReact * 0.084 * iMidFreq * billow, pp.z) * stp;
+  float he = hiheight(cloud) + lift;
+  float lohe = loheight(cloud) + 0.58 * lift;
 
   float d = p.y-he;
   float lod = p.y - lohe;
 
   float aa = distance(pp, npp)*sqrt(1.0/3.0);
-  float t = smoothstep(aa, -aa, d);
+  float t = 1.0 - smoothstep(-aa, aa, d);
 
   float df = exp(-0.1*(distance(ro, pp)-2.));
   vec3 acol = hsv2rgb(vec3(mix(0.9, 0.6, df), 0.9, mix(1.0, 0.0, df))) * iStartColor;
@@ -477,7 +765,9 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
 
   vec3 col = vec3(0.0);
   col += acol;
-  col += 0.5*gcol;
+  float silver = exp(-8.0 * abs(d)) * (0.21 * iShimmer + 0.26 * swell.y);
+  col += gcol * (0.5 + iCloudsReact * (0.42 * swell.x + 0.15 * iWarmth));
+  col += iCloudsReact * mix(iStartColor, vec3(0.72, 0.78, 1.0), 0.42) * (silver + 0.19 * ebb * exp(-2.2 * abs(lod)));
 
   return vec4(col, t);
 }
@@ -556,7 +846,7 @@ vec4 moon(vec3 ro, vec3 rd) {
     vec2 pp     = msp+vec2(0.0, mszy*float(i));
     float d0    = abs(pp.y);
     vec2 cp     = vec2(0.055*abs(msny-float(i)), 0.25);
-    float fft   = texture(iSoundTexture, cp).x * 2. * iIntensity;
+    float fft   = min(1.0, texture(iSoundTexture, cp).x * 2. * iIntensity);
     float d1    = length(pp)-0.05*fft;
     float h     =mix(0.66, 0.99, fft);
     vec3 mcol1  = hsv2rgb(vec3(h, 0.55, 1.0)) * iStartColor;
@@ -602,10 +892,10 @@ vec3 skyColor(vec3 ro, vec3 rd) {
   vec4 mcol   = moon(ro, rd);
 
   vec3 col = vec3(0.0);
-  col += stars(sp, 0.25)*smoothstep(0.5, 0.0, li)*lz;
+  col += stars(sp, 0.25)*(1.0-smoothstep(0.0, 0.5, li))*lz*(1.0 + 0.32 * iShimmer);
 
   if (!iHideMoon) {
-    col  = mix(col, mcol.xyz, mcol.w);
+    col = mix(col, mcol.xyz, mcol.w);
   }
 
   col += smoothstep(-0.4, 0.0, (sp.x-PI*0.5))*acol;
@@ -750,6 +1040,7 @@ type MoonFrame = Pick<
 	| 'responsive'
 	| 'hideMoon'
 	| 'hideAudio'
+	| 'cloudsReact'
 	| 'stars'
 	| 'pattern'
 	| 'speed'
@@ -758,6 +1049,7 @@ type MoonFrame = Pick<
 	readonly width: number;
 	readonly height: number;
 	readonly time: number;
+	readonly signals: Float32Array;
 	readonly bars: readonly number[];
 	readonly textureSrc?: string;
 };
@@ -769,15 +1061,14 @@ type MoonState = {
 	readonly soundTexture: WebGLTexture;
 	readonly uniforms: Record<
 		| 'iGlobalTime'
-		| 'iLowFreq'
-		| 'iMidFreq'
-		| 'iHighFreq'
+		| 'iMusic'
 		| 'iAspect'
 		| 'iStartColor'
 		| 'iMoonColor'
 		| 'iIntensity'
 		| 'iHideMoon'
 		| 'iHideAudio'
+		| 'iCloudsReact'
 		| 'iStars'
 		| 'iPattern'
 		| 'iSpeed'
@@ -848,15 +1139,14 @@ function setupMoon(canvas: HTMLCanvasElement): MoonState {
 			soundTexture,
 			uniforms: {
 				iGlobalTime: gl.getUniformLocation(program, 'iGlobalTime'),
-				iLowFreq: gl.getUniformLocation(program, 'iLowFreq'),
-				iMidFreq: gl.getUniformLocation(program, 'iMidFreq'),
-				iHighFreq: gl.getUniformLocation(program, 'iHighFreq'),
+				iMusic: gl.getUniformLocation(program, 'iMusic'),
 				iAspect: gl.getUniformLocation(program, 'iAspect'),
 				iStartColor: gl.getUniformLocation(program, 'iStartColor'),
 				iMoonColor: gl.getUniformLocation(program, 'iMoonColor'),
 				iIntensity: gl.getUniformLocation(program, 'iIntensity'),
 				iHideMoon: gl.getUniformLocation(program, 'iHideMoon'),
 				iHideAudio: gl.getUniformLocation(program, 'iHideAudio'),
+				iCloudsReact: gl.getUniformLocation(program, 'iCloudsReact'),
 				iStars: gl.getUniformLocation(program, 'iStars'),
 				iPattern: gl.getUniformLocation(program, 'iPattern'),
 				iSpeed: gl.getUniformLocation(program, 'iSpeed'),
@@ -883,14 +1173,16 @@ function drawMoon(state: MoonState, frame: MoonFrame) {
 	const gain =
 		10 **
 		(bounded((frame as MoonFrame & {inputGainDb?: number}).inputGainDb ?? 0, -30, 30, 0) / 20);
-	gl.uniform1f(uniforms.iLowFreq, (frame.bars[11] ?? 0) * gain);
-	gl.uniform1f(uniforms.iMidFreq, (frame.bars[45] ?? 0) * gain);
-	gl.uniform1f(uniforms.iHighFreq, (frame.bars[85] ?? 0) * gain);
+	gl.uniform4fv(uniforms.iMusic, frame.signals);
 	gl.uniform3fv(uniforms.iStartColor, linearColor(frame.startColor));
 	gl.uniform3fv(uniforms.iMoonColor, linearColor(frame.moonColor));
 	gl.uniform1f(uniforms.iIntensity, bounded(frame.responsive, 0, 4, 1.3));
 	gl.uniform1i(uniforms.iHideMoon, Number(frame.hideMoon));
 	gl.uniform1i(uniforms.iHideAudio, Number(frame.hideAudio));
+	gl.uniform1f(
+		uniforms.iCloudsReact,
+		bounded(frame.cloudsReact, 0, 1, moonSchema.cloudsReact.default),
+	);
 	gl.uniform1f(uniforms.iStars, bounded(frame.stars, 1, 60, 6));
 	gl.uniform1f(uniforms.iPattern, bounded(frame.pattern, 0.1, 5, 0.25));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.1, 2, 0.25));
@@ -1024,6 +1316,7 @@ const MoonContent: React.FC<Required<MoonOptions> & {width: number; height: numb
 	const sourceTime = (frame + offsetFrames + audioShift) / fps;
 	const time = frame / fps + bounded(props.timeOffsetInSeconds, 0, 86400, 0);
 	const {audioData, dataOffsetInSeconds} = useVisualizerAudio(props.audioSrc, sourceTime, fps);
+	const signals = music.analyze(audioData, dataOffsetInSeconds, sourceTime, props, 1.3);
 	const bars = spectrumBars(audioData ?? silentAudio, dataOffsetInSeconds, sourceTime);
 	return (
 		<>
@@ -1034,7 +1327,7 @@ const MoonContent: React.FC<Required<MoonOptions> & {width: number; height: numb
 				offsetFrames={offsetFrames}
 				onShift={setAudioShift}
 			/>
-			<MoonCanvas {...props} time={time} bars={bars} />
+			<MoonCanvas {...props} time={time} signals={signals} bars={bars} />
 		</>
 	);
 };
@@ -1042,12 +1335,17 @@ const MoonInner: React.FC<MoonProps> = ({
 	audioSrc = moonSchema.audioSrc.default,
 	audioOffsetInSeconds = moonSchema.audioOffsetInSeconds.default,
 	playAudio = moonSchema.playAudio.default,
+	impact = moonSchema.impact.default,
+	responseSmoothness = moonSchema.responseSmoothness.default,
+	detail = moonSchema.detail.default,
+	dynamics = moonSchema.dynamics.default,
 	inputGainDb = moonSchema.inputGainDb.default,
 	startColor = moonSchema.startColor.default,
 	moonColor = moonSchema.moonColor.default,
 	responsive = moonSchema.responsive.default,
 	hideMoon = moonSchema.hideMoon.default,
 	hideAudio = moonSchema.hideAudio.default,
+	cloudsReact = moonSchema.cloudsReact.default,
 	stars = moonSchema.stars.default,
 	pattern = moonSchema.pattern.default,
 	speed = moonSchema.speed.default,
@@ -1074,12 +1372,17 @@ const MoonInner: React.FC<MoonProps> = ({
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
+				impact={impact}
+				responseSmoothness={responseSmoothness}
+				detail={detail}
+				dynamics={dynamics}
 				inputGainDb={inputGainDb}
 				startColor={startColor}
 				moonColor={moonColor}
 				responsive={responsive}
 				hideMoon={hideMoon}
 				hideAudio={hideAudio}
+				cloudsReact={cloudsReact}
 				stars={stars}
 				pattern={pattern}
 				speed={speed}
