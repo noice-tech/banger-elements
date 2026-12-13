@@ -723,9 +723,10 @@ float loheight(vec2 p) {
 
 vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
   float h = hash(n);
-  float s = mix(0.05, 0.25, h);
-
-  vec3 hn;
+  float distanceToCamera = pp.z - ro.z;
+  float delay = 0.33 * (1.0 - smoothstep(0.0, 10.0, distanceToCamera)) + 0.045 * h;
+  vec2 swell = impulse(delay);
+  float ebb = impulse(delay + 0.11).x;
   vec2 p = (pp-off*2.0*vec3(1.0, 1.0, 0.0)).xy;
 
   float distortionStrength = -0.25;
@@ -736,14 +737,17 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
   p.y += 0.25;
 
   vec2 stp = vec2(iVolume, 0.33);
-  float he    = hiheight(vec2(p.x, pp.z)*stp);
-  float lohe  = loheight(vec2(p.x, pp.z)*stp);
+  float billow = sin(2.6 * p.x + 6.28 * h + 0.23 * iGlobalTime);
+  float lift = (0.12 * iSub + 0.21 * swell.x - 0.07 * ebb) * (0.64 + 0.36 * billow);
+  vec2 cloud = vec2(p.x + 0.084 * iMidFreq * billow, pp.z) * stp;
+  float he = hiheight(cloud) + lift;
+  float lohe = loheight(cloud) + 0.58 * lift;
 
   float d = p.y-he;
   float lod = p.y - lohe;
 
   float aa = distance(pp, npp)*sqrt(1.0/3.0);
-  float t = smoothstep(aa, -aa, d);
+  float t = 1.0 - smoothstep(-aa, aa, d);
 
   float df = exp(-0.1*(distance(ro, pp)-2.));
   vec3 acol = hsv2rgb(vec3(mix(0.9, 0.6, df), 0.9, mix(1.0, 0.0, df))) * iStartColor;
@@ -751,7 +755,9 @@ vec4 plane(vec3 ro, vec3 rd, vec3 pp, vec3 npp, vec3 off, float n) {
 
   vec3 col = vec3(0.0);
   col += acol;
-  col += 0.5*gcol;
+  float silver = exp(-8.0 * abs(d)) * (0.21 * iShimmer + 0.26 * swell.y);
+  col += gcol * (0.5 + 0.42 * swell.x + 0.15 * iWarmth);
+  col += mix(iStartColor, vec3(0.72, 0.78, 1.0), 0.42) * (silver + 0.19 * ebb * exp(-2.2 * abs(lod)));
 
   return vec4(col, t);
 }
@@ -879,23 +885,6 @@ vec3 skyColor(vec3 ro, vec3 rd) {
   col += stars(sp, 0.25)*(1.0-smoothstep(0.0, 0.5, li))*lz*(1.0 + 0.32 * iShimmer);
 
   if (!iHideMoon) {
-    if (!iHideAudio) {
-      vec3 center = vec3(0., 40000., 100000.) - ro;
-      vec3 ray = cross(rd, center) / 20000.0;
-      float altitude = max(0.0, length(ray) - 1.0);
-      float angle = atan(ray.y, ray.x);
-      float band = abs(angle) / PI;
-      float spectrum = texture(iSoundTexture, vec2(band, 0.5)).r;
-      float flare = min(1.0, 3.5 * spectrum * iIntensity);
-      float plume = sin(angle * 9.0 + iGlobalTime + altitude * 5.0);
-      float thread = pow(abs(sin(angle * 43.0 + plume * 2.0 + altitude * 6.0)), 6.0);
-      float height = 0.035 + 0.11 * iSub + 0.15 * flare + 0.05 * plume * plume * iMidFreq;
-      float corona = exp(-altitude / height) * (0.25 * iEnergy + 0.7 * flare + 0.32 * iPressure);
-      float shock = impulse(0.48 * min(1.0, altitude)).x * exp(-3.2 * altitude);
-      vec3 plasma = mix(iStartColor, vec3(1.0), 0.22 + 0.4 * thread);
-      col += plasma * (corona * (0.72 + thread * iHighFreq) + 0.62 * shock);
-      col += iStartColor * (0.3 * iDrop + 0.1 * iEnergy) * exp(-altitude * 2.0);
-    }
     col = mix(col, mcol.xyz, mcol.w);
   }
 

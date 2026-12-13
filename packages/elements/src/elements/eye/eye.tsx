@@ -715,7 +715,9 @@ vec4 completeEye(vec2 p, float th) {
   vec2 p3 = p;
   p3 -= gaze;
   p3 = toPolar(p3);
+  float ripple = sin(6.0 * p3.y + th + 13.0 * p3.x);
   p3.x += 0.035 * g_mid * sin(18.0 * p3.y + th) + 0.03 * reaction.y;
+  p3.x += (0.023 * reaction.x - 0.016 * dilation) * ripple;
   float n3 = mod1(p3.x, 0.05);
   float d3 = abs(p3.x)-0.0125*(1.0-1.0*length(p1));
 
@@ -786,7 +788,9 @@ float warp(vec2 p, out vec2 v, out vec2 w) {
   p.y += TIME*0.125+1.5*g_th;
 
   g_hf = f;
-  vec2 pp = p;
+  float pull = impulse(0.15 + 0.13 * sin(2.1 * p.y + g_th)).x;
+  vec2 ooze = sin(p.yx * vec2(3.2, 2.5) + vec2(g_th, TIME * 0.43));
+  p += ooze * vec2(0.065 * iWarmth, 0.12 * pull + 0.07 * iPressure);
 
   vec2 vx = g_vx;
   vec2 vy = g_vy;
@@ -799,9 +803,10 @@ float warp(vec2 p, out vec2 v, out vec2 w) {
 
 
   v = vec2(fbm(p + vx, aa), fbm(p + vy, aa))*f;
-  w = vec2(fbm(p + 3.0*v + wx, aa), fbm(p + 3.0*v + wy, aa))*f;
+  vec2 stretch = v * vec2(3.0 - 0.48 * pull, 3.0 + 0.75 * pull + 0.36 * g_mid);
+  w = vec2(fbm(p + stretch + wx, aa), fbm(p + stretch + wy, aa))*f;
 
-  return -tanh_approx(fbm(p + 2.25*w, aa)*f);
+  return -tanh_approx(fbm(p + (2.25 + 0.32 * iPresence)*w, aa)*f);
 }
 
 vec3 normal(vec2 p) {
@@ -890,6 +895,8 @@ vec3 weird(vec2 p) {
 
   col += (0.5 + 0.5 * g_high)*lcol1*pow(ref1, 20.0);
   col += 0.5*lcol2*pow(ref2, 10.0);
+  float wet = pow(max(0.0, 1.0 - n.y), 3.0);
+  col += wet * mix(lcol1, lcol2, 0.5 + 0.5 * h) * (0.21 * iPressure + 0.24 * iShimmer);
   col *= hf;
 
 

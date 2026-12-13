@@ -965,7 +965,7 @@ vec4 formula(vec4 p) {
 }
 float de(vec3 pos) {
 #ifdef WAVES
-	pos.y+=sin(pos.z-t*6.)*(iWaves + 0.024 * iSub);
+	pos.y+=sin(pos.z-t*6.)*iWaves;
 #endif
 	float hid=0.;
 	vec3 tpos=pos;
@@ -1101,7 +1101,11 @@ vec3 raymarch(in vec3 from, in vec3 dir)
 		vec3 solar = vec3(1.0, 0.72, 0.24);
 		col = mix(col, solar, min(0.7, relay.x * (0.15 + rails * 0.55)));
 		col += solar * rails * (0.28 * iLowFreq + 0.8 * relay.x);
-		col += iEndColor * edge * (0.26 * band + 0.3 * iDrop);
+		float bank = smoothstep(0.32, 0.8, track);
+		float facet = 0.5 + 0.5 * cos(3.14159 * floor(p.z / 1.5));
+		float answer = impulse(0.12 + 0.32 * bank).x * mix(facet, 1.0 - facet, step(-1.0, p.x));
+		col += iEndColor * edge * (0.26 * band + 0.3 * iDrop + 0.55 * bank * answer);
+		col += solar * sleepers * (1.0 - smoothstep(0.21, 0.32, track)) * (0.25 * iSub + 0.42 * relay.y);
 		col += vec3(0.6,0.82,1.0) * sleepers * (0.18 * iShimmer + 0.45 * relay.y) * rails;
 	}
 #ifdef NYAN
@@ -1136,7 +1140,7 @@ void main()
 	uv.y*=iResolution.y/iResolution.x;
 	vec2 mouse=(iMouse.xy/iResolution.xy-.5)*3.;
 	if (iMouse.z<1.) mouse=vec2(0.,-0.05);
-	float fov=(.9-max(0.,.7-iGlobalTime*.3)) * (1.0 + 0.055 * iKick + 0.06 * iDrop);
+	float fov=.9-max(0.,.7-iGlobalTime*.3);
 	vec3 dir=normalize(vec3(uv*fov,1.));
 	dir.yz*=rot(mouse.y);
 	dir.xz*=rot(mouse.x);

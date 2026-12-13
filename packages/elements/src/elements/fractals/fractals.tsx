@@ -731,7 +731,7 @@ void main() {
 	vec3 compiled = vec3(0.0);
 	float depth = 4.0 + min(3.0, 2.25 * iEnergy + 0.8 * iDrop);
 	float r = length(viewing);
-	uv *= 1.0 - 0.055 * iSub;
+	vec2 orientation = vec2(cos(iGlobalTime * 0.32), sin(iGlobalTime * 0.32));
 	for (int layer = 0; layer < 7; layer++) {
 		float i = float(layer);
 		if (i >= depth) break;
@@ -739,8 +739,12 @@ void main() {
 		float band = layer < 2 ? iLowFreq : (layer < 4 ? iMidFreq : iHighFreq);
 		vec2 hit = impulseAt(layer * 2);
 		uv = fract(uv * iZoom) - 0.5;
-		float fold = length(uv) * exp(-r);
-		float phase = iGlobalTime + 0.24 * hit.x + 0.14 * band;
+		vec2 petal = sin(6.283185 * uv);
+		vec2 lobes = vec2(petal.x * petal.x - petal.y * petal.y, 2.0 * petal.x * petal.y);
+		float curl = dot(lobes, orientation) * (0.12 * band + 0.085 * hit.x);
+		float fold = length(uv) * exp(-r) * (1.0 + curl);
+		orientation = vec2(-orientation.y, orientation.x);
+		float phase = iGlobalTime + 0.22 * hit.y * petal.x * petal.y;
 		float ridge = abs(sin(fold * iPattern + phase));
 		float width = 0.08 * (1.0 + 0.5 * hit.x + 0.18 * band);
 		float glow = pow(width / max(0.0008, ridge), 1.2);

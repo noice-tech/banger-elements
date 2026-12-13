@@ -625,19 +625,18 @@ void main() {
     float i = float(index);
     if (i >= iterations) break;
 
-    float angle = i * PI * 2.0 * PHI + 0.09 * iWarmth * sin(i);
+    float angle = i * PI * 2.0 * PHI;
     vec2 direction = sin(angle + vec2(0.0, PI * 0.5));
-    vec2 offset = vec2(cos(angle), direction.y);
+    vec2 offset = vec2(cos(angle), -direction.x);
 
-    float noise = fractalnoise(p * 1.5 + timeOffset * offset, time);
+    float noise = fractalnoise(p * 2.85 + timeOffset * offset, time);
     col += vec4(noise);
 
-    p += direction * col.x * spread;
+    p += direction * col.x * spread * (1.0 + 0.07 * iWarmth * sin(i));
   }
 
   vec4 colorMod = vec4(1.0, 1.618, 2.618, 0.0) * iColorCycle;
-  float fringes = col.x * 32.0 + dot(field, vec2(18.0,-9.0)) + 2.4 * sin(5.0 * field.y + time);
-  float split = 0.72 * rupture.y + 0.25 * iChange;
+  float split = 0.25 * rupture.y + 0.15 * iChange;
   col = sin(col * colorMod + vec4(split, 0.0, -split, 0.0)) * 0.5 + 0.5;
   col *= col;
 
@@ -656,11 +655,10 @@ void main() {
   finalCol = mix(lumCol, finalCol, 0.65);
   finalCol *= (0.55 + lum * 0.75) * (0.92 + 0.16 * specLow);
   finalCol += iGlowColor * (lumSquared * lum) * iGlow * (0.22 + specLow * 0.14);
-  float line = pow(0.5 + 0.5 * cos(fringes + 1.4 * rupture.x), 14.0);
-  float ghost = pow(0.5 + 0.5 * cos(fringes - split * 2.0), 22.0);
-  float detail = (0.12 * iEnergy + 0.18 * specHigh + 0.18 * rupture.x) * iGlow;
-  finalCol += iGlowColor * line * detail + iColor2 * ghost * split * 0.21;
-  finalCol *= 1.0 + 0.12 * rupture.x + 0.11 * iDrop;
+  float relief = min(1.0, 0.045 * length(vec2(dFdx(lum), dFdy(lum))) / max(0.00001, length(dFdy(field))));
+  finalCol += iGlowColor * relief * iGlow * (0.14 + 0.12 * specHigh + 0.08 * rupture.y);
+  finalCol = mix(finalCol, vec3(dot(finalCol, vec3(0.2126, 0.7152, 0.0722))), 0.115);
+  finalCol *= 0.95 + 0.06 * rupture.x + 0.08 * iDrop;
   finalCol /= 1.0 + 0.58 * max(vec3(0.0), finalCol - 0.85);
 
   outColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);

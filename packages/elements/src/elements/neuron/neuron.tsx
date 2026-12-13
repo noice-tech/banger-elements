@@ -845,9 +845,9 @@ out vec4 outColor;
 vec2 iResolution = vec2(1920.0, 1080.0);
 
 #define FAR_DIST 30.0
-#define TAU 3.14159265
 
-int materialId = 0;
+
+
 
 float getFreq(float x) {
   return texture(iSoundTexture, vec2(clamp(x, 0.0, 1.0), 0.5)).r * iResponsive;
@@ -864,21 +864,11 @@ mat3 lookAtDir(vec3 dir) {
   return mat3(rt, cross(rt, dir), dir);
 }
 
-float gyroidField(vec3 p) {
-  return dot(cos(p * iScale), sin(p.zxy * iScale)) + iThickness;
-}
-
 float sceneMap(vec3 p, float bassOffset) {
-  float result = 1e5;
-  float d;
-
-  d = gyroidField(p) + bassOffset;
-  if (d < result) { result = d; materialId = 1; }
-
-  d = gyroidField(p - vec3(0.0, 0.0, TAU / iScale)) + bassOffset;
-  if (d < result) { result = d; materialId = 2; }
-
-  return result;
+  vec3 cell = p * iScale;
+  vec3 tissue = cos(cell) * sin(cell.zxy);
+  float flex = 0.09 * iWarmth * (tissue.x - tissue.z) + 0.07 * iKick * tissue.y;
+  return tissue.y - abs(tissue.x + tissue.z) + iThickness + bassOffset + flex;
 }
 
 float march(vec3 ro, vec3 rd, float bassOffset) {
@@ -952,7 +942,6 @@ vec3 traceScene(vec3 ro, vec3 rd, float bass, float mids, float highs) {
     throughput *= 1.0 - fog;
 
     vec3 p = ro + rd * d;
-    int surface = materialId;
     vec3 n = calcNormal(p, bassOffset);
     vec3 cell = p * iScale;
     vec3 path = sin(cell) + cos(cell.zxy);
@@ -960,9 +949,9 @@ vec3 traceScene(vec3 ro, vec3 rd, float bass, float mids, float highs) {
     float delay = 0.32 * (1.0 - exp(-0.25 * d)) + 0.075 * fork;
     vec2 discharge = impulse(delay);
     float relay = impulse(delay + 0.09).x;
-    float branchPhase = 6.0 * (path.y + 0.55 * path.z) + 1.2 * sin(4.0 * cell.x + cell.z);
-    float fiber = exp(-10.0 * abs(sin(branchPhase)));
-    float node = exp(-5.0 * dot(path.xy, path.xy));
+    float node = smoothstep(0.1, 0.9, abs(n.z));
+    float side = dot(cos(cell.xz), sin(cell.zy));
+    float tissueMix = smoothstep(-0.18, 0.18, side + 0.08 * mids * path.x);
 
     float freqLow = getFreq(0.1);
     float freqMid = getFreq(0.4);
@@ -1024,16 +1013,9 @@ vec3 traceScene(vec3 ro, vec3 rd, float bass, float mids, float highs) {
 
     float freck = dot(cos(p * 23.0), vec3(1.0));
 
-    if (surface == 1) {
-      alb = iColor1;
-      alb *= max(0.6, step(2.5, freck) + posFreq * 0.4);
-      alb += iGlowColor * glowMask * 0.15;
-    }
-    if (surface == 2) {
-      alb = iColor2;
-      alb *= max(0.8, step(-2.5, freck) + posFreq2 * 0.4);
-      alb += iGlowColor * glowMask * 0.15;
-    }
+    alb = mix(iColor1, iColor2, tissueMix);
+    alb *= 0.72 + 0.22 * smoothstep(-1.5, 2.5, freck) + 0.16 * posFreq2;
+    alb += iGlowColor * glowMask * 0.15;
 
     col *= alb;
     col *= calcAO(p, n, bassOffset);
@@ -1042,12 +1024,11 @@ vec3 traceScene(vec3 ro, vec3 rd, float bass, float mids, float highs) {
     rimColor = mix(rimColor, iColor2, freqLow * 0.5);
     col += rimColor * pow(fres, 3.0) * (0.25 + depthFreq * 0.2);
 
-    vec3 charge = mix(iColor1, iGlowColor, fork);
-    float conduction = discharge.x * (0.075 + 0.4 * fres + 1.8 * fiber);
-    float branch = relay * (0.25 + 0.6 * iEnergy) + 0.35 * mids;
-    col += charge * (conduction + branch * fiber + 0.10 * bass * fres);
-    col += iGlowColor * (0.1 * depthFreq + (discharge.y + iDrop) * (node * 0.65 + fiber * 0.45));
-    col += vec3(1.0) * node * (spark + 0.35 * iShimmer) * (0.3 + discharge.x);
+    float charge = mix(discharge.x, relay, tissueMix);
+    float scatter = (0.18 + 0.82 * node) * (0.22 * bass + 0.78 * charge);
+    col += mix(alb, iGlowColor, 0.34 * fork) * scatter;
+    col += iGlowColor * (0.12 * depthFreq + 0.38 * relay * diff2 * diff2);
+    col += vec3(1.0, 0.9, 0.84) * pow(spec, 12.0) * (0.32 * iShimmer + 0.65 * discharge.y);
 
     accum += throughput * col;
 

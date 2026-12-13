@@ -662,9 +662,11 @@ vec3 skyColor(vec3 ro, vec3 rd, vec2 p) {
   vec2 key = p - vec2(-0.44, 0.12) - drift * vec2(0.6, 0.36);
   vec2 fill = p + vec2(0.68, 0.26) + drift.yx * 0.48;
   fill.y += 0.22 * iMidFreq;
-  float mist = exp(-dot(key, key) / (0.72 + 0.86 * iPressure));
-  float bounce = exp(-dot(fill, fill) / (0.38 + 0.52 * iSub));
-  float wave = impulse(0.18 * min(1.0, length(key))).x;
+  key.y += 0.46 * key.x + 0.23 * sin(2.6 * key.x + drift.y);
+  fill.y -= 0.68 * fill.x + 0.31 * sin(2.1 * fill.x - drift.x);
+  float mist = exp(-0.18 * key.x * key.x - key.y * key.y / (0.52 + 0.64 * iPressure));
+  float bounce = exp(-0.23 * fill.x * fill.x - fill.y * fill.y / (0.32 + 0.36 * iSub));
+  float wave = impulse(0.32 * smoothstep(-1.6, 1.6, key.x)).x;
   float glow = mist * (0.45 + 0.31 * iLowFreq + 0.16 * wave + 0.26 * iDrop);
   glow += bounce * (0.21 + 0.32 * iMidFreq + 0.16 * iBrightness);
   vec3 col = mix(iStartColor, iEndColor, clamp(glow, 0.0, 1.0)) * (1.65 + 0.78 * iEnergy);

@@ -806,33 +806,15 @@ void main()
     float tail = impulse(delay + 0.085).x;
     float thrust = front.x - 0.48 * tail;
     p += vec2(0.0, -0.1);
-    float cop = 0.16 * iMidFreq * sin(radius * 1.5 + iGlobalTime);
-    float ax = 0.018 * iWarmth * cos(iGlobalTime);
-    mat3 nB = mat3(
-         cos(cop), 0.0,  sin(cop),
-         0.0,     1.0,      0.0,
-        -sin(cop), 0.0,  cos(cop)
-    );
-    mat3 nR = mat3(
-        1.0,      0.0,     0.0,
-        0.0,  cos(ax), sin(ax),
-        0.0, -sin(ax), cos(ax)
-    );
-    mat3 m = nR * nB;
-    vec3 v = vec3(p, 1.0);
-    v = m * v;
-    float v_xy = max(length(v.xy), 0.000001);
-    float z = v.z / v_xy;
-	float volume_field = iVolume * (1.0 + 0.32 * iSub + 0.42 * iDrop);
+    float p_len = max(radius, 0.000001);
     vec2 star;
-    float p_len = length(v.xy);
-    star.y = z * volume_field + iGlobalTime * iSpeed * energy + 0.26 * thrust + 0.25 * iPressure;
-    float a = atan(v.y, v.x);
+    star.y = iVolume / p_len + iGlobalTime * iSpeed * energy;
+    float a = atan(p.y, p.x);
     a -= iGlobalTime * iRotationSpeed * energy;
     float x = fract(a / TAU);
     star.x = x + star.y / TAU * 1.25;
     star *= vec2(iPattern, 0.2);
-    vec3 xyt = vec3(star, 0.15 * iGlobalTime * energy);
+    vec3 xyt = vec3(star, 0.15 * iGlobalTime * energy + 0.08 * thrust + 0.06 * iSub);
     float val = mix(mutagen(xyt + vec3(1.,0.,0.)), mutagen(xyt), smoothstep(0.0, 1.0, x));
     val = clamp(0.45 + 0.55 * val, 0.0, 1.0);
     float bass = pow(clamp(iLowFreq, 0.0, 1.0), 1.5);
@@ -848,7 +830,7 @@ void main()
     col.rgb = clamp(col.rgb, 0.0, 1.0);
     float vi = 0.0, vo = 0.0;
     float circle_radius = max(0.025 - iDepth / 10., 1.5 * vo);
-    float circle_amount = exp(-(p_len - circle_radius) * iDepth / max(0.5, 1.0 + 0.35 * bass + 0.7 * iDrop - 0.25 * iBuild));
+    float circle_amount = exp(-(p_len - circle_radius) * iDepth);
     col.rgb += clamp(vec3(circle_amount), 0.0, 1.0);
     outColor = vec4(col.rgb,1);
 }

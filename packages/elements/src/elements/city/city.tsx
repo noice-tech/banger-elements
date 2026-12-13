@@ -730,10 +730,11 @@ float windowLight(vec2 cell, float building, float elevation) {
   float district = hash(building * 5.17);
   float band = district < 0.33 ? iLowFreq : (district < 0.72 ? iMidFreq : iPresence);
   vec2 relay = impulse(0.34 * elevation + 0.08 * district);
-  float level = 0.46 * band + 0.27 * iEnergy + 0.64 * relay.x + 0.15 * iDrop;
-  float lights = smoothstep(tenant - 0.1, tenant + 0.1, level);
-  float signage = smoothstep(0.68, 0.95, elevation) * (iShimmer + relay.y);
-  return 0.18 + 0.77 * lights + 0.65 * relay.x + 0.42 * signage;
+  float floorPower = 1.0 - smoothstep(0.60 * band + 0.32 * relay.x, 0.60 * band + 0.32 * relay.x + 0.18, elevation);
+  float level = 0.19 + 0.32 * band + 0.34 * floorPower + 0.14 * relay.x;
+  float lights = smoothstep(tenant - 0.09, tenant + 0.09, level);
+  float signage = step(0.78, tenant) * (iShimmer + relay.y);
+  return 0.046 + lights * (0.32 + 0.37 * floorPower + 0.42 * relay.x) + 0.45 * signage;
 }
 
 float windows (vec2 uv, float offset)
@@ -746,12 +747,9 @@ float windows (vec2 uv, float offset)
   vec2 id = vec2(ivec2(uv * grid)) + 1.5;
   float n = fbm(id.xxx);
   vec2 lightGrid = vec2(9. * (n + .5), 50. * n);
-  vec2 cell = vec2(ivec2(uv * lightGrid + floor(1.0) * .1));
-  float n2 = fbm((cell + .1).xyx);
-  vec2 lPos = fract(uv * lightGrid);
-  n2 = (lPos.y < .4 || lPos.y > .8) ? 0. : n2;
-  n2 = (lPos.x < .4 || lPos.y > .8) ? 0. : n2;
-  n2 = smoothstep(.225, .5, n2);
+  vec2 cell = floor(uv * lightGrid);
+  vec2 pane = abs(fract(uv * lightGrid) - 0.5);
+  float n2 = (1.0 - smoothstep(0.21, 0.35, pane.x)) * (1.0 - smoothstep(0.14, 0.30, pane.y));
 
   if (uv.y < -.3) {
     return 0.;
@@ -761,7 +759,7 @@ float windows (vec2 uv, float offset)
     return 0.;
   }
 
-	return (uv.y < n + .01) ? n2 * windowLight(cell, id.x, clamp(uv.y / max(0.01, n), 0.0, 1.0)) : 0.;
+	return (uv.y < n + .01) ? n2 * windowLight(cell, id.x, clamp((uv.y + 0.17) / 0.225, 0.0, 1.0)) : 0.;
 }
 
 float buildings(vec2 st)
@@ -848,7 +846,11 @@ vec3 groundEffect(vec2 p) {
     float wave = impulse(0.46 * exp(-0.008 * max(0.0, distg - 65.0))).x;
     float lane = exp(-10.0 * clamp(dg, 0.0, 1.0));
     col += iShineColor * lane * (0.78 + 0.32 * iLowFreq + wave);
-    col += mix(iShineColor, vec3(1.0), 0.52) * wave * (0.17 + 0.45 * lane);
+    vec2 grid = vec2(pg.x, pg.z + TIME * iSpeed * 40.0) * 0.075;
+    float crossStreet = 1.0 - smoothstep(0.018, 0.09, abs(fract(grid.y) - 0.5));
+    float circuit = hash(floor(abs(grid.x)) + 11.0);
+    float signal = impulse(0.39 * circuit).y;
+    col += mix(iShineColor, vec3(1.0), 0.52) * lane * (0.38 * wave + 0.55 * signal * crossStreet);
     col = clamp(col, 0.0, 1.0);
 
     col *= pow(1.0-smoothstep(ro.y*3.0, 260.0+ro.y*30.0, distg), 2.0);
@@ -904,8 +906,6 @@ vec3 effect(vec2 p, vec2 q) {
   col += windows(p * 1.8, 2.) * (1.-building) * iLightsColor;
 
   col += stars(p, p) * building * (1.0 + iHighFreq);
-  float sweep = impulse(clamp(0.21 + 0.15 * p.x, 0.0, 0.45)).x;
-  col += iShineColor * exp(-8.0 * abs(p.y)) * (0.08 * iSub + 0.15 * sweep + 0.35 * iDrop);
 
   col += cityEffectBasic(p+off, dc);
 

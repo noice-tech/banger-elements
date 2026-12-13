@@ -548,7 +548,7 @@ void main()
 	float delay = 0.28 * smoothstep(0.0, 0.95, radius);
 	vec2 wave = impulse(delay);
 	vec2 echo = impulse(delay + 0.16);
-	uv *= 1.0 - 0.046 * iPressure - 0.048 * wave.x - 0.032 * iSub;
+	vec2 delayed = impulse(delay + 0.08);
 	
 	if (!iStatic) {
 		uv *= cos(iGlobalTime* iSpeed) + 1.5;
@@ -562,8 +562,8 @@ void main()
 	for (int i = 0 ; i < 10 ; i++) {
 			float scaleFactor = float(i)+(sin(iGlobalTime*0.05) + iAmount);
 			float parity = i % 2 == 0 ? 1.0 : -1.0;
-			vec2 strike = mix(wave, echo, smoothstep(0.0, 7.0, float(i)));
-			float twist = parity * (0.021 * mid + 0.017 * strike.x + 0.016 * iBuild);
+			vec2 strike = i < 2 ? wave : (i < 5 ? delayed : echo);
+			float twist = parity * (0.026 * mid + 0.018 * iBuild) * smoothstep(0.0, 3.0, float(i));
 			uv *= rot(iGlobalTime * scaleFactor * 0.01 + twist);
 			float theta = atan(uv.x, uv.y)+PI;
 			theta = (floor(theta/scale)+0.5)*scale;
@@ -577,13 +577,15 @@ void main()
 			
 			uv = abs(fract(uv+0.5)*2.0-1.0)*0.7;
 			vec3 p = vec3(1,5,9);
-			float ridge = min(uv.x, uv.y);
-			vec3 hue = cos(p * float(i) + 0.22 * bass) * 0.5 + 0.5;
+			float opening = 0.14 * strike.x + 0.06 * (i < 3 ? bass : mid);
+			vec2 facets = abs(uv - opening * sin(4.48799 * uv.yx));
+			float ridge = min(facets.x, facets.y);
+			vec3 hue = cos(p * float(i) + parity * (0.32 * bass + 0.36 * strike.y)) * 0.5 + 0.5;
 			float edge = exp(-ridge * 17.0 / (1.0 + 0.18 * mid));
-			float facet = exp(-abs(uv.x - uv.y) * 62.0);
+			float facet = exp(-abs(facets.x + facets.y - 0.35 - opening) * 56.0);
 			outColor.rgb += edge * hue * m * (1.0 + 0.48 * strike.x);
 			outColor.rgb += hue.brg * m * (edge * edge * (0.28 * iHighFreq + 0.4 * strike.y)
-				+ facet * (0.22 * iEnergy + 0.7 * iDrop));
+				+ facet * (0.14 * iEnergy + 0.48 * strike.y + 0.42 * iDrop));
 
 			if (!iRandomColor) {
 				outColor.rgb += (iStartColor / 50.);
