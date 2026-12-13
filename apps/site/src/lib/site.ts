@@ -64,3 +64,5 @@ export const pageMeta = ({
 			: []),
 	];
 };
+
+export const GL_DOCS = 'https://www.remotion.dev/docs/gl-options#selecting-the-renderer-backend';

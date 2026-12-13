@@ -31,6 +31,7 @@ import {
 
 type PreviewControlsProps = {
 	slug: PreviewKind;
+	hints?: Record<string, string>;
 	customProps: PreviewProps;
 	setCustomProps: Dispatch<SetStateAction<PreviewProps>>;
 	reset: () => void;
@@ -149,6 +150,7 @@ function presetOptions(slug: PreviewKind, defaults: PreviewProps) {
 
 export function PreviewControls({
 	slug,
+	hints = {},
 	customProps,
 	setCustomProps,
 	reset,
@@ -313,6 +315,7 @@ export function PreviewControls({
 							<ControlField
 								key={control.key}
 								control={control}
+								hint={hints[control.key]}
 								value={customProps[control.key] ?? fallbackValue(control.key)}
 								disabled={
 									selected === 'halo' &&
@@ -360,6 +363,7 @@ export function PreviewControls({
 								<ControlField
 									key={control.key}
 									control={control}
+									hint={hints[control.key]}
 									value={customProps[control.key] ?? example.props[control.key]}
 									update={(value) => update(control.key, value)}
 								/>
@@ -371,11 +375,13 @@ export function PreviewControls({
 					<div className={fields}>
 						<ControlField
 							control={numberControl('width', 'Element width', 16, 3840, 1)}
+							hint={hints.width}
 							value={customProps.width}
 							update={(value) => update('width', value)}
 						/>
 						<ControlField
 							control={numberControl('height', 'Element height', 16, 3840, 1)}
+							hint={hints.height}
 							value={customProps.height}
 							update={(value) => update('height', value)}
 						/>
@@ -389,6 +395,7 @@ export function PreviewControls({
 								<ControlField
 									key={control.key}
 									control={control}
+									hint={hints[control.key]}
 									value={customProps[control.key] ?? example.props[control.key]}
 									update={(value) => update(control.key, value)}
 								/>

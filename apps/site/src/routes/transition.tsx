@@ -6,7 +6,7 @@ import {StudioTransitionNote} from '../components/site/studio-transition-note';
 import {GitHubIcon} from '../components/site/github-icon';
 import {downloadCommand, packagesCommand, transitionUsage} from '../data/transition-guide';
 import {transitions, transitionsSection} from '../data/transitions';
-import {GITHUB, pageMeta, transitionPath} from '../lib/site';
+import {GITHUB, GL_DOCS, pageMeta, transitionPath} from '../lib/site';
 import type {Route} from './+types/transition';
 import {media} from '../lib/media';
 import {ReferenceSection} from '../components/site/reference-section';
@@ -183,11 +183,27 @@ export default function TransitionPage({params}: Route.ComponentProps) {
 					<ReferenceSection id="limitations" title="Before you render">
 						<aside>{entry.limitation}</aside>
 						<p>
-							If the transition renders blank or reports a WebGL error, add <code>--gl=angle</code>{' '}
-							to your <code>remotion render</code> command. See{' '}
-							<a href="https://www.remotion.dev/docs/gl-options">Remotion's OpenGL options</a>. If
-							renders time out, raise <code>--timeout</code> or lower <code>detail</code> and{' '}
-							<code>motionBlur</code>.
+							If the render fails with a WebGL error, switch the renderer to ANGLE. In Studio, click
+							Render, open the Other tab and set <strong>OpenGL render backend</strong> to{' '}
+							<code>angle</code>.
+						</p>
+						<p>
+							To make that the default, add this line to <code>remotion.config.ts</code>. See{' '}
+							<a href={GL_DOCS} target="_blank" rel="noreferrer">
+								Remotion's OpenGL renderer docs
+							</a>{' '}
+							for the other backends.
+						</p>
+						<pre>
+							<code
+								dangerouslySetInnerHTML={{
+									__html: highlightCode("Config.setChromiumOpenGlRenderer('angle');"),
+								}}
+							/>
+						</pre>
+						<p>
+							If renders time out, raise <strong>delayRender() timeout</strong> in the same tab or
+							lower <code>detail</code> and <code>motionBlur</code>.
 						</p>
 					</ReferenceSection>
 					<p>

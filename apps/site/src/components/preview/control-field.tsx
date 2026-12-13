@@ -2,6 +2,18 @@ import type {Control} from './controls';
 import type {PreviewValue as Value} from '../preview-config';
 import {input, label, labelHead, output} from './styles';
 
+const hinted =
+	'relative cursor-help underline decoration-dotted decoration-fg-3 underline-offset-[3px] after:absolute after:left-0 after:bottom-[calc(100%+6px)] after:z-1 after:w-max after:max-w-56 after:py-[0.4rem] after:px-[0.55rem] after:rounded-sm after:bg-surface-3 after:text-fg after:content-[attr(data-tooltip)] after:text-[0.75rem] after:leading-[1.4] after:pointer-events-none after:invisible hover:after:visible hover:after:[transition:visibility_0s_500ms]';
+
+const Label = ({control, hint}: {control: Control; hint?: string}) =>
+	hint ? (
+		<span className={hinted} data-tooltip={hint}>
+			{control.label}
+		</span>
+	) : (
+		<span>{control.label}</span>
+	);
+
 export const ControlField = ({
 	control,
 	value,
@@ -9,6 +21,7 @@ export const ControlField = ({
 	disabled = false,
 	reset,
 	automatic = false,
+	hint,
 }: {
 	control: Control;
 	value: Value;
@@ -16,6 +29,7 @@ export const ControlField = ({
 	disabled?: boolean;
 	reset?: () => void;
 	automatic?: boolean;
+	hint?: string;
 }) => {
 	if (control.type === 'boolean')
 		return (
@@ -26,13 +40,15 @@ export const ControlField = ({
 					checked={Boolean(value)}
 					onChange={(event) => update(event.target.checked)}
 				/>
-				<span>{control.label}</span>
+				<Label control={control} hint={hint} />
 			</label>
 		);
 	if (control.type === 'select')
 		return (
 			<label className={label}>
-				<span className={labelHead}>{control.label}</span>
+				<span className={labelHead}>
+					<Label control={control} hint={hint} />
+				</span>
 				<select
 					className={input}
 					value={String(value)}
@@ -51,7 +67,9 @@ export const ControlField = ({
 	if (control.type === 'number')
 		return (
 			<label className={label}>
-				<span className={labelHead}>{control.label}</span>
+				<span className={labelHead}>
+					<Label control={control} hint={hint} />
+				</span>
 				<input
 					type="number"
 					className={input}
@@ -67,7 +85,9 @@ export const ControlField = ({
 		return (
 			<div className="relative data-disabled:opacity-50" data-disabled={disabled || undefined}>
 				<label className={label}>
-					<span className={labelHead}>{control.label}</span>
+					<span className={labelHead}>
+						<Label control={control} hint={hint} />
+					</span>
 					<span
 						className={`flex items-center gap-[0.65rem] py-[0.3rem] px-[0.45rem] border border-line-strong rounded-sm bg-canvas ${reset ? 'pr-14' : ''}`}
 					>
@@ -101,7 +121,7 @@ export const ControlField = ({
 	return (
 		<label className={label}>
 			<span className={labelHead}>
-				{control.label}
+				<Label control={control} hint={hint} />
 				<output className={output}>
 					{Number(value).toFixed(String(control.step ?? 1).split('.')[1]?.length ?? 0)}
 				</output>
