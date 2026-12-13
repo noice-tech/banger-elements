@@ -175,7 +175,7 @@ export default function StudioFallback({
 				if (event.target === event.currentTarget) onClose();
 			}}
 		>
-			<div className="px-6 pt-[1.4rem] pb-6 text-fg-2 text-[0.875rem] leading-[1.6] [&_a]:underline-offset-[3px] [&_code]:font-mono [&_code]:text-[0.8em] [&_code]:text-fg [&_strong]:text-fg [&_strong]:font-medium">
+			<div className="px-6 pt-[1.4rem] pb-6 text-fg-2 text-[0.875rem] leading-[1.6] [&_p]:mt-[0.6rem] [&_a]:text-accent-hi [&_a]:underline-offset-[3px] [&_code]:font-mono [&_code]:text-[0.8em] [&_code]:text-fg [&_strong]:text-fg [&_strong]:font-medium">
 				<header className="flex items-start justify-between gap-4">
 					<h2 id={titleId} className="m-0 text-fg text-[1.15rem] font-semibold tracking-[-0.01em]">
 						{library ? 'Add Banger Elements to Studio' : 'Use this Element'}

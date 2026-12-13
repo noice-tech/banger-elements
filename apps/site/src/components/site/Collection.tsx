@@ -161,7 +161,7 @@ export const Collection = ({category}: {category?: CategoryId}) => {
 						<h2
 							id={entryCategory.id}
 							className={
-								all ? 'pb-4 border-b border-line text-[1.3rem] tracking-[-0.025em]' : 'sr-only'
+								all ? 'mb-5 pb-4 border-b border-line text-[1.3rem] tracking-[-0.025em]' : 'sr-only'
 							}
 						>
 							{entryCategory.title}
