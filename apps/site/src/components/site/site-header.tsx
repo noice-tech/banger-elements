@@ -1,11 +1,11 @@
 import {useEffect, useRef} from 'react';
 import {useLocation} from 'react-router';
 import {GITHUB} from '../../lib/site';
-import {ClientOnly} from '../ClientOnly';
-import StudioActions from '../StudioActions';
-import {Brand} from './Brand';
-import {GitHubIcon} from './GitHubIcon';
-import {SiteNav} from './SiteNav';
+import {ClientOnly} from '../client-only';
+import StudioActions from '../studio-actions';
+import {Brand} from './brand';
+import {GitHubIcon} from './github-icon';
+import {SiteNav} from './site-nav';
 
 export const SiteHeader = () => {
 	const menu = useRef<HTMLDetailsElement>(null);

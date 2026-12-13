@@ -5,8 +5,8 @@ import {
 } from '@remotion/studio-protocol';
 import {useEffect, useRef, useState, type DragEvent} from 'react';
 import {elementCategories, elements} from '../../data/elements';
-import StudioFallback, {type StudioFailure} from './StudioFallback';
-import {ElementTile} from './ElementTile';
+import StudioFallback, {type StudioFailure} from './studio-fallback';
+import {ElementTile} from './element-tile';
 import {button, buttonSize} from '../ui';
 
 export const collectionGrid = 'grid grid-cols-3 gap-3 max-md:grid-cols-2 max-sm:grid-cols-1';

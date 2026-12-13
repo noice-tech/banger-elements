@@ -1,4 +1,4 @@
-import {SceneComposition, type ElementRegistry} from './SceneComposition';
+import {SceneComposition, type ElementRegistry} from './scene-composition';
 import {sceneElements} from './elements';
 import {buildScene, initialState, type SceneState} from './model';
 import {sceneById} from './scenes';

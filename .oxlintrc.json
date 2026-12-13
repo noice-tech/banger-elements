@@ -10,7 +10,7 @@
 		"**/public/**",
 		"tools/oxlint/comments/fixtures/**"
 	],
-	"plugins": ["typescript", "react"],
+	"plugins": ["typescript", "react", "unicorn"],
 	"jsPlugins": [
 		"@remotion/eslint-plugin",
 		{
@@ -110,7 +110,8 @@
 		"comments/unslop": "error",
 		"complexity": ["error", {"max": 15}],
 		"max-depth": ["error", 4],
-		"no-nested-ternary": "error"
+		"no-nested-ternary": "error",
+		"unicorn/filename-case": ["error", {"case": "kebabCase"}]
 	},
 	"overrides": [
 		{

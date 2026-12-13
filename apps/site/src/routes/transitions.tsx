@@ -1,7 +1,7 @@
-import {StudioTransitionNote} from '../components/site/StudioTransitionNote';
-import {TileCard, tileItem} from '../components/site/ElementTile';
+import {StudioTransitionNote} from '../components/site/studio-transition-note';
+import {TileCard, tileItem} from '../components/site/element-tile';
 import {useHoverPlay} from '../components/site/media';
-import {collectionGrid} from '../components/site/Collection';
+import {collectionGrid} from '../components/site/collection';
 import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
 import {pageMeta, transitionPath} from '../lib/site';

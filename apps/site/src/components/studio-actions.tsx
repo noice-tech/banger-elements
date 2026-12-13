@@ -2,7 +2,7 @@ import {useEffect, useMemo, useRef, useState, type DragEvent} from 'react';
 import {configuredPayload, type SourcePayload} from './configured-source';
 import type {PreviewProps} from './preview/types';
 import {setElementDragImage} from './drag-image';
-import StudioFallback, {type StudioFailure} from './site/StudioFallback';
+import StudioFallback, {type StudioFailure} from './site/studio-fallback';
 import {
 	addElementLibraryToStudio,
 	buildOpenInRemotionNewUrl,
