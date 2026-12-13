@@ -29,11 +29,6 @@ import {${name}} from './${slug}';
   </TransitionSeries.Sequence>
 </TransitionSeries>`;
 
-/**
- * The text a user pastes into a coding agent. `call` is the configured presentation call, such as
- * `skyShift({style: 'digital'})`. `reactsToAudio` adds the instruction to wire the composition's track,
- * and `usesSound` the one to import the sound URL.
- */
 export function agentPrompt({
 	entry,
 	seconds,

@@ -22,7 +22,6 @@ export const actions = 'flex flex-wrap items-center gap-2';
 
 export const controlNote = 'mt-3 text-fg-3 text-[0.74rem] leading-[1.6]';
 
-/** Markdown-like docs written in JSX: headings, paragraphs, code, lists and links. */
 export const prose = [
 	'[&_h2]:mb-3 [&_h2]:text-[1.3rem] [&_h2]:tracking-[-0.02em] [&>h2]:mt-4',
 	'[&_:is(p,li)]:text-fg-2 [&_:is(p,li)]:text-base [&_:is(p,li)]:leading-[1.7]',

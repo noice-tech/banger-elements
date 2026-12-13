@@ -1,6 +1,5 @@
 import type {ReactNode} from 'react';
 
-/** A docs section whose heading opens and closes it, with a chevron on the right. */
 export const ReferenceSection = ({
 	id,
 	title,

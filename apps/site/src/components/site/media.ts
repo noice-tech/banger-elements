@@ -2,7 +2,6 @@ import {useRef, type FocusEvent, type PointerEvent} from 'react';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Plays a preview only while its card is hovered or focused, then rewinds it to the poster. */
 export const useHoverPlay = () => {
 	const video = useRef<HTMLVideoElement>(null);
 	const start = () => {
