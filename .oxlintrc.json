@@ -15,6 +15,10 @@
 		{
 			"name": "comments",
 			"specifier": "./tools/oxlint/comments/index.mjs"
+		},
+		{
+			"name": "elements",
+			"specifier": "./tools/oxlint/elements/index.mjs"
 		}
 	],
 	"categories": {
@@ -109,10 +113,23 @@
 	},
 	"overrides": [
 		{
+			"files": ["tools/oxlint/elements/**"],
+			"rules": {
+				"complexity": "off",
+				"no-nested-ternary": "off"
+			}
+		},
+		{
 			"files": ["packages/elements/src/elements/**/*.tsx"],
 			"rules": {
 				"complexity": "off",
 				"no-nested-ternary": "off",
+				"@remotion/no-string-assets": "off",
+				"elements/assets-as-props": "error",
+				"elements/self-contained": "error",
+				"elements/no-global-styles": "error",
+				"elements/interactive-name": "warn",
+				"elements/editable-text": "warn",
 				"no-restricted-imports": [
 					"error",
 					{

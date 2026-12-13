@@ -93,6 +93,7 @@ function Controls({
 		seconds: Number(settings.seconds),
 		call: configuredCall(settings, defaultColors),
 		reactsToAudio: Boolean(settings.react),
+		usesSound: Boolean(settings.sound),
 	});
 	useEffect(() => setCopyMessage(''), [code]);
 	const update = (key: string, value: PreviewValue) =>
@@ -223,8 +224,11 @@ function Controls({
 					) : null}
 					{id === 'audio' ? (
 						<p className={controlNote}>
-							The demo plays the Banger Elements demo song. In your project, pass the URL of the
-							track you play under the composition.
+							Sound effect plays the Sky Shift whoosh: three whooshes on the climb and three on the
+							way down, ending in a hit as the next scene lands. Sky Shift plays it for you. Play
+							audio adds the Banger Elements demo song, and React to the track makes the camera
+							follow its kicks. In your project, pass the URL of the track you play under the
+							composition.
 						</p>
 					) : null}
 				</div>

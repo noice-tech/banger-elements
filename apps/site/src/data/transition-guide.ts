@@ -31,18 +31,21 @@ import {${name}} from './${slug}';
 
 /**
  * The text a user pastes into a coding agent. `call` is the configured presentation call, such as
- * `skyShift({style: 'digital'})`. `reactsToAudio` adds the instruction to wire the composition's track.
+ * `skyShift({style: 'digital'})`. `reactsToAudio` adds the instruction to wire the composition's track,
+ * and `usesSound` the one to import the sound URL.
  */
 export function agentPrompt({
 	entry,
 	seconds,
 	call,
 	reactsToAudio,
+	usesSound = false,
 }: {
 	entry: Pick<TransitionEntry, 'slug' | 'title'>;
 	seconds: number;
 	call: string;
 	reactsToAudio: boolean;
+	usesSound?: boolean;
 }) {
 	return [
 		`Add the ${entry.title} transition to my Remotion project, between <first scene> and <second scene>. Follow the instructions at ${transitionMarkdownUrl(entry.slug)}.`,
@@ -50,6 +53,9 @@ export function agentPrompt({
 		`Make the transition ${seconds} seconds long and use this presentation:`,
 		'',
 		call,
+		...(usesSound
+			? ['', `Import \`SKY_SHIFT_SOUND\` from \`./${entry.slug}\` together with the presentation.`]
+			: []),
 		...(reactsToAudio
 			? [
 					'',
@@ -98,7 +104,7 @@ export function transitionMarkdown(entry: TransitionEntry, readme: string) {
 		`2. Put a \`<TransitionSeries.Transition>\` between them, with \`presentation={${entry.name}()}\` and \`timing={linearTiming({durationInFrames})}\`.`,
 		'3. Both scenes play during the transition, so the series gets shorter by the length of the transition. Recheck the new start and end frames against the original timeline. Extend a scene if needed to keep later scenes or audio cues in place. Only shorten the composition if an earlier end is intended. Each scene must be at least as long as the transition.',
 		'4. Set `premountFor` on the incoming scene, for example one second of frames. Otherwise the preview stalls on the first frame of the transition.',
-		`5. If the composition plays music, pass the same file as \`audio\`, for example \`audio: staticFile('song.mp3')\`. Keep the existing \`<Audio>\`, because ${entry.title} reads the track but does not play it. If that \`<Audio>\` has \`trimBefore\`, pass the trim in seconds as \`audioOffsetInSeconds\`.`,
+		`5. To add the whoosh sound, pass \`sound: SKY_SHIFT_SOUND\`, imported from \`./${entry.slug}\`. ${entry.title} plays it itself, so don't add an \`<Audio>\` for it. If the composition plays music, pass the same file as \`audio\`, for example \`audio: staticFile('song.mp3')\`. Keep the existing \`<Audio>\`, because ${entry.title} reads the track but does not play it. If that \`<Audio>\` has \`trimBefore\`, pass the trim in seconds as \`audioOffsetInSeconds\`.`,
 		'',
 		fence('tsx', transitionUsage(entry.name, entry.slug)),
 		'',
