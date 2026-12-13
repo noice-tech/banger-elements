@@ -3307,6 +3307,7 @@ function SkyShiftSound({
 			{climbFrames > fade ? (
 				<Sequence durationInFrames={climbFrames} layout="none" name="Sky Shift climb">
 					<Html5Audio
+						name="Sky Shift climb sound"
 						src={src}
 						trimAfter={climbFrames}
 						volume={(frame) => level * clamp01((climbFrames - frame) / fade)}
@@ -3315,6 +3316,7 @@ function SkyShiftSound({
 			) : null}
 			<Sequence from={Math.max(0, descentStart)} layout="none" name="Sky Shift descent">
 				<Html5Audio
+					name="Sky Shift descent sound"
 					src={src}
 					trimBefore={descentInSound + Math.max(0, -descentStart)}
 					volume={(frame) => level * clamp01((frame + 1) / fade)}
