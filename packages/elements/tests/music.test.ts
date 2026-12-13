@@ -47,6 +47,7 @@ type Analyzer = {
 		offset: number,
 		time: number,
 		settings: typeof controls,
+		defaultResponse?: number,
 	) => Float32Array;
 };
 const {music} = loadHelpers('cathedral', ['music']) as {music: Analyzer};
@@ -56,6 +57,8 @@ const frame = (audio: ReturnType<typeof tone>, time: number, props = controls) =
 test('standalone shader sources include the same impulse history, without any local imports', () => {
 	const input = tone(75);
 	const expected = [...frame(input, 1.05)];
+	const reactive = {...controls, responsive: 3};
+	const expectedReactive = [...frame(input, 1.05, reactive)];
 	for (const slug of shaders) {
 		const source = readFileSync(`src/elements/${slug}/${slug}.tsx`, 'utf8');
 		assert.doesNotMatch(source, /(?:from\s+|import\s*\(?\s*)['"]\./);
@@ -66,8 +69,24 @@ test('standalone shader sources include the same impulse history, without any lo
 		const signals = local.analyze(input, 0, 1.05, controls);
 		assert.equal(signals.length, expected.length + (slug === 'synthwave' ? 20 : 0), slug);
 		assert.deepEqual([...signals.subarray(0, expected.length)], expected, slug);
+		const louder = local.analyze(input, 0, 1.05, reactive).subarray(0, expected.length);
+		assert.deepEqual([...louder], expectedReactive, `${slug} at responsive 3`);
 		assert.match(fragmentShader, /uniform vec4 iMusic\[12\]/);
 	}
+});
+
+test('audio reactivity multiplies every signal, relative to the shader default', () => {
+	const input = tone(75);
+	const base = frame(input, 1.05);
+	assert.ok(base[0] > 0.1 && base[8] > 0.1, 'the tone drives bass and kick');
+	const close = (actual: Float32Array, scale: number, label: string) =>
+		base.forEach((value, i) =>
+			assert.ok(Math.abs(actual[i] - value * scale) <= 1e-6 * Math.max(1, value * scale), label),
+		);
+	for (const responsive of [0.5, 2, 3, 10])
+		close(frame(input, 1.05, {...controls, responsive}), responsive, `responsive ${responsive}`);
+	const doubled = music.analyze(input, 0, 1.05, {...controls, responsive: 4}, 2);
+	close(doubled, 2, 'responsive 4 on a shader whose default is 2');
 });
 
 for (const rate of [44100, 48000]) {

@@ -393,8 +393,7 @@ const music = (() => {
 		const impact = bounded(controls.impact, 0, 2, 1);
 		const detail = bounded(controls.detail, 0, 2, 1);
 		const dynamics = bounded(controls.dynamics, 0, 1, 0.6);
-		const response = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
-		const strength = response > 1 ? 1 + 0.7 * (1 - 1 / response) : response;
+		const strength = bounded(controls.responsive, 0, 10, defaultResponse) / defaultResponse;
 		const peaks = anchor.map((db) => db - 18);
 		const past: number[][] = [];
 		const contextPhase = now % contextStride;
