@@ -29,6 +29,8 @@ type CathedralOptions = {
 	readonly glassColor1?: string;
 	readonly glassColor2?: string;
 	readonly lightColor?: string;
+	readonly mosaicColor?: string;
+	readonly hideMosaic?: boolean;
 	readonly speed?: number;
 	readonly columnScale?: number;
 	readonly glassGlow?: number;
@@ -109,7 +111,9 @@ const cathedralSchema = {
 	stoneColor: {type: 'color', default: '#6b6bff', description: 'Stone Color'},
 	glassColor1: {type: 'color', default: '#4f4f4f', description: 'Glass Color 1'},
 	glassColor2: {type: 'color', default: '#3366ff', description: 'Glass Color 2'},
-	lightColor: {type: 'color', default: '#ffcc88', description: 'Light Color'},
+	lightColor: {type: 'color', default: '#ffcc88', description: 'Ambient light color'},
+	hideMosaic: {type: 'boolean', default: false, description: 'Hide mosaic windows'},
+	mosaicColor: {type: 'color', default: '#688bff', description: 'Mosaic window color'},
 	speed: {
 		type: 'number',
 		default: 0.5,
@@ -520,6 +524,8 @@ uniform vec3 iStoneColor;
 uniform vec3 iGlassColor1;
 uniform vec3 iGlassColor2;
 uniform vec3 iLightColor;
+uniform vec3 iMosaicColor;
+uniform bool iHideMosaic;
 
 in vec2 vUv;
 out vec4 outColor;
@@ -809,6 +815,11 @@ void main() {
         col += light * rim * (0.055 * bassLevel + 0.10 * strike.y);
         col += light * vault * (0.078 * strike.x + 0.035 * echo + 0.028 * iEnergy) * ao;
       }
+
+      float inward = max(0.0, -nor.x * sign(pos.x));
+      float bounce = 0.075 + 0.15 * inward + 0.19 * max(0.0, -nor.y);
+      float openness = 0.65 + 0.35 * smoothstep(0.0, 3.5, pos.y);
+      col += iLightColor * mix(vec3(0.65), matCol, 0.35) * bounce * openness * ao;
     }
 
     float naveWidth = 3.0 * iColumnScale;
@@ -818,7 +829,7 @@ void main() {
     float wall = smoothstep(naveWidth - 0.6, naveWidth + 1.0, abs(pos.x));
     col += mix(iGlassColor1, iGlassColor2, 0.36) * wall * spill * iGlassGlow * (0.08 + 0.48 * strike.x + 0.18 * echo);
 
-    if (wall > 0.98 && abs(nor.x) > 0.95 && saveObjID < 1.5) {
+    if (!iHideMosaic && wall > 0.98 && abs(nor.x) > 0.95 && saveObjID < 1.5) {
       vec2 panel = vec2((pos.z - lampZ) / columnSpacing, (pos.y - 2.67) / 2.5);
       float frame = max(abs(panel.x) * 5.2, abs(panel.y) * 2.0);
       float inset = 1.0 - smoothstep(0.94, 1.0, frame);
@@ -829,14 +840,14 @@ void main() {
       vec2 flash = impulse(delay * 0.68 + row * 0.16 + 0.04 * step(0.0, pos.x));
       float band = mix(iLowFreq, iPresence, row);
       float power = 0.05 + 0.24 * band + 0.54 * flash.x + 0.26 * flash.y;
-      vec3 tint = mix(iGlassColor1, iGlassColor2, 0.5 + 0.45 * sin(floor(cells.x) + 1.8 * floor(cells.y) + bay));
-      col += mix(tint, vec3(0.78, 0.85, 1.0), 0.17) * inset * glass * power * iGlassGlow;
+      float transmission = 0.78 + 0.26 * sin(floor(cells.x) + 1.8 * floor(cells.y) + bay);
+      col += iMosaicColor * transmission * inset * glass * power * iGlassGlow;
     }
   }
 
   float fogDensity = iFog * (1.0 + 0.22 * iSub);
   float fogAmount = 1.0 - exp(-t * t / FAR / FAR * 10.0 * fogDensity);
-  vec3 fogColor = 0.1 * mix(iStoneColor, iGlassColor2, 0.23);
+  vec3 fogColor = 0.1 * mix(iStoneColor, iGlassColor2, 0.23) + 0.065 * iLightColor;
   col = mix(col, fogColor, fogAmount);
 
   col /= 1.0 + max(0.0, max(col.r, max(col.g, col.b)) - 0.85);
@@ -950,6 +961,8 @@ function setupCathedral(canvas: HTMLCanvasElement): CathedralState {
 					'iGlassColor1',
 					'iGlassColor2',
 					'iLightColor',
+					'iMosaicColor',
+					'iHideMosaic',
 					'iSpeed',
 					'iColumnScale',
 					'iGlassGlow',
@@ -978,6 +991,8 @@ function drawCathedral(state: CathedralState, frame: CathedralFrame) {
 	gl.uniform3fv(uniforms.iGlassColor1, linearColor(frame.glassColor1));
 	gl.uniform3fv(uniforms.iGlassColor2, linearColor(frame.glassColor2));
 	gl.uniform3fv(uniforms.iLightColor, linearColor(frame.lightColor));
+	gl.uniform3fv(uniforms.iMosaicColor, linearColor(frame.mosaicColor));
+	gl.uniform1i(uniforms.iHideMosaic, Number(frame.hideMosaic));
 	gl.uniform1f(uniforms.iSpeed, bounded(frame.speed, 0.1, 2, 0.5));
 	gl.uniform1f(uniforms.iColumnScale, bounded(frame.columnScale, 0.5, 2, 1));
 	gl.uniform1f(uniforms.iGlassGlow, bounded(frame.glassGlow, 0.5, 5, 2));
@@ -1128,6 +1143,8 @@ const CathedralInner: React.FC<CathedralProps> = ({
 	glassColor1 = cathedralSchema.glassColor1.default,
 	glassColor2 = cathedralSchema.glassColor2.default,
 	lightColor = cathedralSchema.lightColor.default,
+	hideMosaic = cathedralSchema.hideMosaic.default,
+	mosaicColor = cathedralSchema.mosaicColor.default,
 	speed = cathedralSchema.speed.default,
 	columnScale = cathedralSchema.columnScale.default,
 	glassGlow = cathedralSchema.glassGlow.default,
@@ -1162,6 +1179,8 @@ const CathedralInner: React.FC<CathedralProps> = ({
 				glassColor1={glassColor1}
 				glassColor2={glassColor2}
 				lightColor={lightColor}
+				hideMosaic={hideMosaic}
+				mosaicColor={mosaicColor}
 				speed={speed}
 				columnScale={columnScale}
 				glassGlow={glassGlow}

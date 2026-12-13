@@ -36,7 +36,9 @@ export const shaderDetails = {
 		description:
 			'Light travels between the side lamps and up the stained-glass panels. The floor reflects each pulse a moment later.',
 		controls: [
-			'stoneColor / glassColor1 / glassColor2 / lightColor — architecture palette',
+			'stoneColor / glassColor1 / glassColor2 — stone and lamp palette',
+			'lightColor — ambient light inside the cathedral',
+			'mosaicColor / hideMosaic — tint or hide the mosaic windows without changing the lamps',
 			'columnScale / glassGlow / fog / speed — architecture and movement',
 			'responsive / inputGainDb — visual audio response, without changing playback loudness',
 			'timeOffsetInSeconds — animation phase, independent of audio trim',
