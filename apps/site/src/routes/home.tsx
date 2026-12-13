@@ -23,11 +23,10 @@ export default function Home() {
 						id="hero-title"
 						className="text-[clamp(2rem,3.6vw,3rem)] leading-none tracking-[-0.055em] max-sm:text-[clamp(1.75rem,8vw,2.25rem)]"
 					>
-						Customizable audio-reactive visuals for Remotion
+						Customizable audio-reactive visuals
 					</h1>
 					<p className="max-w-[52rem] mt-[0.6rem] text-fg-2 text-base leading-[1.6] text-pretty">
-						Music visualizers, shader backgrounds and effects. Tweak one here, drop it into your
-						video, then make it your own.
+						Tweak it here, drop it into your video, then make it your own.
 					</p>
 				</div>
 			</section>

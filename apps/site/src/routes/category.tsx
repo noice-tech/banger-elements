@@ -3,7 +3,7 @@ import {Collection} from '../components/site/collection';
 import {elementCategories} from '../data/elements';
 import {breadcrumbs, pageMeta} from '../lib/site';
 import {media} from '../lib/media';
-import {lede, pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
+import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 
 const categoryAt = (pathname: string) =>
 	elementCategories.find(({id}) => pathname.replace(/\/$/, '') === `/${id}`)!;
@@ -26,8 +26,7 @@ export default function CategoryPage() {
 	return (
 		<div className={`${wrap} ${pageBottom}`}>
 			<header className={pageHero}>
-				<h1 className={pageHeroTitle}>{category.heading}</h1>
-				<p className={`${lede} mt-[0.6rem]`}>{category.description}</p>
+				<h1 className={pageHeroTitle}>{category.title}</h1>
 			</header>
 			<Collection category={category.id} />
 		</div>
