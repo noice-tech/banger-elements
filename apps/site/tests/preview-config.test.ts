@@ -116,6 +116,8 @@ test('musical shaders start reactive and expose envelope tuning under Advanced',
 		'neuron',
 		'rail',
 		'rooftop',
+		'space',
+		'synthwave',
 	] as const) {
 		const {props, controls} = examples[slug];
 		assert.ok(props.responsive > 0, slug);

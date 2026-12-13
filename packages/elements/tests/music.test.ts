@@ -21,6 +21,8 @@ const shaders = [
 	'neuron',
 	'rail',
 	'rooftop',
+	'space',
+	'synthwave',
 ];
 const controls = {
 	inputGainDb: 0,
