@@ -1,11 +1,11 @@
-const gutter = 'mx-auto w-full px-gutter';
-export const wrap = `${gutter} max-w-[calc(1200px+2*var(--spacing-gutter))]`;
-export const wrapWide = `${gutter} max-w-[calc(1360px+2*var(--spacing-gutter))]`;
-export const wrapDocs = `${gutter} max-w-[calc(46rem+2*var(--spacing-gutter))]`;
+export const wrap =
+	'mx-auto w-full max-w-[calc(var(--container-page)+2*var(--spacing-gutter))] px-gutter';
+export const measure = 'max-w-docs';
 
 export const lede = 'text-fg-2 text-[clamp(1rem,1.25vw,1.125rem)] leading-[1.6] text-pretty';
 
-export const pageHero = 'pt-[clamp(1.75rem,3.5vw,2.5rem)] pb-[clamp(1.25rem,2.5vw,1.75rem)]';
+export const pageTop = 'pt-[clamp(1.75rem,3.5vw,2.5rem)]';
+export const pageHero = `${pageTop} pb-[clamp(1.25rem,2.5vw,1.75rem)]`;
 export const pageHeroTitle = 'text-[clamp(1.75rem,3vw,2.25rem)] leading-[1.1] tracking-[-0.035em]';
 export const pageBottom = 'pb-[clamp(4rem,8vw,6rem)]';
 

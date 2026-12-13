@@ -1,6 +1,6 @@
 import {Collection} from '../components/site/collection';
 import {pageMeta} from '../lib/site';
-import {wrap} from '../components/ui';
+import {pageTop, wrap} from '../components/ui';
 
 const pitch = 'Audio-reactive visuals for Remotion.';
 
@@ -15,10 +15,7 @@ export const meta = () =>
 export default function Home() {
 	return (
 		<>
-			<section
-				className="pt-[clamp(1.75rem,3.5vw,2.5rem)] studio:hidden"
-				aria-labelledby="hero-title"
-			>
+			<section className={`${pageTop} studio:hidden`} aria-labelledby="hero-title">
 				<div className={`${wrap} grid justify-items-start`}>
 					<h1
 						id="hero-title"

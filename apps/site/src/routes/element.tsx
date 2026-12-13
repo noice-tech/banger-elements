@@ -12,7 +12,7 @@ import {GITHUB, elementPath, pageMeta} from '../lib/site';
 import type {Route} from './+types/element';
 import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
-import {prose, wrap, wrapDocs, wrapWide} from '../components/ui';
+import {measure, pageTop, prose, wrap} from '../components/ui';
 
 const Preview = lazy(() => import('../components/preview'));
 
@@ -95,8 +95,8 @@ import {Halo} from './halo.element';
 
 	return (
 		<>
-			<div className={wrapWide}>
-				<header className="pt-[clamp(2rem,4vw,3rem)] pb-7">
+			<div className={wrap}>
+				<header className={`${pageTop} pb-7`}>
 					<h1
 						id="_top"
 						className="text-[clamp(2.5rem,5.5vw,4.5rem)] leading-[0.98] tracking-[-0.05em]"
@@ -156,8 +156,8 @@ import {Halo} from './halo.element';
 				</div>
 			</div>
 
-			<div className={`${wrapDocs} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
-				<div className={prose}>
+			<div className={`${wrap} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
+				<div className={`${prose} ${measure}`}>
 					{isWrapper && (
 						<>
 							<h2 id="after-installation">After installation</h2>
