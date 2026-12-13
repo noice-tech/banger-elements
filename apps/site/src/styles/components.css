@@ -755,23 +755,6 @@ input[type='range']:focus-visible {
 	gap: 0.5rem;
 	margin-left: auto;
 }
-.parent-link {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	padding: 0.45rem 0.75rem;
-	border-radius: 999px;
-	color: var(--text-2);
-	font-size: 0.875rem;
-	text-decoration: none;
-	transition:
-		color 150ms,
-		background 150ms;
-}
-.parent-link:hover {
-	color: var(--text);
-	background: rgb(255 255 255 / 0.05);
-}
 .icon-link {
 	display: grid;
 	place-items: center;
@@ -814,7 +797,6 @@ input[type='range']:focus-visible {
 /* Inside Remotion Studio's Browse Elements ------------------------------- */
 [data-studio] .site-foot,
 [data-studio] .icon-link,
-[data-studio] .parent-link,
 [data-studio] .mobile-menu-panel a[href^='https://'],
 [data-studio] .page-home main > :not(#collection),
 [data-studio] .page-home #collection .section-head {
