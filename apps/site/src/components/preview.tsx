@@ -19,12 +19,14 @@ const isPictureClick = (event: SyntheticEvent) =>
 
 export default function Preview({
 	slug,
+	hints,
 	editable = false,
 	controlsTargetId,
 	installTargetId,
 	remotionNew,
 }: {
 	slug: PreviewKind;
+	hints?: Record<string, string>;
 	editable?: boolean;
 	controlsTargetId?: string;
 	installTargetId?: string;
@@ -139,6 +141,7 @@ export default function Preview({
 				? createPortal(
 						<PreviewControls
 							slug={selected}
+							hints={hints}
 							customProps={customProps}
 							setCustomProps={setCustomProps}
 							reset={reset}

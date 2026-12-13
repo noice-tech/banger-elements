@@ -5,10 +5,11 @@ import {highlightCode} from '../components/highlight';
 import type {PreviewKind} from '../components/preview/examples';
 import {GitHubIcon} from '../components/site/github-icon';
 import {elementPayloadHtml, elementPayloadMimeType} from '../data/element-payloads';
+import {controlHints} from '../data/control-hints';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
 import {media} from '../lib/media';
-import {GITHUB, elementPath, pageMeta} from '../lib/site';
+import {GITHUB, GL_DOCS, elementPath, pageMeta} from '../lib/site';
 import type {Route} from './+types/element';
 import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
@@ -81,6 +82,12 @@ import {Halo} from './halo.element';
   <Halo playAudio style={{position: 'absolute', inset: 0}} />
 </${wrapperName}>`;
 	const category = elementCategories.find(({id}) => id === entry.category)!;
+	const fillHint =
+		'Shaders fill the composition by default. Change this to install the Element at a fixed size.';
+	const hints = {
+		...controlHints[entry.slug],
+		...(entry.category === 'shaders' && {width: fillHint, height: fillHint}),
+	};
 	const featured: readonly string[] = category.featured;
 	const rank = (slug: string) =>
 		featured.includes(slug) ? featured.indexOf(slug) : featured.length;
@@ -115,6 +122,7 @@ import {Halo} from './halo.element';
 									<Preview
 										key={entry.slug}
 										slug={entry.slug as PreviewKind}
+										hints={hints}
 										editable
 										installTargetId={`${entry.slug}-studio-actions`}
 										remotionNew={!isWrapper}
@@ -182,45 +190,31 @@ import {Halo} from './halo.element';
 							</p>
 						</>
 					)}
-					<ReferenceSection id="controls" title="Key controls">
-						<ul>
-							{entry.controls.map((control) => (
-								<li key={control}>{control}</li>
-							))}
-						</ul>
-						{isWrapper ? (
-							<p>
-								{entry.title} exposes size and transform controls, but no audio controls. The Demo
-								audio tab changes only the preview children. Copy configured JSX to reuse your
-								effect settings around your own content.
-							</p>
-						) : (
-							<p>
-								Visualizers and shaders expose <code>audioSrc</code>,{' '}
-								<code>audioOffsetInSeconds</code>, <code>playAudio</code>, <code>inputGainDb</code>,{' '}
-								<code>width</code> and <code>height</code>. Select the Element itself in Studio to
-								see its Interactive controls.
-							</p>
-						)}
-						{entry.category === 'shaders' && (
-							<p>
-								{entry.title} fills the composition you install it into, at any aspect ratio. If you
-								change the preview's width or height, the installed Element keeps that fixed size
-								instead.
-							</p>
-						)}
-					</ReferenceSection>
 					<ReferenceSection id="caveats" title="Caveats">
-						<p>
-							{entry.renderer === 'WebGL2' ? (
-								<>
-									If it renders blank, add <code>--gl=angle</code> to your render command, and when
-									stacking elements, let only one play audio.
-								</>
-							) : (
-								'When stacking elements, let only one play audio.'
-							)}
-						</p>
+						<p>When stacking elements, let only one play audio.</p>
+						{entry.renderer === 'WebGL2' && (
+							<>
+								<p>
+									If the render fails with a WebGL error, switch the renderer to ANGLE. In Studio,
+									click Render, open the Other tab and set <strong>OpenGL render backend</strong> to{' '}
+									<code>angle</code>.
+								</p>
+								<p>
+									To make that the default, add this line to <code>remotion.config.ts</code>. See{' '}
+									<a href={GL_DOCS} target="_blank" rel="noreferrer">
+										Remotion's OpenGL renderer docs
+									</a>{' '}
+									for the other backends.
+								</p>
+								<pre>
+									<code
+										dangerouslySetInnerHTML={{
+											__html: highlightCode("Config.setChromiumOpenGlRenderer('angle');"),
+										}}
+									/>
+								</pre>
+							</>
+						)}
 					</ReferenceSection>
 				</div>
 			</div>
