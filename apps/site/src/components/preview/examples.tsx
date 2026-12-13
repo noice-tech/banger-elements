@@ -49,9 +49,7 @@ type PreviewExample<C extends ComponentType<Props>> = {
 	controls: readonly Control<Extract<keyof ComponentProps<C>, string>>[];
 };
 
-/** Every preview plays the Banger demo song, so the gallery sounds the same everywhere. */
 export const DEMO_SONG_AUDIO = 'https://banger-elements.dev/audio/tracks/banger-demo-song.mp3';
-/** The site hosts the demo song, so its own pages load it from the same origin. */
 export const playbackAudio = (src: string) =>
 	src === DEMO_SONG_AUDIO ? '/audio/tracks/banger-demo-song.mp3' : src;
 const colorMode = select('colorMode', 'Color mode', [

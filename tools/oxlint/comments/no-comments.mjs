@@ -9,7 +9,7 @@ const LICENSE = /\bCopyright\b|SPDX-License-Identifier|@license\b|^\s*(?:Auto-)?
 const SOURCE_LINK = /^\s*(?:[A-Za-z][\w ]{0,30}:\s*)?https?:\/\/\S+\s*$/;
 
 function allowed(comment) {
-	if (comment.kind === 'Shebang' || comment.jsdoc) return true;
+	if (comment.kind === 'Shebang') return true;
 	return [DIRECTIVE, LANGUAGE_TAG, EXTERNAL, LICENSE, SOURCE_LINK].some((pattern) =>
 		pattern.test(comment.value.trimEnd()),
 	);
@@ -20,11 +20,11 @@ export default defineRule({
 		type: 'suggestion',
 		docs: {
 			description:
-				'Ban comments except tool directives, JSDoc on exports, one-line EXTERNAL notes, source links, and license headers. GLSL template strings follow the same rule.',
+				'Ban comments, JSDoc included, except tool directives, one-line EXTERNAL notes, source links, and license headers. GLSL template strings follow the same rule.',
 		},
 		messages: {
 			noComment:
-				'Delete this comment. Make the code say it through names, types, or structure. JSDoc belongs only on exports. A trap forced by a dependency, platform, or protocol may stay as a one-line `EXTERNAL:` note of at most 100 characters.',
+				'Delete this comment. Make the code say it through names, types, or structure. A trap forced by a dependency, platform, or protocol may stay as a one-line `EXTERNAL:` note of at most 100 characters.',
 		},
 		schema: [],
 	},

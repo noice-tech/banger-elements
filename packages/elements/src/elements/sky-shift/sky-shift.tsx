@@ -88,7 +88,6 @@ const satellitePalettes = {
 } as const;
 const digitalPalette = ['#07040f', '#ff2d87', '#22d3ee', '#7c3aed'] as const;
 
-/** Default `colors` for a style and environment, in the order `colors` expects. */
 export const skyShiftColors = (
 	style: SkyShiftProps['style'] = 'satellite',
 	environment: SkyShiftProps['environment'] = 'coast',
@@ -104,7 +103,6 @@ const environments = {
 	city: [0.42, 0.3, 1, 0.3],
 } as const;
 
-/** The Sky Shift sound: three whooshes up, a hum over the world, three whooshes down and a hit. */
 export const SKY_SHIFT_SOUND = 'https://media.banger-elements.dev/sfx/sky-shift.0409321dc2.mp3';
 
 const HANDOFF_SECONDS = 0.4;

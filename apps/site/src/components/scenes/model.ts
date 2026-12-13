@@ -64,7 +64,6 @@ export type SceneContext = {
 	readonly palette: Palette;
 	readonly track: Track;
 	readonly energy: (calm: number, loud: number, step?: number) => number;
-	/** A length designed against a 720 px short side, scaled to this format. */
 	readonly px: (size: number) => number;
 	readonly element: (slug: string, props: Record<string, PropValue>, style?: Style) => ElementNode;
 };
@@ -82,14 +81,12 @@ export type SceneSpec = {
 	readonly background: string;
 	readonly palettes: readonly Palette[];
 	readonly finish: Finish;
-	/** Back to front, inside the finish. */
 	readonly layers: readonly LayerSpec[];
 	readonly overlay: (ctx: SceneContext) => readonly SceneNode[];
 };
 
 export type SceneState = {
 	readonly palette: number;
-	/** 0 is calm, 1 is loud. */
 	readonly energy: number;
 	readonly finish: Finish;
 	readonly format: Format;
@@ -107,7 +104,6 @@ export const initialState = (spec: SceneSpec): SceneState => ({
 export type BuiltScene = {
 	readonly spec: SceneSpec;
 	readonly track: Track;
-	/** Seconds into the track. */
 	readonly start: number;
 	readonly fps: number;
 	readonly bars: number;
@@ -115,7 +111,6 @@ export type BuiltScene = {
 	readonly width: number;
 	readonly height: number;
 	readonly root: BoxNode;
-	/** Every element in the tree, back to front, once each. */
 	readonly elements: readonly string[];
 };
 

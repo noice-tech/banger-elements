@@ -158,12 +158,6 @@ const WORLD_REBUILDING_SLIDERS = [
 	...COLOR_KEYS,
 ] as const;
 
-/**
- * What the preview draws: `settled` values for sliders that move the camera path or change the
- * generated world, `live` values for the rest. Each new world value makes Sky Shift rebuild its
- * world textures, about 30 Mpx of shader work mid-flight, and the GPU stall freezes the whole page,
- * slider thumb included. The other settings only change shader uniforms.
- */
 export function previewSettings(live: Settings, settled: Settings): Settings {
 	const result: Record<string, PreviewValue> = {...live};
 	for (const key of WORLD_REBUILDING_SLIDERS) {
@@ -238,7 +232,6 @@ export const toShiftProps = (
 		options(settings, defaultColors, audio).map(({key, value}) => [key, value]),
 	) as SkyShiftProps;
 
-/** The `skyShift(...)` call with every option that differs from the element defaults. */
 export function configuredCall(settings: Settings, defaultColors: readonly string[], indent = '') {
 	const list = options(settings, defaultColors, '');
 	if (list.length === 0) return 'skyShift()';
