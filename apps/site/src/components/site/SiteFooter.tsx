@@ -10,10 +10,7 @@ export const SiteFooter = () => (
 		<div className="site-foot-inner">
 			<div className="site-foot-brand">
 				<Brand />
-				<p>
-					Visualizers and shaders for Remotion that react to your music, plus effects to wrap them
-					in.
-				</p>
+				<p>Audio-reactive visuals for Remotion.</p>
 			</div>
 			<nav className="site-foot-links" aria-label="Footer">
 				<div>
