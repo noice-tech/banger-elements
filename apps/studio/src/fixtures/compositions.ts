@@ -1,7 +1,3 @@
-/**
- * Fixtures for Studio and the render scripts. Entries with a slug are catalog Elements and get
- * static posters and gallery loops. Entries with a null slug are only smoke-rendered.
- */
 export const compositions = [
 	{id: 'Vhs', slug: 'vhs'},
 	{id: 'Fisheye', slug: 'fisheye'},

@@ -11,14 +11,12 @@ const kicking = (frame: number) => (frame >= DROP && frame < KICKS_END) || frame
 
 const kickFrame = (beat: number) => Math.round(DROP + beat * BEAT);
 
-/** 1 on a kick, easing to 0 before the next. Silent before the drop and on the riser. */
 export const kick = (frame: number, decay = 3 * TICK) => {
 	if (!kicking(frame)) return 0;
 	const beat = Math.floor((frame - DROP + 0.5) / BEAT);
 	return Math.exp(-(frame - kickFrame(beat)) / decay);
 };
 
-/** 1 on `start`, easing to 0 with the same curve as a kick; 0 before it. */
 export const pulse = (frame: number, start: number, decay = 3 * TICK) =>
 	frame >= start ? Math.exp(-(frame - start) / decay) : 0;
 
@@ -172,7 +170,6 @@ export const Cut = ({
 	);
 };
 
-/** A 0..1 ramp over [start, end]. */
 export const ramp = (
 	frame: number,
 	start: number,

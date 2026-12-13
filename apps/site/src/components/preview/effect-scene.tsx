@@ -2,7 +2,6 @@ import {Halo, Space} from '../../../../../packages/elements/dist/components';
 
 const PURPLE = '#9333ea';
 
-/** The scene every effect preview wraps, so the effects differ only in their treatment. */
 export const EffectScene = ({
 	width,
 	height,

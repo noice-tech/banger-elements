@@ -20,7 +20,6 @@ export function elementPayloadHtml(slug: string): string {
 	return serializeElementPayloadForHtml({type, version, durationInFrames, element});
 }
 
-/** The project file that an install copies the Element's default texture to, if it has one. */
 export function elementTextureFile(slug: string): string | null {
 	const {element, sourceSettings} = payloadFor(slug);
 	const texture = sourceSettings.textureSrc?.value;

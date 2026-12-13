@@ -4,10 +4,8 @@ import {elementPath} from '../../lib/site';
 import {useHoverPlay} from './media';
 import {media} from '../../lib/media';
 
-/** The tile wrapper is `group/item`, so the Use button can show while it is hovered or focused. */
 export const tileItem = 'group/item relative';
 
-/** A looping preview that links to an Element or transition page. */
 export const TileCard = ({
 	slug,
 	to,
