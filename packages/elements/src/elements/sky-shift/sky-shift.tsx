@@ -18,8 +18,10 @@ import {
 	AbsoluteFill,
 	Easing,
 	getRemotionEnvironment,
+	Html5Audio,
 	Internals,
 	random,
+	Sequence,
 	useDelayRender,
 	useVideoConfig,
 } from 'remotion';
@@ -68,6 +70,8 @@ export type SkyShiftProps = {
 	readonly audio?: string;
 	readonly audioOffsetInSeconds?: number;
 	readonly reactivity?: number;
+	readonly sound?: string;
+	readonly soundVolume?: number;
 };
 
 type ShaderProps = SkyShiftProps & {
@@ -100,8 +104,15 @@ const environments = {
 	city: [0.42, 0.3, 1, 0.3],
 } as const;
 
+/** The Sky Shift sound: three whooshes up, a hum over the world, three whooshes down and a hit. */
+export const SKY_SHIFT_SOUND = 'https://media.banger-elements.dev/sfx/sky-shift.0409321dc2.mp3';
+
 const HANDOFF_SECONDS = 0.4;
 const HANDOFF_MAX_SHARE = 0.3;
+const SOUND_DESCENT_STARTS_AT_SECONDS = 4.8;
+const SOUND_HIT_AT_SECONDS = 7.05;
+const SOUND_FADE_SECONDS = 0.08;
+const PROPS_OUTSIDE_WORLD = new Set(['bitmaps', 'reaction', 'sound', 'soundVolume']);
 const TINT = 0.5;
 const TINT_COLOR = '#ff8a3d';
 const BLOOM = 0.5;
@@ -143,6 +154,18 @@ function bounded(value: number | undefined, min: number, max: number, fallback: 
 		? Math.min(max, Math.max(min, value))
 		: fallback;
 }
+
+const jumpShareFor = (
+	handoffInSeconds: number | undefined,
+	fps: number,
+	durationInFrames: number,
+) =>
+	bounded(
+		(bounded(handoffInSeconds, 0, 60, HANDOFF_SECONDS) * fps) / Math.max(1, durationInFrames - 1),
+		0.02,
+		HANDOFF_MAX_SHARE,
+		0.1,
+	);
 
 const snapEase = Easing.bezier(0.5, 0, 0.1, 1);
 const glideEase = Easing.bezier(0.5, 0, 0.2, 1);
@@ -478,13 +501,7 @@ function resolveWorld(
 		{
 			zoom: [zoomFrom, bounded(props.zoom?.[1], 4, zoomFrom, 12)],
 			speed: bounded(props.speed, 0.5, 2, 1),
-			jumpShare: bounded(
-				(bounded(props.handoffInSeconds, 0, 60, HANDOFF_SECONDS) * props.fps) /
-					Math.max(1, durationInFrames - 1),
-				0.02,
-				HANDOFF_MAX_SHARE,
-				0.1,
-			),
+			jumpShare: jumpShareFor(props.handoffInSeconds, props.fps, durationInFrames),
 			steps: Math.round(bounded(props.steps, 0, 5, 3)),
 			rotation: (bounded(props.rotation, -180, 180, 30) * Math.PI) / 180,
 			width,
@@ -2803,7 +2820,7 @@ function skyShiftShader(output: OffscreenCanvas) {
 			if (!params.prevImage && !params.nextImage) return;
 			const {passedProps, width, height} = params;
 			const settings = JSON.stringify(passedProps, (name: string, value: unknown) =>
-				name === 'bitmaps' || name === 'reaction' ? undefined : value,
+				PROPS_OUTSIDE_WORLD.has(name) ? undefined : value,
 			);
 			const frames = params.presentationDurationInFrames;
 			const key = `${settings}|${width}|${height}|${frames}`;
@@ -3264,6 +3281,49 @@ function ActivePresentation(props: PresentationProps) {
 	return <BasePresentation {...withExtras(props, {bitmaps, reaction: SILENT_REACTION, fps})} />;
 }
 
+function SkyShiftSound({
+	src,
+	volume,
+	handoffInSeconds,
+	durationInFrames,
+}: {
+	src: string;
+	volume: number | undefined;
+	handoffInSeconds: number | undefined;
+	durationInFrames: number;
+}) {
+	const {fps} = useVideoConfig();
+	const share = jumpShareFor(handoffInSeconds, fps, durationInFrames);
+	const hitHalfwayThroughLanding = Math.round((1 - share / 2) * (durationInFrames - 1));
+	const descentInSound = Math.round(SOUND_DESCENT_STARTS_AT_SECONDS * fps);
+	const descentStart =
+		hitHalfwayThroughLanding -
+		Math.round((SOUND_HIT_AT_SECONDS - SOUND_DESCENT_STARTS_AT_SECONDS) * fps);
+	const climbFrames = Math.min(descentStart, descentInSound);
+	const fade = Math.max(1, Math.round(SOUND_FADE_SECONDS * fps));
+	const level = bounded(volume, 0, 2, 1);
+	return (
+		<>
+			{climbFrames > fade ? (
+				<Sequence durationInFrames={climbFrames} layout="none" name="Sky Shift climb">
+					<Html5Audio
+						src={src}
+						trimAfter={climbFrames}
+						volume={(frame) => level * clamp01((climbFrames - frame) / fade)}
+					/>
+				</Sequence>
+			) : null}
+			<Sequence from={Math.max(0, descentStart)} layout="none" name="Sky Shift descent">
+				<Html5Audio
+					src={src}
+					trimBefore={descentInSound + Math.max(0, -descentStart)}
+					volume={(frame) => level * clamp01((frame + 1) / fade)}
+				/>
+			</Sequence>
+		</>
+	);
+}
+
 function SkyShiftPresentation(props: PresentationProps) {
 	const {fps} = useVideoConfig();
 	if (props.bothEnteringAndExiting && props.presentationDirection === 'exiting')
@@ -3272,7 +3332,21 @@ function SkyShiftPresentation(props: PresentationProps) {
 				{...withExtras(props, {bitmaps: NO_BITMAPS, reaction: SILENT_REACTION, fps})}
 			/>
 		);
-	return <ActivePresentation {...props} />;
+	const {sound} = props.passedProps;
+	// EXTERNAL: TransitionSeries keeps the entering instance mounted, so the tail outlives the transition.
+	return (
+		<>
+			{sound && props.presentationDirection === 'entering' ? (
+				<SkyShiftSound
+					src={sound}
+					volume={props.passedProps.soundVolume}
+					handoffInSeconds={props.passedProps.handoffInSeconds}
+					durationInFrames={props.presentationDurationInFrames}
+				/>
+			) : null}
+			<ActivePresentation {...props} />
+		</>
+	);
 }
 
 export const skyShift = (props: SkyShiftProps = {}): TransitionPresentation<SkyShiftProps> => ({
