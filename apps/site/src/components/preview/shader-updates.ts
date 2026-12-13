@@ -272,7 +272,7 @@ export const shaderExamples = {
 			reflection: 0.5,
 			fog: 0.5,
 			responsive: 2,
-			cameraMovement: 2.5,
+			cameraMovement: 0.1,
 			timeOffsetInSeconds: 0,
 			...musicDefaults,
 			inputGainDb: 0,

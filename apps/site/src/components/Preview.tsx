@@ -60,7 +60,7 @@ export default function Preview({
 	const inputProps = useMemo<PreviewProps>(
 		() => ({
 			...customProps,
-			...(imageProp ? {[imageProp]: localImage?.url ?? ''} : {}),
+			...(imageProp && localImage ? {[imageProp]: localImage.url} : {}),
 			audioSrc: localAudio?.url ?? audioUrl,
 			audioOffsetInSeconds: Number(customProps.audioOffsetInSeconds ?? 0),
 			playAudio: true,
