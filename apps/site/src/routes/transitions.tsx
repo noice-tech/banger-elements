@@ -2,18 +2,19 @@ import {StudioTransitionNote} from '../components/site/studio-transition-note';
 import {TileCard, tileItem} from '../components/site/element-tile';
 import {useHoverPlay} from '../components/site/media';
 import {collectionGrid} from '../components/site/collection';
-import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
+import {lede, pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 import {transitions, transitionsSection, type TransitionEntry} from '../data/transitions';
-import {pageMeta, transitionPath} from '../lib/site';
+import {breadcrumbs, pageMeta, transitionPath} from '../lib/site';
 import {media} from '../lib/media';
 
 export const meta = () =>
 	pageMeta({
-		title: `${transitionsSection.title} for Remotion`,
+		title: transitionsSection.heading,
 		description: `${transitionsSection.description} Open one to play it and change its settings.`,
 		path: '/transitions',
 		image: media('share/sky-shift.jpg'),
 		imageAlt: 'Sky Shift flying over a coastline between two scenes',
+		schema: [breadcrumbs([[transitionsSection.title, '/transitions']])],
 	});
 
 const TransitionTile = ({entry}: {entry: TransitionEntry}) => {
@@ -35,7 +36,8 @@ export default function TransitionsPage() {
 	return (
 		<div className={`${wrap} ${pageBottom}`}>
 			<header className={pageHero}>
-				<h1 className={pageHeroTitle}>{transitionsSection.title}</h1>
+				<h1 className={pageHeroTitle}>{transitionsSection.heading}</h1>
+				<p className={`${lede} mt-[0.6rem] studio:hidden`}>{transitionsSection.description}</p>
 				<StudioTransitionNote path="/transitions" />
 			</header>
 			<section aria-labelledby="transitions">

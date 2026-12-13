@@ -9,7 +9,7 @@ import {controlHints} from '../data/control-hints';
 import type {Credit, CreditSource} from '../data/credits';
 import {elementCategories, elements} from '../data/elements';
 import {media} from '../lib/media';
-import {GITHUB, GL_DOCS, elementPath, pageMeta} from '../lib/site';
+import {GITHUB, GL_DOCS, breadcrumbs, elementPath, pageMeta, sourceSchema} from '../lib/site';
 import type {Route} from './+types/element';
 import {ReferenceSection} from '../components/site/reference-section';
 import {stage, stagePlaceholder} from '../components/preview/styles';
@@ -28,14 +28,31 @@ export const loader = ({params}: Route.LoaderArgs) => {
 export const meta = ({params}: MetaArgs) => {
 	const entry = entryFor(params.slug);
 	if (!entry) return [{title: 'Element not found | Banger Elements'}];
+	const category = elementCategories.find(({id}) => id === entry.category)!;
+	const title = `${entry.title} ${category.kind} for Remotion`;
+	const path = elementPath(entry.slug);
+	const image = media(`share/${entry.slug}.jpg`);
 	return pageMeta({
-		title: entry.title,
+		title,
 		description: entry.description,
-		path: elementPath(entry.slug),
-		image: media(`share/${entry.slug}.jpg`),
+		path,
+		image,
 		imageAlt: `${entry.title}: ${entry.tagline}`,
-		markdown: `${elementPath(entry.slug)}.md`,
+		markdown: `${path}.md`,
 		payload: `/elements/${entry.slug}.json`,
+		schema: [
+			breadcrumbs([
+				[category.title, `/${category.id}`],
+				[entry.title, path],
+			]),
+			sourceSchema({
+				name: title,
+				description: entry.description,
+				path,
+				image,
+				source: `packages/elements/src/elements/${entry.slug}/${entry.slug}.tsx`,
+			}),
+		],
 	});
 };
 
@@ -165,6 +182,7 @@ import {Halo} from './halo.element';
 			</div>
 
 			<div className={`${wrap} mt-[clamp(3.5rem,7vw,5.5rem)]`}>
+				<p className={measure}>{entry.description}</p>
 				<div className={`${prose} ${measure}`}>
 					{isWrapper && (
 						<>

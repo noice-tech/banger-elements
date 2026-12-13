@@ -1,9 +1,9 @@
 import {useLocation, type MetaArgs} from 'react-router';
 import {Collection} from '../components/site/collection';
 import {elementCategories} from '../data/elements';
-import {pageMeta} from '../lib/site';
+import {breadcrumbs, pageMeta} from '../lib/site';
 import {media} from '../lib/media';
-import {pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
+import {lede, pageBottom, pageHero, pageHeroTitle, wrap} from '../components/ui';
 
 const categoryAt = (pathname: string) =>
 	elementCategories.find(({id}) => pathname.replace(/\/$/, '') === `/${id}`)!;
@@ -11,12 +11,13 @@ const categoryAt = (pathname: string) =>
 export const meta = ({location}: MetaArgs) => {
 	const category = categoryAt(location.pathname);
 	return pageMeta({
-		title: `${category.title} for Remotion`,
+		title: category.heading,
 		description: `${category.description} Open one to play it and change its settings, then add it to Remotion Studio.`,
 		path: `/${category.id}`,
 		image: media(`share/${category.id}.jpg`),
 		imageAlt: `A grid of Banger Elements ${category.title.toLowerCase()}`,
 		markdown: `/${category.id}.md`,
+		schema: [breadcrumbs([[category.title, `/${category.id}`]])],
 	});
 };
 
@@ -25,7 +26,8 @@ export default function CategoryPage() {
 	return (
 		<div className={`${wrap} ${pageBottom}`}>
 			<header className={pageHero}>
-				<h1 className={pageHeroTitle}>{category.title}</h1>
+				<h1 className={pageHeroTitle}>{category.heading}</h1>
+				<p className={`${lede} mt-[0.6rem]`}>{category.description}</p>
 			</header>
 			<Collection category={category.id} />
 		</div>

@@ -188,6 +188,55 @@ test('every page has an uploaded share image and an extensionless canonical URL'
 	}
 });
 
+test('every page has unique search and share text, one title heading and valid structured data', async () => {
+	const content = (html: string, key: string) =>
+		html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`))?.[1];
+	const titles = new Map<string, string>();
+	const descriptions = new Map<string, string>();
+	for (const file of await htmlPages()) {
+		const html = await readFile(path.join(dist, file), 'utf8');
+		const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+		const description = content(html, 'description');
+		assert.ok(title && description, `${file}: title and description`);
+		assert.equal((html.match(/<h1\b/g) ?? []).length, 1, `${file}: one h1`);
+		if (file === '404.html') {
+			assert.equal(content(html, 'robots'), 'noindex', file);
+			assert.ok(!html.includes('rel="canonical"'), `${file}: no canonical`);
+			continue;
+		}
+		assert.ok(!titles.has(title), `${file}: same title as ${titles.get(title)}`);
+		assert.ok(
+			!descriptions.has(description),
+			`${file}: same description as ${descriptions.get(description)}`,
+		);
+		titles.set(title, file);
+		descriptions.set(description, file);
+		assert.ok(title.length <= 70, `${file}: title is ${title.length} characters`);
+		assert.ok(description.length >= 50 && description.length <= 160, `${file}: ${description}`);
+		assert.match(title, /Remotion/, file);
+		const shareTitle = file === 'index.html' ? title : title.replace(/ \| Banger Elements$/, '');
+		assert.ok(file === 'index.html' || shareTitle !== title, `${file}: site name in the title`);
+		for (const prefix of ['og', 'twitter']) {
+			assert.equal(content(html, `${prefix}:title`), shareTitle, `${file}: ${prefix}:title`);
+			assert.equal(
+				content(html, `${prefix}:description`),
+				description,
+				`${file}: ${prefix}:description`,
+			);
+		}
+		assert.equal(content(html, 'twitter:card'), 'summary_large_image', file);
+		assert.equal(content(html, 'twitter:image'), content(html, 'og:image'), file);
+		const schemas = [
+			...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g),
+		];
+		assert.ok(schemas.length > 0, `${file}: structured data`);
+		for (const [, json] of schemas)
+			assert.equal(JSON.parse(json!)['@context'], 'https://schema.org', file);
+	}
+	const robots = await readFile(path.join(dist, 'robots.txt'), 'utf8');
+	assert.match(robots, /^Sitemap: https:\/\/banger-elements\.dev\/sitemap\.xml$/m);
+});
+
 test('coding agents get a Markdown index and a Markdown twin of every page', async () => {
 	const site = 'https://banger-elements.dev';
 	const llms = await readFile(path.join(dist, 'llms.txt'), 'utf8');

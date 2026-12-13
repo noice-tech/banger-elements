@@ -103,5 +103,9 @@ await writeFile(
 		.map((page) => `<url><loc>${new URL(page, SITE).href}</loc></url>`)
 		.join('\n')}\n</urlset>\n`,
 );
+await writeFile(
+	path.join(dist, 'robots.txt'),
+	`User-agent: *\nAllow: /\n\nSitemap: ${new URL('/sitemap.xml', SITE).href}\n`,
+);
 
 console.log('Built static showcase in apps/site/dist.');

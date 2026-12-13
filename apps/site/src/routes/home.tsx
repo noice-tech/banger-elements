@@ -1,8 +1,9 @@
 import {Collection} from '../components/site/collection';
-import {pageMeta} from '../lib/site';
+import {pageMeta, siteSchema} from '../lib/site';
 import {pageTop, wrap} from '../components/ui';
 
-const pitch = 'Audio-reactive visuals for Remotion.';
+const pitch =
+	'Free, open-source audio visualizers, shader backgrounds and effects for Remotion. Preview and tweak each one in the browser, then install it into your video.';
 
 export const meta = () =>
 	pageMeta({
@@ -10,6 +11,7 @@ export const meta = () =>
 		description: pitch,
 		path: '/',
 		markdown: '/index.md',
+		schema: [siteSchema(pitch)],
 	});
 
 export default function Home() {
@@ -21,10 +23,11 @@ export default function Home() {
 						id="hero-title"
 						className="text-[clamp(2rem,3.6vw,3rem)] leading-none tracking-[-0.055em] max-sm:text-[clamp(1.75rem,8vw,2.25rem)]"
 					>
-						Customizable audio-reactive visuals
+						Customizable audio-reactive visuals for Remotion
 					</h1>
 					<p className="max-w-[52rem] mt-[0.6rem] text-fg-2 text-base leading-[1.6] text-pretty">
-						Tweak it here, drop it into your video, then make it your own.
+						Music visualizers, shader backgrounds and effects. Tweak one here, drop it into your
+						video, then make it your own.
 					</p>
 				</div>
 			</section>
