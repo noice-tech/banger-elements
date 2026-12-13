@@ -21,6 +21,25 @@ test('Cathedral: hiding the mosaic hides only its color picker', () => {
 	);
 });
 
+test('every preview control starts from a default value', () => {
+	const automatic = new Set(['halo.leadingColor']);
+	for (const [slug, {props, controls}] of Object.entries(examples)) {
+		for (const {key} of controls) {
+			if (automatic.has(`${slug}.${key}`)) continue;
+			const value = (props as Record<string, unknown>)[key];
+			assert.notEqual(value, undefined, `${slug}: ${key}`);
+		}
+	}
+});
+
+test('Flowers: the flower color shows only while solid colors are selected', () => {
+	const {props, controls} = examples.flowers;
+	assert.equal(props.colorMode, 'rainbow');
+	assert.ok(controls.some(({key, type}) => key === 'color' && type === 'color'));
+	assert.equal(isControlVisible('flowers', props, 'color'), false);
+	assert.equal(isControlVisible('flowers', {...props, colorMode: 'solid'}, 'color'), true);
+});
+
 test('Trip: preview controls preserve the original shader controls', () => {
 	const {props, controls} = examples.trip;
 	assert.equal(props.baseColor, '#ff00ff');
@@ -164,7 +183,7 @@ test('appearance controls stay upfront while rendering and lighting sit behind A
 });
 
 function renderLookControls(
-	slug: 'chrome' | 'halo',
+	slug: 'chrome' | 'halo' | 'downfall' | 'rain',
 	localImage: {name: string; url: string} | null,
 ) {
 	return renderToStaticMarkup(
@@ -208,6 +227,18 @@ test('Chrome preview has a texture input and shows scale and blend only once an 
 	assert.ok(textured.includes('Remove texture'));
 	assert.ok(textured.includes('Texture Scale'));
 	assert.ok(textured.includes('Texture Blend'));
+});
+
+test('Downfall and Rain previews have a texture input and keep their texture sliders upfront', () => {
+	const downfall = renderLookControls('downfall', null);
+	assert.ok(downfall.includes('<span>Texture</span>'));
+	assert.ok(downfall.includes('Texture scale'));
+	assert.ok(downfall.includes('Texture rotation'));
+
+	const rain = renderLookControls('rain', {name: 'street.jpg', url: 'blob:street'});
+	assert.ok(rain.includes('<span>Background texture</span>'));
+	assert.ok(rain.includes('Remove background texture'));
+	assert.ok(rain.includes('Background scale'));
 });
 
 test('Halo preview keeps its artwork input', () => {

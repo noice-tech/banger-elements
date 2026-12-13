@@ -306,6 +306,8 @@ export const examples = {
 		props: {
 			strokeColor: '#a1a1a1',
 			backgroundColor: '#000000',
+			colorMode: 'rainbow',
+			color: '#9333ea',
 			scale: 15,
 			responsive: 1,
 			rotationSpeed: 1,
@@ -433,6 +435,8 @@ export const examples = {
 		props: {
 			startColor: '#877d87',
 			endColor: '#c800ff',
+			tintColor: '#9333ea',
+			tint: 0,
 			sunPosition: 0.02,
 			sunSize: 0,
 			volume: 0.25,
@@ -465,7 +469,15 @@ export const examples = {
 		component: Rain,
 		width: 1280,
 		height: 720,
-		props: {textureScale: 3.5, distancing: 2.5, blur: 0.9, intensity: 3, inputGainDb: 0},
+		props: {
+			textureScale: 3.5,
+			distancing: 2.5,
+			blur: 0.9,
+			intensity: 3,
+			tintColor: '#9333ea',
+			tint: 0,
+			inputGainDb: 0,
+		},
 		controls: [
 			range('textureScale', 'Background scale', 0.5, 20, 0.5),
 			range('distancing', 'Distancing', 0, 3, 0.1),
@@ -482,6 +494,8 @@ export const examples = {
 		height: 720,
 		props: {
 			baseColor: '#ff00ff',
+			tintColor: '#9333ea',
+			tint: 0,
 			zoom: 0.8,
 			...musicDefaults,
 			stellarDensity: 17,
