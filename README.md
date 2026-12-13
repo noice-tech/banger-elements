@@ -1,77 +1,38 @@
 # Banger Elements
 
-Audio-reactive visuals for [Remotion](https://remotion.dev). From the makers of [banger.show](https://banger.show).
+Audio-reactive visualizers, shaders and effects for [Remotion](https://remotion.dev). From the makers of [banger.show](https://banger.show).
 
-The visualizers and shaders read your track frame by frame, so a kick or a drop changes what you see. You play each element on the site with music, change its settings, and then install it in Remotion Studio like any other [Remotion Element](https://www.remotion.dev/docs/elements), or download the TSX file.
+**[Browse and preview them at banger-elements.dev](https://banger-elements.dev)**
 
-![A grid of 12 element previews: Synthwave, Ferrofluid, Flowers, Trip, Liquid, Pulsar, Chrome, Halo, Rail, Kaleidoscope, Wet Glass and Neuron](docs/assets/preview.webp)
+## Use
 
-## The collection
-
-The collection has 33 elements in three groups:
-
-- [Visualizers](https://banger-elements.dev/visualizers) (8) draw audio as waveforms, spectra, rings, fluid and particles.
-- [Shaders](https://banger-elements.dev/shaders) (22) are full-frame procedural backgrounds that follow the track, such as Trip, Synthwave, Rain and Matrix.
-- [Effects](https://banger-elements.dev/effects) (3) wrap other content. VHS adds analog tape texture, Fisheye adds lens distortion, and Wet Glass puts the frame behind a rainy window.
-
-## Getting started
-
-Elements need Remotion 4.0.536 or later. Downloaded files import only React, `remotion`, `@remotion/media` and `@remotion/media-utils`.
-
-### Install from the site
-
-1. Open your Remotion project in Studio.
-2. Pick an element on the [site](https://banger-elements.dev) and adjust its preview settings.
-3. Click **Use** and confirm the request in Studio. The installed file uses your preview settings as its defaults. You can also download the source from `https://banger-elements.dev/elements/<name>.tsx`.
-4. Pass your audio to a visualizer or shader, or move your existing layers inside an effect.
-
-### Install from the command line
-
-Pass an element's page URL and your composition ID (Remotion 4.0.542 or later). The CLI installs the element with its original defaults.
+Click **Use** on any element page to use it in your Remotion video, or run:
 
 ```bash
+# One element
 npx remotion elements use https://banger-elements.dev/halo --composition MyComposition
-```
 
-### Add the whole collection
-
-To browse every element in Studio's Browse Elements panel, click **Add to Remotion Studio** on the site, or run this from your project (Remotion 4.0.547 or later):
-
-```bash
+# The whole collection, in Studio's Browse Elements panel
 npx remotion elements add-library https://banger-elements.dev
 ```
 
-Restart Studio afterwards to see the collection.
+Each element page lists its props, requirements and render flags. Coding agents can read [llms.txt](https://banger-elements.dev/llms.txt).
 
-### Size and rendering
-
-Shaders fill whatever composition you place them in, including vertical and square ones. Visualizers and effects draw in a 1280×720 box that you can resize with `width` and `height`.
-
-WebGL elements may need `--gl=angle` when you render, or `--gl=swangle` on a machine without a GPU.
-
-### For coding agents
-
-[llms.txt](https://banger-elements.dev/llms.txt) indexes the collection, and every page has a Markdown version at its URL plus `.md`, such as [halo.md](https://banger-elements.dev/halo.md).
-
-## Run locally
+## Develop
 
 You need Node.js 24.22.3 and Bun 1.3.8.
 
 ```bash
 bun install
-bun run dev
+bun run dev    # site at localhost:3300, plus Remotion Studio
+bun run check  # format, lint, types, tests
+bun run smoke  # render each Studio fixture to out/
 ```
 
-This serves the site at [localhost:3300](http://localhost:3300) and starts Remotion Studio.
-
-## Development
-
 - `packages/elements` has the element source and the collection build.
-- `apps/site` is the React Router site (prerendered to static files) with the showcase. Its [README](apps/site/README.md) explains the home page scenes and the "Wrap anything" demos.
-- `apps/studio` has the Remotion compositions used for smoke tests and renders.
-
-`bun run check` runs the format check, lint, type checks and tests. `bun run smoke` renders each Studio fixture to `out/`.
+- `apps/site` has the showcase site ([README](apps/site/README.md)).
+- `apps/studio` has the compositions used for smoke tests and renders.
 
 ## License
 
-[MIT](LICENSE) © 2026 Noice Tech. Remotion and other dependencies have their own licenses.
+[MIT](LICENSE) © 2026 Noice Tech
