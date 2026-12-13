@@ -8,9 +8,7 @@ export type SchemaField = {
 	readonly min: number | null;
 	readonly max: number | null;
 	readonly options: readonly string[] | null;
-	/** Set for controls that Studio shows only for some values of an enum control. */
 	readonly shownWhen: {readonly control: string; readonly values: readonly string[]} | null;
-	/** False for number props with `hiddenFromList: true`, which Studio does not show. */
 	readonly inStudio: boolean;
 };
 

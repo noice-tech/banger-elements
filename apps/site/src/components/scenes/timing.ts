@@ -5,15 +5,12 @@ export const SCENE_BARS = 8;
 export type TrackId = 'rocket' | 'demo';
 
 export type Track = {
-	/** The full track, relative to the site's static directory. */
 	readonly asset: string;
 	readonly file: string;
 	readonly title: string;
 	readonly artist: string;
 	readonly bpm: number;
-	/** The first downbeat, in seconds. Bars are counted from here. */
 	readonly downbeat: number;
-	/** The attribution its license asks for, shown with the scene and in its code. */
 	readonly credit?: {
 		readonly source: string;
 		readonly license: string;
@@ -45,7 +42,6 @@ export const tracks: Record<TrackId, Track> = {
 	},
 };
 
-/** Where previews start the demo song: just before its first kick at 2.56s, skipping the quiet intro. */
 export const DEMO_DROP_SECONDS = 2.5;
 
 export const barSeconds = (track: Track) => (60 / track.bpm) * 4;
@@ -54,7 +50,6 @@ export type SceneTiming = {
 	readonly id: string;
 	readonly component: string;
 	readonly track: TrackId;
-	/** The bar the loop starts on, counted from the track's first downbeat. */
 	readonly bar: number;
 };
 
@@ -75,9 +70,7 @@ export const sceneFrames = (timing: SceneTiming) =>
 
 export const SCENE_POSTER_FRAME = 24;
 
-/** Seconds of music kept before a scene starts, for the analysis windows that look back. */
 export const CLIP_LEAD_SECONDS = 20;
-/** Seconds of music kept after the loop ends, for the windows that look ahead. */
 export const CLIP_TAIL_SECONDS = 2;
 
 const hundredths = (value: number) => Math.round(value * 100) / 100;

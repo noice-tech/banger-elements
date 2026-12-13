@@ -54,7 +54,6 @@ const loaders: Record<SceneElementSlug, () => Promise<AnyElement>> = {
 		),
 };
 
-/** Elements that have finished loading, by slug. Render only slugs you have awaited. */
 export const loadedElements: Partial<Record<string, AnyElement>> = {};
 const pending = new Map<string, Promise<void>>();
 

@@ -1,10 +1,7 @@
-/** Tailwind class lists for the preview settings panel and the stage the Player sits on. */
-
 export const panel = 'min-w-0 p-[1.1rem] text-[0.8rem]';
 export const panelHeading = 'flex items-center justify-between gap-4 mb-4';
 export const panelTitle = 'text-[0.9rem] font-semibold tracking-[-0.01em]';
 
-/** Reset, Remove image and Use demo track. */
 export const smallButton =
 	'min-h-8 px-3 border border-line-strong rounded-full bg-transparent text-fg-2 text-[0.74rem] cursor-pointer enabled:hover:text-fg enabled:hover:border-white/22 disabled:opacity-50 disabled:cursor-default';
 
@@ -16,7 +13,6 @@ export const tab =
 export const fields = 'grid grid-cols-1 gap-[0.95rem] max-md:grid-cols-2 max-sm:grid-cols-1';
 
 export const label = 'grid content-center gap-2 m-0 text-fg-2 text-[0.78rem]';
-/** The first line of a label: its name, with the current value on the right. */
 export const labelHead = 'flex items-center justify-between gap-2';
 export const output = 'text-fg text-[0.72rem] leading-[normal] tabular-nums';
 export const input =
@@ -33,11 +29,9 @@ export const exportSummary = summary;
 export const exportCode =
 	'w-full min-w-0 max-w-full max-h-60 mt-[0.8rem] p-[0.7rem] overflow-auto rounded-sm bg-canvas font-mono text-[0.7rem] leading-[1.7]';
 
-/** Ends the site's scoped base styles, so the Element renders as in a user's project. */
 export const stage =
 	'group/stage flex justify-center overflow-hidden rounded-md bg-stage text-[#eef0f7] shadow-raised [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-accent-hi [&_button:focus-visible]:rounded-[8px]';
 export const stagePlaceholder =
 	'w-full aspect-video bg-[radial-gradient(circle_at_50%_50%,rgb(255_255_255/0.04),transparent_40%),var(--color-stage)]';
-/** Fades the Player in once its first frame is ready. */
 export const stagePlayer =
 	'opacity-0 transition-opacity duration-400 ease-[ease-out] group-data-[ready=true]/stage:opacity-100';

@@ -11,32 +11,16 @@
 // Restating the next line.
 const speed = 2;
 
-/** JSDoc on an export stays. */
+/** JSDoc on an export is a comment. */
 export const size = 4;
 
 /** JSDoc on a local declaration is still a comment. */
 const local = 3;
+void local;
 
 export type Props = {
-	/** JSDoc on a member of an exported type stays. */
+	/** JSDoc on a member of an exported type is a comment. */
 	level: number;
-};
-
-type LocalProps = {
-	/** JSDoc on a member of a local type is a comment. */
-	level: number;
-};
-
-export const config = {
-	/** JSDoc on a property of an exported object stays. */
-	speed,
-	run() {
-		const inner = {
-			/** JSDoc inside a function body is a comment. */
-			local,
-		};
-		return inner;
-	},
 };
 
 const shader = /* glsl */ `
@@ -70,4 +54,3 @@ export const View = ({level}: Props) => (
 void shader;
 void shaderChunk;
 void notShader;
-void ({} as LocalProps);

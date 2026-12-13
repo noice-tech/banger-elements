@@ -1,7 +1,6 @@
 const MAX_WIDTH = 132;
 const MAX_HEIGHT = 88;
 
-/** Drag the element's poster instead of a snapshot of the control being dragged. */
 export function setElementDragImage(dataTransfer: DataTransfer, poster: HTMLImageElement | null) {
 	if (!poster?.complete || !poster.naturalWidth || !poster.naturalHeight) return;
 	const scale = Math.min(1, MAX_WIDTH / poster.naturalWidth, MAX_HEIGHT / poster.naturalHeight);

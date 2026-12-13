@@ -22,11 +22,11 @@ function lint(fixture) {
 	}));
 }
 
-test('no-comments keeps directives, one-line EXTERNAL notes, source links, licenses and JSDoc on exports', () => {
+test('no-comments keeps only directives, one-line EXTERNAL notes, source links and licenses', () => {
 	const reported = lint('no-comments.tsx').filter(({rule}) => rule === 'comments(no-comments)');
 	assert.deepEqual(
 		reported.map(({line}) => line),
-		[8, 9, 11, 17, 26, 35, 44, 47, 53, 65],
+		[8, 9, 11, 14, 17, 22, 28, 31, 37, 49],
 	);
 });
 
