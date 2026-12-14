@@ -79,7 +79,7 @@ export const pageMeta = ({
 	description: fullDescription,
 	path,
 	image = media('share/site.jpg'),
-	imageAlt = 'A grid of Banger Elements visualizers, shaders and effects',
+	imageAlt = 'The Banger Elements logo above an audio spectrum',
 	markdown = '/llms.txt',
 	payload,
 	schema = [],
