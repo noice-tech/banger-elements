@@ -78,7 +78,7 @@ const audioParticlesSchema = {
 		min: 16,
 		max: 3840,
 		step: 1,
-		description: 'Width',
+		description: 'Base width',
 		hiddenFromList: false,
 		keyframable: false,
 	},
@@ -88,7 +88,7 @@ const audioParticlesSchema = {
 		min: 16,
 		max: 3840,
 		step: 1,
-		description: 'Height',
+		description: 'Base height',
 		hiddenFromList: false,
 		keyframable: false,
 	},
@@ -1211,6 +1211,64 @@ const AudioParticlesContent: React.FC<Required<AudioParticlesOptions>> = (props)
 	);
 };
 
+const MAX_CANVAS_SIZE = 8192;
+function parseOrigin(value: string, size: number) {
+	const keyword: Record<string, number> = {left: 0, top: 0, center: 0.5, right: 1, bottom: 1};
+	if (value in keyword) return {px: keyword[value] * size, percent: true};
+	if (value.endsWith('%')) return {px: (parseFloat(value) / 100) * size, percent: true};
+	return {px: parseFloat(value) || 0, percent: false};
+}
+// EXTERNAL: Studio resize handles write style.scale, which would stretch the drawing.
+function resizeFromScale(width: number, height: number, style: React.CSSProperties = {}) {
+	const {scale, ...rest} = style;
+	const parts = String(scale ?? 1)
+		.trim()
+		.split(/\s+/);
+	const factor = (part: string | undefined) =>
+		part?.endsWith('%') ? parseFloat(part) / 100 : Number(part);
+	const scaleX = factor(parts[0]);
+	const scaleY = parts[1] === undefined ? scaleX : factor(parts[1]);
+	if (
+		parts.length > 2 ||
+		!Number.isFinite(scaleX) ||
+		!Number.isFinite(scaleY) ||
+		scaleX <= 0 ||
+		scaleY <= 0
+	)
+		return {width, height, style};
+	const [originX = '50%', originY = '50%'] = String(rest.transformOrigin ?? '50% 50%')
+		.trim()
+		.split(/\s+/);
+	const ox = parseOrigin(originX, width);
+	const oy = parseOrigin(originY, height);
+	const margin = (base: React.CSSProperties['marginLeft'], shift: number) =>
+		base === undefined || typeof base === 'number'
+			? (base ?? 0) + shift
+			: `calc(${base} + ${shift}px)`;
+	const grownX = width * (scaleX - 1);
+	const grownY = height * (scaleY - 1);
+	const originShareX = width ? ox.px / width : 0.5;
+	const originShareY = height ? oy.px / height : 0.5;
+	return {
+		width: width * scaleX,
+		height: height * scaleY,
+		style: {
+			...rest,
+			marginLeft: margin(rest.marginLeft, -grownX * originShareX),
+			marginRight: margin(rest.marginRight, -grownX * (1 - originShareX)),
+			marginTop: margin(rest.marginTop, -grownY * originShareY),
+			marginBottom: margin(rest.marginBottom, -grownY * (1 - originShareY)),
+			...(ox.percent && oy.percent
+				? {}
+				: {
+						transformOrigin: `${ox.percent ? originX : `${ox.px * scaleX}px`} ${
+							oy.percent ? originY : `${oy.px * scaleY}px`
+						}`,
+					}),
+		},
+	};
+}
+const canvasSize = (size: number) => Math.min(MAX_CANVAS_SIZE, Math.max(1, Math.round(size)));
 const AudioParticlesInner: React.FC<AudioParticlesProps> = ({
 	width = audioParticlesSchema.width.default,
 	height = audioParticlesSchema.height.default,
@@ -1228,21 +1286,23 @@ const AudioParticlesInner: React.FC<AudioParticlesProps> = ({
 	maskHalo = audioParticlesSchema.maskHalo.default,
 	style,
 }) => {
+	const box = resizeFromScale(width, height, style);
 	return (
 		<div
 			style={{
 				position: 'relative',
 				boxSizing: 'border-box',
-				width,
-				height,
 				overflow: 'hidden',
-				...style,
+				flexShrink: 0,
+				...box.style,
+				width: box.width,
+				height: box.height,
 			}}
 		>
 			<AudioParticlesContent
 				key={audioSrc}
-				width={width}
-				height={height}
+				width={canvasSize(box.width)}
+				height={canvasSize(box.height)}
 				audioSrc={audioSrc}
 				audioOffsetInSeconds={audioOffsetInSeconds}
 				playAudio={playAudio}
